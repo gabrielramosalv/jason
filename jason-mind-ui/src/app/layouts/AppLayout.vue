@@ -6,6 +6,7 @@ import CycleControls from '@/features/cycles/components/CycleControls.vue'
 import LegendModal from '@/features/help/components/LegendModal.vue'
 import PanelRail from '@/features/layout/components/PanelRail.vue'
 import LifecycleWindows from '@/features/lifecycle/components/LifecycleWindows.vue'
+import MetricsPopover from '@/features/settings/components/MetricsPopover.vue'
 import SettingsPopover from '@/features/settings/components/SettingsPopover.vue'
 import GuidedTour from '@/features/help/components/GuidedTour.vue'
 import AppHeader from '@/shared/components/AppHeader.vue'
@@ -51,6 +52,7 @@ usePolling(() => session.refreshMas(), 1000)
         </div>
       </main>
       <SettingsPopover v-if="ui.popover === 'settings'" />
+      <MetricsPopover v-if="ui.popover === 'metrics'" />
     </div>
     <LegendModal v-if="ui.legend" />
     <LifecycleWindows />

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { defaultTree, dropSide, insertLeaf, layoutOf, leavesOf, moveKeys, normalize, removeLeaf, resizeSplit, setActive } from './dock-tree'
+import { defaultTree, dropSide, insertLeaf, layoutOf, leavesOf, moveBetween, moveKeys, normalize, removeLeaf, resizeSplit, setActive } from './dock-tree'
 import type { DockNode } from './dock-tree'
 
 describe('dock-tree', () => {
@@ -8,7 +8,9 @@ describe('dock-tree', () => {
     expect(leavesOf(tree).sort()).toEqual(['bel', 'code', 'console', 'ev', 'int', 'msgs', 'reason'])
     const { leaves } = layoutOf(tree)
     expect(leaves).toHaveLength(4)
-    expect(leaves.find((l) => l.leaf.k === 'console')?.leaf.t).toEqual(['console', 'msgs', 'reason'])
+    expect(leaves.find((l) => l.leaf.t?.includes('console'))?.leaf.t).toEqual(['reason', 'console', 'msgs'])
+    // o Reasoning é a aba inicial, a mais à esquerda
+    expect(leaves.find((l) => l.leaf.t?.includes('console'))?.leaf.k).toBe('reason')
   })
 
   it('esconder o único painel de uma folha a remove e a divisão colapsa', () => {
@@ -50,11 +52,11 @@ describe('dock-tree', () => {
   it('resizeSplit move a divisória e respeita o mínimo de cada filho', () => {
     const tree = defaultTree()
     const moved = resizeSplit(tree, [], 0, 0.1)
-    const before = layoutOf(tree).leaves.find((l) => l.leaf.k === 'console')!.rect.h
-    const after = layoutOf(moved).leaves.find((l) => l.leaf.k === 'console')!.rect.h
+    const before = layoutOf(tree).leaves.find((l) => l.leaf.t?.includes('console'))!.rect.h
+    const after = layoutOf(moved).leaves.find((l) => l.leaf.t?.includes('console'))!.rect.h
     expect(after).toBeLessThan(before)
     const refused = resizeSplit(tree, [], 0, 0.9)
-    expect(layoutOf(refused).leaves.find((l) => l.leaf.k === 'console')!.rect.h).toBeCloseTo(before)
+    expect(layoutOf(refused).leaves.find((l) => l.leaf.t?.includes('console'))!.rect.h).toBeCloseTo(before)
   })
 
   it('moveKeys leva uma aba para outra folha, como aba ou ao lado', () => {
@@ -67,10 +69,39 @@ describe('dock-tree', () => {
   })
 
   it('moveKeys move o contêiner inteiro com as abas e ignora soltar sobre si mesmo', () => {
-    const moved = moveKeys(defaultTree(), ['console', 'msgs', 'reason'], 'code', 'right')!
-    expect(layoutOf(moved).leaves.find((l) => l.leaf.t?.includes('msgs'))?.leaf.t).toEqual(['console', 'msgs', 'reason'])
+    const moved = moveKeys(defaultTree(), ['reason', 'console', 'msgs'], 'code', 'right')!
+    expect(layoutOf(moved).leaves.find((l) => l.leaf.t?.includes('msgs'))?.leaf.t).toEqual(['reason', 'console', 'msgs'])
     const same = defaultTree()
     expect(moveKeys(same, ['msgs'], 'console', 'tab')).toEqual(same)
+  })
+
+  it('reordenar: soltar uma aba entre as do próprio grupo muda a ordem, e o índice é o da lista de antes de mover', () => {
+    const tabsOf = (tree: DockNode | null) => layoutOf(tree).leaves.find((l) => l.leaf.t?.includes('console'))?.leaf.t
+    const tree = defaultTree()
+    expect(tabsOf(moveKeys(tree, ['reason'], 'reason', 'tab', 3))).toEqual(['console', 'msgs', 'reason'])
+    expect(tabsOf(moveKeys(tree, ['msgs'], 'reason', 'tab', 0))).toEqual(['msgs', 'reason', 'console'])
+    // soltar logo antes ou logo depois de si mesma não muda nada
+    expect(tabsOf(moveKeys(tree, ['console'], 'reason', 'tab', 1))).toEqual(['reason', 'console', 'msgs'])
+    expect(tabsOf(moveKeys(tree, ['console'], 'reason', 'tab', 2))).toEqual(['reason', 'console', 'msgs'])
+  })
+
+  it('soltar uma aba de outro grupo numa posição a insere ali', () => {
+    const out = moveKeys(defaultTree(), ['bel'], 'console', 'tab', 1)
+    expect(layoutOf(out).leaves.find((l) => l.leaf.t?.includes('console'))?.leaf.t).toEqual(['reason', 'bel', 'console', 'msgs'])
+  })
+
+  it('moveBetween: o painel vira uma folha nova entre dois vizinhos e os pesos dos vizinhos ficam', () => {
+    const tree = defaultTree()
+    const out = moveBetween(tree, ['reason'], 'code', 'int')
+    expect(leavesOf(out).sort()).toEqual(['bel', 'code', 'console', 'ev', 'int', 'msgs', 'reason'])
+    const row = layoutOf(out).leaves.map((l) => l.leaf.k)
+    expect(row.indexOf('reason')).toBe(row.indexOf('code') + 1)
+    expect(row.indexOf('int')).toBe(row.indexOf('reason') + 1)
+  })
+
+  it('moveBetween: sem vizinho fora dos painéis arrastados não faz nada', () => {
+    const tree = defaultTree()
+    expect(moveBetween(tree, ['code'], 'code', 'int')).toEqual(tree)
   })
 
   it('dropSide: cabeçalho e centro viram aba; as bordas dividem', () => {

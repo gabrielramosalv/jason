@@ -81,10 +81,13 @@ const tabsOf = (leaf: { k: PanelKey; t?: PanelKey[] }) => leaf.t ?? [leaf.k]
       role="separator"
       :aria-orientation="h.o === 'h' ? 'vertical' : 'horizontal'"
       :aria-label="h.o === 'h' ? 'Resize width' : 'Resize height'"
+      :data-path="h.path.join('.')"
+      :data-index="h.index"
       :style="handleStyle(h)"
       @pointerdown.prevent="startResize(h, $event)"
     />
     <div v-if="hint" class="mi-drophint" :style="{ left: `${hint.left}px`, top: `${hint.top}px`, width: `${hint.width}px`, height: `${hint.height}px` }">{{ hint.label }}</div>
+    <div v-if="hint?.line" class="mi-dropline" :style="{ left: `${hint.line.left}px`, top: `${hint.line.top}px`, height: `${hint.line.height}px` }" />
   </div>
   </div>
 </template>

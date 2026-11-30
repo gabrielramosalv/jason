@@ -17,15 +17,15 @@ const entry = (kind: LifecycleKind, extra: Partial<LifecycleEntry> = {}): Lifecy
 
 describe('describeEntry', () => {
   it('usa o código do servidor e os dados da ocorrência', () => {
-    expect(describeEntry(entry('START', { code: 'BELIEF_ADDED_BY_MESSAGE', cause: { sender: 'bob' } }), 'belief')).toBe('Learned from a message from bob')
-    expect(describeEntry(entry('START', { code: 'EVENT_TRIGGERED_BY_MESSAGE', cause: { sender: 'bob' } }), 'event')).toBe('Triggered by a message from bob')
+    expect(describeEntry(entry('START', { code: 'BELIEF_ADDED_BY_MESSAGE', cause: { sender: 'bob' } }), 'belief')).toBe('Learned from a message')
+    expect(describeEntry(entry('START', { code: 'EVENT_TRIGGERED_BY_MESSAGE', cause: { sender: 'bob' } }), 'event')).toBe('Triggered by a message')
     expect(describeEntry(entry('CHANGE', { code: 'INTENTION_SELECTED', timeline: 'place', value: 'SELECTED_INTENTION' }), 'intention')).toBe('Selected to run in this cycle')
   })
 
   it('escreve as mudanças sem código pela linha do tempo e o valor', () => {
     expect(describeEntry(entry('CHANGE', { timeline: 'place', value: 'NONE' }), 'intention')).toBe('Left the queue of running intentions')
     expect(describeEntry(entry('CHANGE', { timeline: 'place', value: 'RUNNING' }), 'intention')).toBe('Back in the queue of running intentions')
-    expect(describeEntry(entry('CHANGE', { timeline: 'waitingOn', value: 'e201' }), 'intention')).toBe('Waiting for the event #201 to be handled')
+    expect(describeEntry(entry('CHANGE', { timeline: 'waitingOn', value: 'e201' }), 'intention')).toBe('Waiting for an event to be handled')
     expect(describeEntry(entry('CHANGE', { timeline: 'waitingOn', value: 'null' }), 'intention')).toBe('Stopped waiting')
     expect(describeEntry(entry('CHANGE', { timeline: 'suspended', value: 'false' }), 'intention')).toBe('Resumed')
     expect(describeEntry(entry('CHANGE', { timeline: 'currentDeed', value: '4' }), 'intendedMeans')).toBe('Executing deed 5 of the plan')
@@ -63,7 +63,7 @@ describe('describeEntry', () => {
   it('escreve o efeito sobre a intenção pelo campo que mudou e pelo valor, não por "Changed an intention"', () => {
     const intention = { type: 'intention', id: 'i1', label: 'x' }
     const on = (timeline: string, value: string) => describeEntry(entry('MODIFIES', { timeline, value, entity: intention }), 'intendedMeans')
-    expect(on('waitingOn', 'e140')).toBe('Made the intention wait for the event #140')
+    expect(on('waitingOn', 'e140')).toBe('Made the intention wait for an event')
     expect(on('waitingOn', 'a7')).toBe('Made the intention wait for an action')
     expect(on('place', 'NONE')).toBe('Took the intention out of the queue')
     expect(on('place', 'RUNNING')).toBe('Put the intention back in the queue')
@@ -105,5 +105,16 @@ describe('valueEntityLabel', () => {
     expect(valueEntityLabel(entry('CHANGE', { timeline: 'waitingOn', value: 'e140', valueEntity: target }))).toBe('waiting on')
     expect(valueEntityLabel(entry('CHANGE', { timeline: 'stack', value: 'im3', valueEntity: { type: 'intendedMeans', id: 'im3', label: '+!g' } }))).toBe('pushed')
     expect(valueEntityLabel(entry('CHANGE', { timeline: 'place', value: 'RUNNING' }))).toBeNull()
+  })
+})
+
+describe('esperas da intenção', () => {
+  it('o código sem evento é só "Waiting"; o de evento continua dizendo o evento', () => {
+    expect(describeEntry(entry('CHANGE', { code: 'INTENTION_WAITING', timeline: 'place', value: 'PENDING_INTENTIONS' }), 'intention')).toBe('Waiting')
+    expect(describeEntry(entry('CHANGE', { code: 'INTENTION_WAITING_EVENT', timeline: 'place', value: 'PENDING_INTENTIONS' }), 'intention')).toBe('Waiting for an event to be handled')
+  })
+
+  it('o efeito de passar para os pendentes, sem dizer por quê, é só "wait"', () => {
+    expect(describeEntry(entry('MODIFIES', { timeline: 'place', value: 'PENDING_INTENTIONS', entity: { type: 'intention', id: 'i1', label: '' } }), 'intendedMeans')).toBe('Made the intention wait')
   })
 })

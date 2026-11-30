@@ -6,6 +6,7 @@ import {
   PANEL_KEYS,
   defaultTree,
   insertLeaf,
+  moveBetween,
   moveKeys,
   leavesOf,
   removeLeaf,
@@ -17,7 +18,7 @@ import type { DockNode, DropSide, Leaf, PanelKey } from '@/features/layout/domai
 export type ViewMode = 'cycle' | 'timeline'
 export type Theme = 'light' | 'dark'
 
-const LAYOUT_KEY = 'mind-inspector:agent-layout:v7'
+const LAYOUT_KEY = 'mind-inspector:agent-layout:v8'
 const THEME_KEY = 'mind-inspector:theme'
 
 interface Persisted {
@@ -107,8 +108,13 @@ export const useLayoutStore = defineStore('layout', () => {
   }
 
   /** Move uma aba ou um contêiner para junto de `sib` (gesto de arrastar do dock). */
-  function move(keys: PanelKey[], sib: PanelKey, side: DropSide) {
-    if (!timeline.value) tree.value = moveKeys(tree.value, keys, sib, side)
+  function move(keys: PanelKey[], sib: PanelKey, side: DropSide, index?: number) {
+    if (!timeline.value) tree.value = moveKeys(tree.value, keys, sib, side, index)
+  }
+
+  /** Move uma aba ou um contêiner para entre dois vizinhos (a divisória que redimensiona). */
+  function moveBetweenPanels(keys: PanelKey[], before: PanelKey, after: PanelKey) {
+    if (!timeline.value) tree.value = moveBetween(tree.value, keys, before, after)
   }
 
   function resize(path: number[], index: number, deltaFraction: number) {
@@ -128,5 +134,5 @@ export const useLayoutStore = defineStore('layout', () => {
     theme.value = theme.value === 'dark' ? 'light' : 'dark'
   }
 
-  return { tree, floating, agentsOpen, agentsWidth, varsWidth, view, resetCount, theme, visible, show, hide, toggle, activate, move, resize, reset, toggleTheme }
+  return { tree, floating, agentsOpen, agentsWidth, varsWidth, view, resetCount, theme, visible, show, hide, toggle, activate, move, moveBetweenPanels, resize, reset, toggleTheme }
 })

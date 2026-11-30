@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { reactive, watch } from 'vue'
 import { storeToRefs } from 'pinia'
+import { CONCEPT_COLORS } from '@/shared/domain/entities'
 import { Icon } from '@/shared/ui'
 import type { IconName } from '@/shared/ui'
 import { useSearchStore } from '@/stores/search.store'
@@ -53,7 +54,10 @@ function startDrag(e: PointerEvent) {
 <template>
   <div class="mi-zoombox" role="search" aria-label="Search cycles" style="position: absolute; z-index: 6; opacity: 1; gap: var(--sp-4); padding: var(--sp-4) var(--sp-4) var(--sp-4) var(--sp-12)" :style="{ left: `${pos.x}px`, top: `${pos.y}px`, boxShadow: pos.dragging ? '0 8px 24px rgba(0,0,0,.3)' : '0 2px 10px rgba(0,0,0,.1)' }" @pointerdown="startDrag">
     <Icon name="search-small" />
-    <input :value="query" type="text" class="mi-tlq" placeholder="Search in cycles" aria-label="Search cycles" :readonly="mode === 'deed'" @input="onInput(($event.target as HTMLInputElement).value)" @keydown.enter.exact.prevent="search.go(1)" @keydown.enter.shift.prevent="search.go(-1)" @keydown.esc="search.clear()" />
+    <span v-if="mode === 'deed'" class="mi-bchip" :title="query" aria-label="Searched deed" :style="{ flex: '0 1 auto', minWidth: 0, maxWidth: '520px', margin: '0 var(--sp-4)', display: 'inline-flex', alignItems: 'center', gap: 'var(--sp-4)', background: CONCEPT_COLORS.action.bg, color: CONCEPT_COLORS.action.fg, whiteSpace: 'normal', overflowWrap: 'anywhere' }"><Icon name="chip-action" /><span style="min-width: 0">{{ query }}</span></span>
+    <template v-else>
+    <input :value="query" type="text" class="mi-tlq" placeholder="Search in cycles" aria-label="Search cycles" @input="onInput(($event.target as HTMLInputElement).value)" @keydown.enter.exact.prevent="search.go(1)" @keydown.enter.shift.prevent="search.go(-1)" @keydown.esc="search.clear()" />
+    </template>
     <button v-if="mode === 'deed'" type="button" class="mi-zbtn" title="Searching one deed: clear the search to filter by type" aria-label="Deed" aria-pressed="true" style="flex-shrink: 0; color: var(--c-1f2329); background: var(--sel-bg)"><Icon name="chip-action" /></button>
     <template v-else>
     <button v-for="f in FILTERS" :key="f.type" type="button" class="mi-zbtn" :title="f.title" :aria-label="f.title" :aria-pressed="types.includes(f.type)" :style="{ flexShrink: 0, color: types.includes(f.type) ? 'var(--c-1f2329)' : 'var(--c-8a8f99)' }" @click="search.toggleType(f.type)"><Icon :name="f.icon" /></button>
@@ -64,7 +68,7 @@ function startDrag(e: PointerEvent) {
       <button type="button" class="mi-zbtn" title="Next result" aria-label="Next result" :disabled="!hits.length" style="flex-shrink: 0" @click="search.go(1)"><Icon name="result-next" /></button>
       <button type="button" class="mi-zbtn" title="Clear search" aria-label="Clear search" style="flex-shrink: 0" @click="search.clear()"><Icon name="clear" /></button>
     </template>
-    <button type="button" class="mi-zbtn" :title="onlyHits ? 'Navigate all cycles' : 'Only navigate matches'" :aria-label="onlyHits ? 'Navigate all cycles' : 'Only navigate matches'" :aria-pressed="onlyHits" :style="{ flexShrink: 0, background: onlyHits ? 'var(--sel-bg)' : 'transparent' }" @click="onlyHits = !onlyHits"><Icon name="filter" /></button>
-    <button type="button" class="mi-zbtn" title="Minimize search" aria-label="Minimize search" style="flex-shrink: 0" @click="emit('close')"><Icon name="minimize" /></button>
+    <button type="button" :class="['mi-zbtn', onlyHits && 'mi-zbtn-on']" :title="onlyHits ? 'Navigate all cycles' : 'Only navigate matches'" :aria-label="onlyHits ? 'Navigate all cycles' : 'Only navigate matches'" :aria-pressed="onlyHits" style="flex-shrink: 0" @click="onlyHits = !onlyHits"><Icon name="filter" /></button>
+    <button type="button" class="mi-zbtn" title="Minimize search" aria-label="Minimize search" style="flex-shrink: 0" @click="search.clear(); emit('close')"><Icon name="minimize" /></button>
   </div>
 </template>

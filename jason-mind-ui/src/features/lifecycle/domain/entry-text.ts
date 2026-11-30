@@ -24,8 +24,6 @@ const thing = (type: string | undefined) => THING[type ?? ''] ?? 'an entity'
 /** `SELECTED_INTENTION` vira `selected intention`. */
 const words = (value: string) => value.toLowerCase().replace(/_/g, ' ')
 
-/** Quem mandou, quando a causa é uma mensagem. */
-const from = (e: LifecycleEntry) => (e.cause?.sender ? ` from ${e.cause.sender}` : '')
 
 /** O que cada código do servidor quer dizer para a entidade que o recebeu. */
 function byCode(code: string, e: LifecycleEntry): string | null {
@@ -33,7 +31,7 @@ function byCode(code: string, e: LifecycleEntry): string | null {
     case 'BELIEF_PERCEIVED':
       return 'Perceived in the environment'
     case 'BELIEF_ADDED_BY_MESSAGE':
-      return `Learned from a message${from(e)}`
+      return `Learned from a message`
     case 'BELIEF_ADDED_BY_INTENTION':
       return 'Added by a goal'
     case 'BELIEF_REMOVED_BY_ENVIRONMENT':
@@ -47,7 +45,7 @@ function byCode(code: string, e: LifecycleEntry): string | null {
     case 'EVENT_TRIGGERED_BY_PERCEPTION':
       return 'Triggered by a change in the environment'
     case 'EVENT_TRIGGERED_BY_MESSAGE':
-      return `Triggered by a message${from(e)}`
+      return `Triggered by a message`
     case 'EVENT_TRIGGERED_BY_INTENTION':
       return 'Triggered by a goal'
     case 'EVENT_TRIGGERED_BY_FAILURE':
@@ -74,6 +72,8 @@ function byCode(code: string, e: LifecycleEntry): string | null {
       return 'Selected to run in this cycle'
     case 'INTENTION_WAITING_EVENT':
       return 'Waiting for an event to be handled'
+    case 'INTENTION_WAITING':
+      return 'Waiting'
     case 'INTENTION_BACK_IN_QUEUE':
       return 'Back in the queue of running intentions'
     case 'INTENTION_WAITING_ACTION':
@@ -112,7 +112,7 @@ function byTimeline(e: LifecycleEntry): string {
       if (value === 'NONE') return 'Left the queue of running intentions'
       if (value === 'RUNNING') return 'Back in the queue of running intentions'
       if (value === 'SELECTED_INTENTION') return 'Selected to run in this cycle'
-      if (value === 'PENDING_INTENTIONS') return 'Waiting for an event to be handled'
+      if (value === 'PENDING_INTENTIONS') return 'Waiting'
       return `Moved to ${words(value)}`
     case 'state':
       if (value === 'NO_APPLICABLE') return 'No applicable plan was found'
@@ -121,12 +121,14 @@ function byTimeline(e: LifecycleEntry): string {
       return `Now ${words(value)}`
     case 'waitingOn':
       if (!value || value === 'null') return 'Stopped waiting'
-      if (/^e\d+$/.test(value)) return `Waiting for the event #${numericId(value)} to be handled`
+      if (/^e\d+$/.test(value)) return 'Waiting for an event to be handled'
       if (/^a\d+$/.test(value)) return 'Waiting for an action to finish'
       return `Waiting for ${value}`
     case 'suspended':
       return value === 'true' ? 'Suspended' : 'Resumed'
     case 'currentDeed': {
+      // com o deed derivado pela API a frase é "Executed" e o deed aparece num chip
+      if (e.deed) return 'Executed'
       const n = Number(value)
       return Number.isInteger(n) ? `Executing deed ${n + 1} of the plan` : 'Executing the plan'
     }
@@ -151,11 +153,11 @@ function effectOnIntention(e: LifecycleEntry): string {
       if (value === 'RUNNING') return 'Put the intention back in the queue'
       if (value === 'NONE') return 'Took the intention out of the queue'
       if (value === 'SELECTED_INTENTION') return 'Gave the intention the turn'
-      if (value === 'PENDING_INTENTIONS') return 'Made the intention wait for an event'
+      if (value === 'PENDING_INTENTIONS') return 'Made the intention wait'
       return `Moved the intention to ${words(value)}`
     case 'waitingOn':
       if (!value || value === 'null') return 'Released the intention from its wait'
-      if (/^e\d+$/.test(value)) return `Made the intention wait for the event #${numericId(value)}`
+      if (/^e\d+$/.test(value)) return 'Made the intention wait for an event'
       if (/^a\d+$/.test(value)) return 'Made the intention wait for an action'
       return `Made the intention wait for ${value}`
     case 'suspended':
@@ -184,6 +186,7 @@ function byEffect(e: LifecycleEntry): string {
       }
       if (type === 'intendedMeans' || type === 'subgoal') {
         const n = Number(e.value)
+        if (e.deed) return 'Executed'
         return e.timeline === 'currentDeed' && Number.isInteger(n) ? `Moved a goal to deed ${n + 1}` : 'Changed a goal'
       }
       return `Changed ${thing(type)}`
@@ -234,6 +237,8 @@ export function isRedundant(e: LifecycleEntry, all: readonly LifecycleEntry[]): 
   if (e.timeline === 'state' && value === 'SELECTED') return mates.some((o) => o.timeline === 'place' && o.value === 'SELECTED')
   if (e.timeline === 'place' && value === 'NONE') return mates.some((o) => o.timeline === 'waitingOn' && !!o.value && o.value !== 'null')
   if (e.timeline === 'waitingOn' && (!value || value === 'null')) return mates.some((o) => o.timeline === 'place' && o.value === 'RUNNING')
+  // esperar por algo (um evento, uma ação) já diz que a intenção foi para os pendentes
+  if (e.timeline === 'place' && value === 'PENDING_INTENTIONS') return mates.some((o) => o.timeline === 'waitingOn' && !!o.value && o.value !== 'null')
   return false
 }
 

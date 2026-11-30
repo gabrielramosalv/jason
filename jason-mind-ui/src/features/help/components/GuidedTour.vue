@@ -99,17 +99,16 @@ onBeforeUnmount(() => {
     :style="rect ? { left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px` } : { left: '50%', top: '50%', width: '0px', height: '0px' }"
   />
   <div ref="card" data-tut="card" role="dialog" aria-label="Tutorial" class="mi-tutcard" :style="{ left: `${cardPos.left}px`, top: `${cardPos.top}px` }">
-    <div style="display: flex; align-items: center; gap: var(--sp-8)">
-      <span class="mi-label" style="flex: 1; color: #3b82f6">{{ step.stage }}</span>
-      <button type="button" class="mi-btn mi-icon" title="Close tutorial" aria-label="Close tutorial" style="border-color: transparent; width: 24px; height: 24px" @click="close"><Icon name="close-2" /></button>
-    </div>
+    <div class="mi-ph"><h2 style="color: var(--accent)">{{ step.stage }}</h2><button type="button" class="mi-btn mi-icon" title="Close tutorial" aria-label="Close tutorial" style="margin-left: auto; border-color: transparent; color: var(--c-8a8f99)" @click="close"><Icon name="close" /></button></div>
+    <div style="display: flex; flex-direction: column; gap: var(--sp-8); padding: 0 var(--sp-12) var(--sp-12)">
     <div style="font-size: 14px; font-weight: 600">{{ step.title }}</div>
     <div style="font-size: 12.5px; line-height: 1.55; color: var(--c-5b5f6b)">{{ step.text }}</div>
-    <div style="height: 3px; border-radius: 2px; background: var(--ov-08); overflow: hidden; margin-top: var(--sp-4)"><div :style="{ height: '100%', width: `${((index + 1) / TOUR_STEPS.length) * 100}%`, background: '#3b82f6', transition: 'width .28s ease' }" /></div>
+    <div style="height: 3px; border-radius: 2px; background: var(--ov-08); overflow: hidden; margin-top: var(--sp-4)"><div :style="{ height: '100%', width: `${((index + 1) / TOUR_STEPS.length) * 100}%`, background: 'var(--accent)', transition: 'width .28s ease' }" /></div>
     <div style="display: flex; align-items: center; gap: var(--sp-8)">
       <span style="flex: 1; font-size: 11.5px; color: var(--c-8a8f99); font-variant-numeric: tabular-nums">{{ index + 1 }} / {{ TOUR_STEPS.length }}</span>
       <button type="button" class="mi-btn" :style="{ opacity: index === 0 ? 0.4 : 1 }" @click="go(index - 1)">Back</button>
-      <button type="button" class="mi-btn" style="background: #3b82f6; border-color: #3b82f6; color: #fff" @click="go(index + 1)">{{ index === TOUR_STEPS.length - 1 ? 'Done' : 'Next' }}</button>
+      <button type="button" class="mi-btn" style="background: var(--accent); border-color: var(--accent); color: #fff" @click="go(index + 1)">{{ index === TOUR_STEPS.length - 1 ? 'Done' : 'Next' }}</button>
+    </div>
     </div>
   </div>
 </template>

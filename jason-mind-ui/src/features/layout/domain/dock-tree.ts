@@ -23,14 +23,14 @@ export const isLeaf = (n: DockNode): n is Leaf => 'k' in n
 
 export const PANEL_KEYS: PanelKey[] = ['code', 'int', 'ev', 'bel', 'console', 'msgs', 'reason']
 
-/** Disposição inicial: código, intenções (com Events em aba) e crenças em cima; console com Messages e Reasoning em abas embaixo. */
+/** Disposição inicial: código, intenções (com Events em aba) e crenças em cima; Reasoning (a aba inicial), Console e Messages em abas embaixo. */
 export function defaultTree(): DockNode {
   return {
     o: 'v',
-    w: [38, 62],
+    w: [60, 40],
     ch: [
       { o: 'h', w: [11, 5, 5], ch: [{ k: 'code' }, { k: 'int', t: ['int', 'ev'] }, { k: 'bel' }] },
-      { k: 'console', t: ['console', 'msgs', 'reason'] },
+      { k: 'reason', t: ['reason', 'console', 'msgs'] },
     ],
   }
 }
@@ -131,7 +131,7 @@ export function setActive(tree: DockNode, key: PanelKey): DockNode {
 export function insertLeaf(
   tree: DockNode | null,
   key: PanelKey,
-  target: { sib: PanelKey; side: 'tab' | 'left' | 'right' | 'top' | 'bottom' } | { root: 'bottom' | 'top' | 'left' | 'right' },
+  target: { sib: PanelKey; side: 'tab' | 'left' | 'right' | 'top' | 'bottom'; index?: number } | { root: 'bottom' | 'top' | 'left' | 'right' },
 ): DockNode {
   const root = clone(tree)
   if (!root) return { k: key }
@@ -145,7 +145,8 @@ export function insertLeaf(
   if (!p) return insertLeaf(root, key, { root: 'bottom' })
   const leaf = nodeAt(root, p)
   if (isLeaf(leaf) && target.side === 'tab') {
-    const t = leaf.t ? [...leaf.t, key] : [leaf.k, key]
+    const t = leaf.t ? [...leaf.t] : [leaf.k]
+    t.splice(target.index ?? t.length, 0, key)
     leaf.t = t
     leaf.k = key
     return root
@@ -219,17 +220,30 @@ export type DropSide = 'tab' | 'left' | 'right' | 'top' | 'bottom'
  * Move painéis (uma aba ou um contêiner inteiro) para junto de `sib`: como aba dele ou numa divisão à
  * esquerda, à direita, em cima ou embaixo. Soltar sobre o próprio grupo não muda nada.
  */
-export function moveKeys(tree: DockNode | null, keys: PanelKey[], sib: PanelKey, side: DropSide): DockNode | null {
-  if (!tree || !keys.length || keys.includes(sib)) return tree
+export function moveKeys(tree: DockNode | null, keys: PanelKey[], sib: PanelKey, side: DropSide, index?: number): DockNode | null {
+  if (!tree || !keys.length) return tree
   const from = pathOf(tree, keys[0]!)
   const to = pathOf(tree, sib)
+  // reordenar: uma aba solta entre as abas do próprio grupo (`index` é a posição na lista de antes de mover)
+  if (keys.length === 1 && side === 'tab' && index !== undefined && from && to && from.join('.') === to.join('.')) {
+    const root = clone(tree)!
+    const leaf = nodeAt(root, from) as Leaf
+    if (!leaf.t) return tree
+    const at = leaf.t.indexOf(keys[0]!)
+    const t = leaf.t.filter((k) => k !== keys[0])
+    t.splice(at < index ? index - 1 : index, 0, keys[0]!)
+    leaf.t = t
+    leaf.k = keys[0]!
+    return root
+  }
+  if (keys.includes(sib)) return tree
   // soltar sobre o próprio grupo, ou a única aba de um grupo ao redor dele mesmo, não muda nada
   if (from && to && from.join('.') === to.join('.') && (side === 'tab' || (nodeAt(tree, from) as Leaf).t === undefined)) return tree
   let next: DockNode | null = tree
   for (const k of keys) next = removeLeaf(next, k)
   if (!next) return tree
   const [first, ...rest] = keys
-  let out = insertLeaf(next, first!, { sib, side })
+  let out = insertLeaf(next, first!, { sib, side, index })
   for (const k of rest) out = insertLeaf(out, k, { sib: first!, side: 'tab' })
   return setActive(out, first!)
 }
@@ -244,4 +258,29 @@ export function dropSide(x: number, y: number, w: number, h: number, headerHeigh
   if (fy < 0.25) return 'top'
   if (fy > 0.75) return 'bottom'
   return 'tab'
+}
+
+/**
+ * Move painéis para entre dois vizinhos (onde fica a divisória que redimensiona): `before` e `after` são
+ * painéis de cada lado dela, fora de `keys`. Os painéis viram uma folha nova na divisão que separa os dois.
+ */
+export function moveBetween(tree: DockNode | null, keys: PanelKey[], before: PanelKey, after: PanelKey): DockNode | null {
+  if (!tree || !keys.length || keys.includes(before) || keys.includes(after)) return tree
+  let next: DockNode | null = tree
+  for (const k of keys) next = removeLeaf(next, k)
+  if (!next) return tree
+  const pa = pathOf(next, before)
+  const pb = pathOf(next, after)
+  if (!pa || !pb) return tree
+  let n = 0
+  while (n < pa.length && n < pb.length && pa[n] === pb[n]) n++
+  const root = clone(next)
+  if (n >= pa.length || n >= pb.length) return tree
+  const split = nodeAt(root, pa.slice(0, n))
+  if (isLeaf(split)) return tree
+  const at = pa[n]! + 1
+  const [first, ...rest] = keys
+  split.ch.splice(at, 0, rest.length ? { k: first!, t: keys } : { k: first! })
+  split.w.splice(at, 0, (split.w[pa[n]!]! + split.w[pb[n]!]!) / 2)
+  return normalize(root)
 }

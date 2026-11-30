@@ -22,6 +22,8 @@ export interface Intention {
   executedInCycle: boolean
   waitingOn: { type: string; id: string; label: string } | null
   levels: IntentionLevel[]
+  /** `new` se nasceu no ciclo; `removed` se terminou nele (a pilha é a de antes de terminar). */
+  change?: 'new' | 'removed' | null
 }
 
 export interface Binding {

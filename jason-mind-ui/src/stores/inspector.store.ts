@@ -10,6 +10,9 @@ export const useInspectorStore = defineStore('inspector', () => {
   const loading = ref(false)
   const error = ref<string | null>(null)
   const selectedIntentionId = ref<string | null>(null)
+  /** O que a barra do Source code lista: os objetivos (padrão) ou as intenções. */
+  const sourceMode = ref<'goal' | 'intention'>('goal')
+  const selectedGoalId = ref<string | null>(null)
   /** Seções abertas ou recolhidas (chave livre por painel), todas abertas por padrão. */
   const collapsed = reactive<Record<string, boolean>>({})
   /** Filtros marcados no painel Beliefs: nenhum marcado mostra os três grupos; marcados, só os escolhidos. */
@@ -31,10 +34,13 @@ export const useInspectorStore = defineStore('inspector', () => {
   function selectIntention(id: string | null) {
     selectedIntentionId.value = id
   }
+  function selectGoal(id: string | null) {
+    selectedGoalId.value = id
+  }
   function toggleSection(key: string) {
     collapsed[key] = !collapsed[key]
   }
   const isOpen = (key: string) => !collapsed[key]
 
-  return { state, loading, error, selectedIntentionId, collapsed, beliefFilter, beliefShown, goalKindOf, intentionOfGoal, selectIntention, toggleSection, isOpen }
+  return { state, loading, error, selectedIntentionId, sourceMode, selectedGoalId, selectGoal, collapsed, beliefFilter, beliefShown, goalKindOf, intentionOfGoal, selectIntention, toggleSection, isOpen }
 })

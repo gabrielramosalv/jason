@@ -41,7 +41,7 @@ const empty = computed(() => !!inspector.state && !sections.value.length)
 
 <template>
   <div class="mi-body-scroll">
-    <div v-if="empty" class="mi-emptybig">No beliefs in this cycle</div>
+    <div v-if="empty" class="mi-empty-c">No beliefs in this cycle</div>
     <template v-for="(s, i) in sections" :key="s.key">
       <PanelSection :label="s.label" :icon="s.icon" :count="s.count" :open="inspector.isOpen(s.key)" :divider="i > 0" @toggle="inspector.toggleSection(s.key)">
         <div v-if="s.group === 'msg'">

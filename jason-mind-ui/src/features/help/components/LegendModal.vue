@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import EntityChip from '@/shared/components/EntityChip.vue'
+import { CONCEPT_ICON } from '@/shared/domain/entities'
 import { Icon } from '@/shared/ui'
+import type { IconName } from '@/shared/ui'
+import { PHASES, STEPS, STEP_CONCEPT } from '@/features/reasoning/domain/step-catalog'
 import { useUiStore } from '@/stores/ui.store'
 
 /** Legenda: o que cada cor e ícone de chip quer dizer (Message, Event, Plan, Intention, Goal, Subgoal, Action, Belief). */
@@ -16,24 +19,63 @@ const ITEMS: { type: string; label: string; badge?: string; desc: string }[] = [
   { type: 'plan', label: '+!entregar(P) : moto_ok & combustivel(C) & C > 10', desc: 'A <b>plan</b> chosen for the event: its trigger and the context that held true.' },
   { type: 'action', label: '.print("Saindo com o pedido ", P)', desc: 'An <b>action</b> executed in the cycle, such as .print(...) or an environment action.' },
 ]
+
+/** Os ícones do Reasoning e do Life cycle, por assunto. */
+interface Row {
+  icon: IconName
+  /** Dentro de um círculo, como os selos. */
+  round?: boolean
+  label: string
+  desc: string
+}
+const SECTIONS: { title: string; rows: Row[] }[] = [
+  {
+    title: 'Reasoning phases',
+    rows: [
+      { icon: 'phase-sense', label: 'Sense', desc: 'The agent reads the percepts and the messages that arrived.' },
+      { icon: 'phase-deliberate', label: 'Deliberate', desc: 'It picks an event, finds a plan for it and pushes that plan as a goal.' },
+      { icon: 'phase-act', label: 'Act', desc: 'It picks an intention and advances the goal on its top by one deed.' },
+    ],
+  },
+  {
+    title: 'Reasoning steps',
+    rows: STEPS.map((s) => ({ icon: CONCEPT_ICON[STEP_CONCEPT[s.step] ?? 'plan'], label: s.title, desc: s.rule })),
+  },
+  {
+    title: 'Icons: what happened',
+    rows: [
+      { icon: 'verdict-ok', round: true, label: 'Selected', desc: 'The step chose this entity among the candidates.' },
+      { icon: 'x-sm', round: true, label: 'Not chosen', desc: 'An option the step did not choose.' },
+      { icon: 'badge-new', round: true, label: 'Created or generated', desc: 'The step created it, or one chip generated another (a goal that triggers an event, an event that opens an intention).' },
+      { icon: 'send', round: true, label: 'Sent', desc: 'The agent sent the message. Where the message arrives it is Created.' },
+      { icon: 'badge-change', round: true, label: 'Modified', desc: 'The step changed it, or one chip changed another.' },
+      { icon: 'chip-action', round: true, label: 'Executed a deed', desc: 'The goal ran its next deed. It is the only modification with an icon of its own.' },
+      { icon: 'badge-removed', round: true, label: 'Removed', desc: 'The step removed it, or one chip removed another.' },
+      { icon: 'life-start', label: 'Born', desc: 'Life cycle: the entity was created.' },
+      { icon: 'life-end', label: 'Ended', desc: 'Life cycle: the entity ended.' },
+    ],
+  },
+]
 </script>
 
 <template>
   <div class="mi-legscrim" @click="ui.legend = false">
     <div role="dialog" aria-label="Legend" class="mi-legend" @click.stop>
-      <div style="display: flex; align-items: center; gap: var(--sp-8); padding: var(--sp-16) var(--sp-16) var(--sp-8)">
-        <strong style="flex: 1; font-size: 14px; font-weight: 600">Legend</strong>
-        <button type="button" class="mi-btn mi-icon" title="Close legend" aria-label="Close legend" style="border-color: transparent; width: 24px; height: 24px" @click="ui.legend = false"><Icon name="close-2" /></button>
-      </div>
-      <div style="overflow: auto; padding: var(--sp-4) var(--sp-16) var(--sp-16); display: flex; flex-direction: column; gap: var(--sp-12)">
+      <div class="mi-ph"><h2>Legend</h2><button type="button" class="mi-btn mi-icon" title="Close legend" aria-label="Close legend" style="margin-left: auto; border-color: transparent; color: var(--c-8a8f99)" @click="ui.legend = false"><Icon name="close" /></button></div>
+      <div style="overflow: auto; padding: 0 var(--sp-12) var(--sp-12); display: flex; flex-direction: column; gap: var(--sp-12)">
         <div v-for="it in ITEMS" :key="it.type" style="display: flex; align-items: center; gap: var(--sp-16); min-height: 28px">
           <span style="width: 230px; flex-shrink: 0; min-width: 0; display: flex; align-items: center"><EntityChip :type="it.type" :label="it.label" :id-badge="it.badge ?? null" icon static /></span>
           <span style="flex: 1; min-width: 0; font-size: 12.5px; line-height: 1.45; color: var(--c-5b5f6b)" v-html="it.desc" />
         </div>
-        <div style="display: flex; align-items: center; gap: var(--sp-16); min-height: 28px">
-          <span style="width: 230px; flex-shrink: 0"><EntityChip type="belief" label="entregue(41)" change="new" static /></span>
-          <span style="flex: 1; font-size: 12.5px; line-height: 1.45; color: var(--c-5b5f6b)">A <b>new</b> marker: the entity was born in this cycle. A chip with a - marker is one that ended in it.</span>
-        </div>
+        <template v-for="sec in SECTIONS" :key="sec.title">
+          <strong style="margin-top: var(--sp-8); font-size: 12.8px; font-weight: 600">{{ sec.title }}</strong>
+          <div v-for="r in sec.rows" :key="sec.title + r.label" style="display: flex; align-items: center; gap: var(--sp-16); min-height: 28px">
+            <span style="width: 230px; flex-shrink: 0; min-width: 0; display: flex; align-items: center; gap: var(--sp-8); font-size: 12.5px">
+              <span style="display: inline-grid; place-items: center; width: 20px; height: 20px"><Icon :name="r.icon" /></span>{{ r.label }}
+            </span>
+            <span style="flex: 1; min-width: 0; font-size: 12.5px; line-height: 1.45; color: var(--c-5b5f6b)">{{ r.desc }}</span>
+          </div>
+        </template>
       </div>
     </div>
   </div>

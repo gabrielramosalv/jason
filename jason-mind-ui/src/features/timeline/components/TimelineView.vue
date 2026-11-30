@@ -140,9 +140,9 @@ function pinLeaving(el: Element) {
 }
 
 const PH = [
-  { key: 'sense', icon: 'phase-sense-small', color: 'var(--c-b4540a)' },
-  { key: 'deliberate', icon: 'phase-deliberate-small', color: 'var(--c-2a46a8)' },
-  { key: 'act', icon: 'phase-act-small', color: 'var(--c-b42318)' },
+  { key: 'sense', icon: 'phase-sense-small' },
+  { key: 'deliberate', icon: 'phase-deliberate-small' },
+  { key: 'act', icon: 'phase-act-small' },
 ] as const
 
 /** Quantas células desenhadas ficam antes da primeira visível: a faixa recua esse tanto, e elas esperam fora da tela. */

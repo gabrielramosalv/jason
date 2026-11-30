@@ -10,7 +10,7 @@ import { useSearchStore } from '@/stores/search.store'
 import { useUiStore } from '@/stores/ui.store'
 import { useProgram } from '../composables/useProgram'
 import { intentionCategory } from '../domain/intention-category'
-import { TOKEN_COLOR, tokenize } from '../domain/asl-tokens'
+import { TOKEN_COLOR, tokenizeLines } from '../domain/asl-tokens'
 import type { IconName } from '@/shared/ui'
 
 /** Painel Source code: barra de intenções em execução, o código com a linha executada e o painel de variáveis. */
@@ -27,17 +27,25 @@ const editor = ref<HTMLElement | null>(null)
 
 const intentions = computed(() => inspector.state?.intentions ?? [])
 
+
 /** A intenção em foco: a que o usuário escolheu ou a que executou no ciclo (o topo da pilha dela é o destaque). */
 const focused = computed(() => intentions.value.find((i) => i.id === inspector.selectedIntentionId) ?? intentions.value.find((i) => i.executedInCycle) ?? intentions.value[0] ?? null)
 
+/** Os objetivos de todas as intenções, cada nível da pilha um: o primeiro é o objetivo e os de cima, subobjetivos. */
+const goals = computed(() => intentions.value.flatMap((i) => i.levels.map((level) => ({ level, intention: i }))))
+/** O objetivo em foco: o escolhido ou, sem escolha, o do topo da pilha da intenção em foco. */
+const focusedGoal = computed(() => goals.value.find((g) => g.level.intendedMeansId === inspector.selectedGoalId) ?? (focused.value?.levels.length ? goals.value.find((g) => g.level.intendedMeansId === focused.value!.levels[focused.value!.levels.length - 1]!.intendedMeansId) : undefined) ?? goals.value[0])
+
+const resolve = (lv: (typeof goals.value)[number]['level']) => {
+  const im = inspector.state?.intendedMeans?.find((m) => m.id === lv.intendedMeansId)
+  const plan = im ? plans.value.find((p) => p.id === im.planId) : undefined
+  return { level: lv, im, plan }
+}
+/** Por objetivo, só o do foco aparece no código e nas variáveis; por intenção, a pilha inteira dela. */
 const levels = computed(() => {
+  if (inspector.sourceMode === 'goal') return focusedGoal.value ? [resolve(focusedGoal.value.level)] : []
   const f = focused.value
-  if (!f) return []
-  return f.levels.map((lv) => {
-    const im = inspector.state?.intendedMeans?.find((m) => m.id === lv.intendedMeansId)
-    const plan = im ? plans.value.find((p) => p.id === im.planId) : undefined
-    return { level: lv, im, plan }
-  })
+  return f ? f.levels.map(resolve) : []
 })
 
 const top = computed(() => levels.value[levels.value.length - 1])
@@ -50,6 +58,8 @@ const highlight = computed(() => {
 
 const current = computed(() => files.value.find((f) => f.path === activeFile.value) ?? files.value.find((f) => f.content.trim()) ?? files.value[0] ?? null)
 const lines = computed(() => (current.value ? current.value.content.split(/\r?\n/) : []))
+/** O arquivo colorido de uma vez: o comentário de bloco atravessa linhas. */
+const highlighted = computed(() => tokenizeLines(lines.value))
 const shownFiles = computed(() => files.value.filter((f) => f.content.trim()))
 
 const deedsByLine = computed(() => {
@@ -110,8 +120,14 @@ function startVarsResize(e: PointerEvent) {
     <button v-for="f in shownFiles" :key="f.path" type="button" class="mi-tabbtn" :aria-selected="f.path === current?.path" :style="{ background: f.path === current?.path ? 'var(--sel-bg)' : 'transparent', fontSize: '11.5px' }" @click="activeFile = f.path">{{ f.path || '(dynamic)' }}</button>
   </div>
   <div v-if="intentions.length" class="mi-runbar">
-    <div class="mi-runbar-in">
-      <button v-for="i in intentions" :key="i.id" type="button" class="mi-bchip" :title="`${i.state.toLowerCase().replace(/_/g, ' ')}`" :aria-pressed="i.id === focused?.id" :style="{ flexShrink: 0, cursor: 'pointer', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 'var(--sp-4)', color: 'var(--c-6d3aa6)', background: 'var(--c-e4d3f7)', boxShadow: `inset 0 0 0 1px ${i.id === focused?.id ? 'var(--c-6d3aa6)' : 'var(--ov-08)'}` }" @click="inspector.selectIntention(i.id)">
+    <div v-if="inspector.sourceMode === 'goal'" class="mi-runbar-in">
+      <button v-for="g in goals" :key="g.level.intendedMeansId" type="button" class="mi-bchip" :title="g.level.trigger" :aria-pressed="g.level.intendedMeansId === focusedGoal?.level.intendedMeansId" :style="{ flexShrink: 0, cursor: 'pointer', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 'var(--sp-4)', color: 'var(--c-b0306f)', background: 'var(--c-fbe3ef)' }" @click="inspector.selectGoal(g.level.intendedMeansId)">
+        <Icon :name="inspector.goalKindOf(g.level.intendedMeansId) === 'goal' ? 'chip-goal' : 'chip-subgoal'" /><span>{{ g.level.trigger }}</span>
+        <span class="mi-pill" style="background: var(--ov-08); color: var(--c-b0306f)">#{{ numericId(g.level.intendedMeansId) }}</span>
+      </button>
+    </div>
+    <div v-else class="mi-runbar-in">
+      <button v-for="i in intentions" :key="i.id" type="button" class="mi-bchip" :title="`${i.state.toLowerCase().replace(/_/g, ' ')}`" :aria-pressed="i.id === inspector.selectedIntentionId" :style="{ flexShrink: 0, cursor: 'pointer', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 'var(--sp-4)', color: 'var(--c-6d3aa6)', background: 'var(--c-e4d3f7)' }" @click="inspector.selectIntention(i.id)">
         <Icon name="chip-intention" /><span>Intention</span>
         <span class="mi-pill" style="background: var(--ov-08); color: var(--c-6d3aa6)">#{{ numericId(i.id) }}</span>
         <span style="display: inline-flex" :title="intentionCategory(i)"><Icon :name="categoryIcon[intentionCategory(i)]!" /></span>
@@ -125,7 +141,7 @@ function startVarsResize(e: PointerEvent) {
         <button v-if="deedsByLine.has(i + 1)" type="button" class="mi-egut" title="Search the cycles where this line was current" aria-label="Search the cycles where this line was current" @click="onLens(i + 1)"><Icon name="search-small" :size="11" /></button>
         <span v-else class="mi-egut" />
         <span class="mi-enum" :style="{ color: isCurrent(i + 1) ? 'var(--c-6d3aa6)' : 'var(--c-8a8f99)' }">{{ i + 1 }}</span>
-        <span class="mi-ecode"><span v-for="(tk, k) in tokenize(text)" :key="k" :style="{ color: TOKEN_COLOR[tk.kind] }">{{ tk.text }}</span></span>
+        <span class="mi-ecode"><span v-for="(tk, k) in highlighted[i] ?? []" :key="k" :style="{ color: TOKEN_COLOR[tk.kind] }">{{ tk.text }}</span></span>
         <span v-if="isCurrent(i + 1) && ghost" class="mi-ghost">{{ ghost }}</span>
         <ul v-if="deedMenu && deedMenu.line === i + 1" class="mi-pop" style="top: 22px; left: 30px; list-style: none; margin: 0">
           <li v-for="item in deedMenu.items" :key="`${item.plan}-${item.index}`"><button type="button" class="mi-row" style="height: 28px; font-family: 'JetBrains Mono', monospace" @click="pick(item)">{{ item.content }}</button></li>

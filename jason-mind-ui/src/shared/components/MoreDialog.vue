@@ -35,7 +35,7 @@ function toggleKind(kind: string) {
 <template>
   <Teleport to=".mi-root">
     <div style="position: fixed; inset: 0; z-index: 38" @click="emit('close')" />
-    <div role="dialog" :aria-label="title" class="mi-dialog" :style="{ position: 'fixed', zIndex: 39, left: `${anchor.left}px`, bottom: `${anchor.bottom}px`, width: '320px', maxHeight: `${anchor.maxHeight}px`, borderRadius: '12px' }">
+    <div role="dialog" :aria-label="title" class="mi-dialog" :style="{ position: 'fixed', zIndex: 39, left: `${anchor.left}px`, bottom: `${anchor.bottom}px`, width: '320px', maxHeight: `${anchor.maxHeight}px`,  }">
       <div class="mi-ph"><h2>{{ title }}</h2><span class="mi-count">{{ items.length }}</span><button type="button" class="mi-btn mi-icon" title="Close" aria-label="Close" style="margin-left: auto; border-color: transparent; color: var(--c-8a8f99)" @click="emit('close')"><Icon name="close" /></button></div>
       <div v-if="searchable" style="padding: 0 var(--sp-8) var(--sp-8); flex-shrink: 0"><input v-model="q" type="text" class="mi-searchin" style="width: 100%" placeholder="Search…" aria-label="Search" /></div>
       <div v-if="searchable && kinds.length > 1" style="padding: 0 var(--sp-8) var(--sp-8); display: flex; flex-wrap: wrap; gap: var(--sp-4)">

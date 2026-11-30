@@ -52,14 +52,14 @@ function openMore(it: Intention, ev: MouseEvent) {
 
 <template>
   <div class="mi-body-scroll">
-    <div v-if="inspector.state && !intentions.length" class="mi-empty">No intentions in this cycle</div>
+    <div v-if="inspector.state && !intentions.length" class="mi-empty-c">No intentions in this cycle</div>
     <template v-for="(g, n) in groups" :key="g.key">
       <PanelSection :label="g.label" :icon="g.icon" :count="g.items.length" :open="inspector.isOpen(`int-${g.key}`)" :divider="n > 0" @toggle="inspector.toggleSection(`int-${g.key}`)">
         <div class="mi-chips">
           <template v-for="it in g.items" :key="it.id">
             <div class="mi-intgrp">
               <div style="display: flex; align-items: center; gap: var(--sp-2)">
-                <EntityChip type="intention" :id="it.id" :label="it.id" :id-badge="numericId(it.id)" icon :selected="it.id === inspector.selectedIntentionId" @click.capture="inspector.selectIntention(it.id)" />
+                <EntityChip type="intention" :id="it.id" :label="it.id" :id-badge="numericId(it.id)" icon :change="it.change" />
               </div>
               <template v-for="(gl, n) in shownGoals(it)" :key="gl.level.intendedMeansId">
                 <div v-if="hiddenGoals(it).length && n === shownGoals(it).length - 1" class="mi-goalrow">

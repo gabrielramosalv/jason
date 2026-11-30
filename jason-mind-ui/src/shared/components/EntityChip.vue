@@ -4,6 +4,7 @@ import { CONCEPT_COLORS, CONCEPT_ICON, chipText, conceptOf } from '@/shared/doma
 import type { ConceptKind } from '@/shared/domain/entities'
 import { useInspectorStore } from '@/stores/inspector.store'
 import { Icon } from '@/shared/ui'
+import ChangeBadge from './ChangeBadge.vue'
 import { useLifecycleStore } from '@/stores/lifecycle.store'
 import { useSessionStore } from '@/stores/session.store'
 
@@ -12,6 +13,8 @@ const props = defineProps<{
   type: string
   id?: string | null
   label: string
+  /** Texto antes do nome, dentro do chip (o `agente to agente` de uma mensagem). */
+  prefix?: string
   /** Marca de novo ou de removido neste ciclo. */
   change?: 'new' | 'removed' | null
   /** Mostra o ícone do conceito antes do texto. */
@@ -36,19 +39,21 @@ function open(ev: MouseEvent) {
   if (!clickable.value || !props.id || !session.selectedAgent) return
   lifecycle.open({ agent: session.selectedAgent, id: props.id, type: props.type, label: text.value }, { x: ev.clientX, y: ev.clientY })
 }
+/** Um trigger com anotações (`+pizza(3)[source(self)]`) fica numa linha só: o chip não o quebra, e corta com reticências se faltar espaço. */
+const annotated = computed(() => /\[[^\]]*\]$/.test(text.value))
 </script>
 
 <template>
   <button type="button" class="mi-belief" :title="clickable ? 'Life cycle of this ' + kind : label" :style="!clickable && { cursor: 'default' }" @click="open">
     <span
       class="mi-bchip"
-      :style="{ background: colors.bg, color: colors.fg, ...(icon || idBadge != null ? { display: 'inline-flex', alignItems: 'center', gap: 'var(--sp-4)' } : {}), boxShadow: selected ? '0 0 0 2px var(--c-4338ca)' : undefined }"
+      :style="{ background: colors.bg, color: colors.fg, ...(annotated ? { maxWidth: '100%' } : {}), ...(icon || idBadge != null || prefix ? { display: 'inline-flex', alignItems: 'center', gap: 'var(--sp-4)' } : {}), boxShadow: selected ? '0 0 0 2px var(--c-4338ca)' : undefined }"
     >
       <Icon v-if="icon" :name="CONCEPT_ICON[kind]" />
-      <span>{{ text }}</span>
-      <span v-if="idBadge != null" style="opacity: 0.7">#{{ idBadge }}</span>
+      <span v-if="prefix" style="opacity: 0.75; white-space: nowrap">{{ prefix }}</span>
+      <span :style="annotated ? { whiteSpace: 'nowrap', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' } : undefined">{{ text }}</span>
+      <span v-if="idBadge != null" style="opacity: 0.9">#{{ idBadge }}</span>
     </span>
-    <span v-if="change === 'new'" class="mi-new" role="img" aria-label="new" title="new"><Icon name="badge-new" /></span>
-    <span v-else-if="change === 'removed'" class="mi-new" role="img" aria-label="removed" title="removed"><Icon name="badge-removed" /></span>
+    <span v-if="change" class="mi-cbadge"><ChangeBadge :icon="change === 'new' ? 'badge-new' : 'badge-removed'" :label="change" /></span>
   </button>
 </template>

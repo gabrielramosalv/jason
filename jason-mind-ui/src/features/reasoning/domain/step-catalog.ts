@@ -1,3 +1,4 @@
+import type { ConceptKind } from '@/shared/domain/entities'
 import type { PhaseName } from '../types/reasoning.types'
 
 export interface StepInfo {
@@ -22,6 +23,19 @@ export const STEPS: StepInfo[] = [
   { step: 'EXECUTE_INTENTION', phase: 'ACT', title: 'Advance goal', idle: 'No goal to advance', rule: 'Runs the next deed of the plan of the goal on the top of the intention: an action, a goal, a belief change or a test.' },
   { step: 'CLEAR_INTENTION', phase: 'ACT', title: 'Clear intention', idle: 'Nothing to clear', rule: 'Removes the plan that finished and, when the stack empties, the intention itself.' },
 ]
+
+/** A entidade de que cada passo trata: o ícone e a cor dela identificam o passo. */
+export const STEP_CONCEPT: Record<string, ConceptKind> = {
+  PERCEIVE: 'belief',
+  PROCESS_MESSAGES: 'message',
+  SELECT_EVENT: 'event',
+  FIND_OPTION: 'plan',
+  ADD_INTENDED_MEANS: 'goal',
+  PROCESS_ACTIONS: 'action',
+  SELECT_INTENTION: 'intention',
+  EXECUTE_INTENTION: 'goal',
+  CLEAR_INTENTION: 'intention',
+}
 
 export const PHASES: { phase: PhaseName; title: string; icon: 'phase-sense' | 'phase-deliberate' | 'phase-act' }[] = [
   { phase: 'SENSE', title: 'Sense', icon: 'phase-sense' },

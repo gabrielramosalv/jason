@@ -1,3 +1,5 @@
+import type { DeedRef } from '@/shared/domain/deeds'
+
 export type EntityType = 'message' | 'event' | 'plan' | 'intention' | 'intendedMeans' | 'action' | 'belief' | string
 
 export interface EntityRef {
@@ -17,6 +19,18 @@ export interface PlanTerm {
   bindings: TermBinding[]
 }
 
+/**
+ * Uma entrada do passo: a entidade em que ele trabalha. Numa seleção (mensagem, evento, plano, intenção) as entradas são as
+ * opções e cada uma diz se foi escolhida (`chosen`), com a regra e, no plano, a avaliação do contexto; nos outros passos
+ * `chosen` é nulo e a entrada é só o que o passo usa.
+ */
+export interface StepInput extends EntityRef {
+  chosen: boolean | null
+  rule: string | null
+  terms: PlanTerm[] | null
+}
+
+/** Uma opção de uma seleção: uma entrada com a escolha decidida. */
 export interface Candidate extends EntityRef {
   rule: string | null
   chosen: boolean
@@ -32,6 +46,8 @@ export interface EntityChangeRef extends EntityRef {
   timeline: string
   value: string
   sequence?: number
+  /** O deed que o goal executou, quando a mudança é a do `currentDeed`. */
+  deed?: DeedRef | null
 }
 
 export type PhaseName = 'SENSE' | 'DELIBERATE' | 'ACT'
@@ -50,9 +66,7 @@ export interface ReasoningStep {
   iteration: number
   ordinal: number
   searchMethod: string | null
-  inputs: EntityRef[]
-  chosen: EntityRef | null
-  candidates: Candidate[]
+  inputs: StepInput[]
   created: OccurrenceRef[]
   changed: EntityChangeRef[]
   /** Ausente em servidores antigos. */

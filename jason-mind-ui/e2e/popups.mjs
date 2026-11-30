@@ -65,7 +65,8 @@ await p.waitForTimeout(300)
 await p.locator('button[aria-label="Switch agent"]').click()
 await inspect('lista de agentes', '[role="listbox"]')
 await close()
-await p.locator('section[data-k="console"] [aria-label="Filter agents"]').click()
+await p.locator('section .mi-tabbtn', { hasText: 'Console' }).first().click()
+await p.locator('section [aria-label="Filter agents"]').first().click()
 await inspect('filtro do Console', '.mi-menu2')
 await close()
 await p.locator('[data-tour="tools"] button').first().click()
@@ -74,20 +75,22 @@ await p.locator('[aria-label="Minimize search"]').click()
 await p.locator('section[data-k="bel"] .mi-belief').first().click()
 await inspect('Life cycle', '[role="dialog"][aria-label="Life cycle"]')
 await p.locator('[aria-label="Life cycle"] [aria-label="Close"]').click()
-await p.locator('section[data-k="console"] [data-tab="reason"] .mi-tabbtn').click()
-await p.waitForTimeout(800)
-const chip = p.locator('.mi-stepbox button.mi-tchip[title="Chosen"], .mi-stepbox button.mi-tchip[title="Not chosen"]').first()
-if (await chip.count()) {
-  await chip.click()
-  await inspect('Explanation', '[role="dialog"][aria-label="Explanation"]')
-  await close()
+await p.locator('section .mi-tabbtn', { hasText: 'Reasoning' }).first().click()
+await p.locator('.mi-cyc .mi-cyclink').click()
+await p.locator('.mi-cycinput').fill('34')
+await p.keyboard.press('Enter')
+await p.waitForTimeout(1500)
+// cartão de explicação de um candidato e cartão do Step by Step: aparecem ao passar o mouse num chip do grafo
+const chips = p.locator('.vue-flow__node-chip .mi-tchip')
+for (let i = 0; i < (await chips.count()); i++) {
+  await chips.nth(i).hover({ force: true })
+  await p.waitForTimeout(400)
+  if (await p.locator('.mi-gpop').count()) {
+    await inspect('cartão do grafo (hover)', '.mi-gpop')
+    break
+  }
 }
-const more = p.locator('.mi-stepbox button:has-text("Show more")').first()
-if (await more.count()) {
-  await more.click()
-  await inspect('Show more (Reasoning)', '.mi-dialog[role="dialog"]:not([aria-label="Explanation"])')
-  await close()
-}
+await p.mouse.move(5, 5)
 await p.locator('[data-tour="view-toggle"]').click()
 await p.waitForTimeout(800)
 await inspect('janela flutuante', '.mi-grid[data-fl="1"] section')

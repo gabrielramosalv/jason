@@ -1,16 +1,15 @@
 import { computed, onMounted, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { describeError } from '@/shared/api/describe-error'
-import { usePolling } from '@/shared/composables/usePolling'
+import { useMetricsStore } from '@/stores/metrics.store'
 import { useSessionStore } from '@/stores/session.store'
 import { settingsService } from '../services/settings.service'
-import type { Metrics, PruneRequest, Settings } from '../types/settings.types'
+import type { PruneRequest, Settings } from '../types/settings.types'
 
 export const MIN_RETENTION = 1
 export const MAX_RETENTION = 10_000_000
 export const DEFAULT_RETENTION = 10_000
 const MIB = 1024 * 1024
-const METRICS_POLL_MS = 5000
 
 /**
  * Settings do inspetor: retenção do MAS e por agente, orçamento de memória, poda manual e o monitoramento leve
@@ -21,7 +20,8 @@ export function useSettings() {
   const { agents } = storeToRefs(session)
 
   const settings = ref<Settings | null>(null)
-  const metrics = ref<Metrics | null>(null)
+  // as métricas vêm do botão do cabeçalho, que as lê a cada 5 s; as Settings não fazem uma leitura própria
+  const { metrics } = storeToRefs(useMetricsStore())
   const error = ref<string | null>(null)
   const notice = ref<string | null>(null)
 
@@ -48,10 +48,6 @@ export function useSettings() {
   }
   onMounted(load)
 
-  usePolling(async () => {
-    const res = await settingsService.metrics()
-    metrics.value = res.data
-  }, METRICS_POLL_MS)
 
   const retentionNumber = computed(() => Number(retention.value))
   const budgetBytes = computed(() => Math.round(Number(budgetMib.value) * MIB))

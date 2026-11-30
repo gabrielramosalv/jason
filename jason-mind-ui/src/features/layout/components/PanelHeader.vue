@@ -15,7 +15,7 @@ const emit = defineEmits<{ activate: [key: PanelKey]; hide: [key: PanelKey]; dra
   <div class="mi-ph" :style="draggable ? { cursor: 'grab' } : undefined">
     <div v-if="tabs.length > 1" class="mi-tabs">
       <span v-for="key in tabs" :key="key" class="mi-tabwrap" :data-tab="key">
-        <button type="button" class="mi-tabbtn" title="Drag to move only this tab" :aria-selected="key === active" :style="{ position: 'relative', color: key === active ? 'var(--c-1f2329)' : 'var(--c-5b5f6b)', background: key === active ? 'var(--sel-hover)' : 'transparent' }" @pointerdown="emit('drag', [key], $event)" @click="emit('activate', key)">
+        <button type="button" class="mi-tabbtn" title="Drag to move only this tab" :aria-selected="key === active" :style="{ position: 'relative', color: key === active ? 'var(--c-1f2329)' : 'var(--c-5b5f6b)', background: key === active ? 'var(--sel-hover)' : 'transparent' }" @pointerdown.prevent="emit('drag', [key], $event)" @dragstart.prevent @click="emit('activate', key)">
           <span style="display: inline-grid" :style="{ color: key === active ? 'var(--c-1f2329)' : 'var(--c-8a8f99)' }"><Icon :name="PANELS[key].icon" /></span>
           {{ PANELS[key].title }}
           <slot :name="`count-${key}`" />

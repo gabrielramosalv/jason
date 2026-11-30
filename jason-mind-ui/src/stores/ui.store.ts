@@ -1,7 +1,7 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
 
-export type PopoverKind = 'settings' | null
+export type PopoverKind = 'settings' | 'metrics' | null
 
 /** Estado passageiro da interface: o popover aberto no canto, a legenda e o tour guiado. */
 export const useUiStore = defineStore('ui', () => {
@@ -12,6 +12,8 @@ export const useUiStore = defineStore('ui', () => {
   const helpMenu = ref(false)
   /** Caixa flutuante de busca nos ciclos aberta ou minimizada. */
   const searchOpen = ref(false)
+  /** "Show only relevant cycles": a Timeline só desenha os ciclos com atividade e o anterior e o próximo do ciclo pulam os sem atividade. */
+  const relevantOnly = ref(false)
 
   function toggle(kind: Exclude<PopoverKind, null>) {
     popover.value = popover.value === kind ? null : kind
@@ -23,5 +25,5 @@ export const useUiStore = defineStore('ui', () => {
     tour.value = 0
   }
 
-  return { popover, legend, tour, helpMenu, searchOpen, toggle, startTour }
+  return { popover, legend, tour, helpMenu, searchOpen, relevantOnly, toggle, startTour }
 })

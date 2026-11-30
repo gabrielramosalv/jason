@@ -45,7 +45,7 @@ function goTo(agent: string, cycle: number) {
     <p v-if="error" class="mi-warnbox">{{ error }}</p>
     <p v-if="behind" class="mi-warnbox">The console is behind the flow; catching up.</p>
     <div v-if="lines.length && hasOlder" style="text-align: center; padding: var(--sp-4)"><button type="button" class="mi-btn" @click="loadOlder">Earlier lines</button></div>
-    <div v-if="!lines.length && !loading" class="mi-empty">No console output in this slice</div>
+    <div v-if="!lines.length && !loading" class="mi-empty-c">No console output in this slice</div>
     <template v-for="line in visible" :key="line.sequence">
       <div v-for="g in gaps.filter((x) => x.sequence === line.sequence)" :key="`gap-${g.sequence}`" class="mi-gap">
         <span>Lines omitted: the flow outran the screen</span>

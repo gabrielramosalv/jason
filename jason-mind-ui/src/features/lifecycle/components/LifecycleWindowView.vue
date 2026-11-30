@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { describeError } from '@/shared/api/describe-error'
+import LoadingState from '@/shared/components/LoadingState.vue'
 import EntityChip from '@/shared/components/EntityChip.vue'
 import { CONCEPT_COLORS, conceptOf } from '@/shared/domain/entities'
 import { numericId } from '@/shared/domain/ids'
@@ -12,6 +13,7 @@ import type { LifecycleWindow } from '@/stores/lifecycle.store'
 import { useSessionStore } from '@/stores/session.store'
 import { lifecycleService } from '../services/lifecycle.service'
 import { stepTitle } from '@/features/reasoning/domain/step-catalog'
+import { deedConcept } from '@/shared/domain/deeds'
 import { describeEntry, isRedundant, valueEntityLabel } from '../domain/entry-text'
 import type { LifecycleEntry } from '../types/lifecycle.types'
 
@@ -27,6 +29,12 @@ const rawEntries = ref<LifecycleEntry[]>([])
 /** O que a lista mostra: sem as entradas de contabilidade que repetem outra do mesmo momento. */
 const entries = computed(() => rawEntries.value.filter((e) => !isRedundant(e, rawEntries.value)))
 const nextCursor = ref<number | string | null>(null)
+/** Quem enviou, quando a janela é de uma mensagem (a API o dá no cabeçalho). */
+const ownSender = ref<string | null>(null)
+/** Quem enviou: a mensagem que causou a entrada ou, na chegada da própria mensagem, o remetente dela. */
+const senderOf = (e: LifecycleEntry) => e.cause?.by?.sender ?? e.cause?.sender ?? (e.kind === 'START' ? ownSender.value : null)
+/** O começo do histórico foi podado: chegou-se ao fim da lista e a entrada mais antiga não é o nascimento da entidade. */
+const startPruned = computed(() => nextCursor.value === null && rawEntries.value.length > 0 && rawEntries.value[rawEntries.value.length - 1]!.kind !== 'START')
 const error = ref<string | null>(null)
 const loading = ref(false)
 
@@ -45,6 +53,7 @@ async function load(more = false) {
     const before = box?.scrollHeight ?? 0
     rawEntries.value = more ? [...rawEntries.value, ...res.data.entries] : res.data.entries
     nextCursor.value = res.data.nextCursor
+    ownSender.value = res.data.sender ?? ownSender.value
     if (more && box) {
       quietUntil = Date.now() + 400
       await nextTick()
@@ -154,7 +163,7 @@ onMounted(async () => {
 })
 watch(() => props.win.flash, () => void focusMoment())
 
-const icon = (e: LifecycleEntry): IconName => (e.kind === 'START' ? 'life-start' : e.kind === 'END' || e.kind === 'REMOVES' ? 'life-end' : e.kind === 'CHANGE' || e.kind === 'MODIFIES' ? 'life-change' : 'life-out')
+const icon = (e: LifecycleEntry): IconName => (e.kind === 'GENERATES' && e.entity?.type === 'message' ? 'send' : e.timeline === 'currentDeed' && (e.kind === 'CHANGE' || e.kind === 'MODIFIES') ? 'chip-action' : e.kind === 'START' ? 'life-start' : e.kind === 'END' || e.kind === 'REMOVES' ? 'life-end' : e.kind === 'CHANGE' || e.kind === 'MODIFIES' ? 'life-change' : 'plus-lg')
 const heading = (e: LifecycleEntry) => describeEntry(e, props.win.type)
 const phaseIcon = (phase: string): IconName => (phase === 'SENSE' ? 'in-sense' : phase === 'DELIBERATE' ? 'in-deliberate' : 'chip-action')
 
@@ -170,38 +179,40 @@ const head = CONCEPT_COLORS[conceptOf(props.win.type)]
 
 <template>
   <div role="dialog" aria-label="Life cycle" class="mi-dialog" :style="{ position: 'fixed', zIndex: props.win.z, left: `${win.x}px`, top: `${win.y}px`, width: `${win.w}px`, height: `${win.h}px`, maxWidth: '96vw', maxHeight: '90vh' }" @pointerdown="$emit('drag', $event, 'move')">
-    <div class="mi-ph" style="cursor: grab; user-select: none; align-items: center; padding: var(--sp-2) var(--sp-4)">
-      <span style="color: var(--c-1f2329); display: inline-grid; place-items: center; flex-shrink: 0; width: 20px; height: 28px; margin-left: var(--sp-8)"><Icon name="in-cycle" /></span>
-      <span style="font-weight: 600; font-size: 13px; color: var(--c-1f2329)">Life cycle</span>
-      <button type="button" class="mi-btn mi-icon" title="Close" aria-label="Close" style="margin-left: auto; flex-shrink: 0; border-color: transparent; color: var(--c-8a8f99)" @click="emit('close')"><Icon name="close" /></button>
+    <div class="mi-ph" style="cursor: grab; user-select: none">
+      <span style="color: var(--c-1f2329); display: inline-grid; place-items: center; flex-shrink: 0"><Icon name="in-cycle" /></span>
+      <h2>Life cycle</h2>
+      <div class="mi-cycgroup" style="margin-left: auto; flex-shrink: 0" @pointerdown.stop>
+        <button type="button" class="mi-btn mi-icon" title="First cycle" aria-label="First cycle" :style="{ opacity: atFirst ? 0.35 : 1 }" @click="move('first')"><Icon name="first" /></button>
+        <button type="button" class="mi-btn mi-icon" title="Previous cycle" aria-label="Previous cycle" :style="{ opacity: atFirst ? 0.35 : 1 }" @click="move('previous')"><Icon name="previous" /></button>
+        <button type="button" class="mi-btn mi-icon" title="Next cycle" aria-label="Next cycle" :style="{ opacity: atLast ? 0.35 : 1 }" @click="move('next')"><Icon name="next" /></button>
+        <button type="button" class="mi-btn mi-icon" title="Last cycle" aria-label="Last cycle" :style="{ opacity: atLast ? 0.35 : 1 }" @click="move('last')"><Icon name="last" /></button>
+      </div>
+      <button type="button" class="mi-btn mi-icon" title="Close" aria-label="Close" style="flex-shrink: 0; border-color: transparent; color: var(--c-8a8f99)" @click="emit('close')"><Icon name="close" /></button>
     </div>
-    <div style="flex: 0 0 auto; padding: 2px var(--sp-2) 0 var(--sp-12); display: flex; align-items: center; justify-content: space-between; gap: var(--sp-8)">
-      <span class="mi-bchip" :title="win.label" :style="{ background: head.bg, color: head.fg, display: 'inline-flex', alignItems: 'baseline', gap: 'var(--sp-4)', flex: '0 1 auto', minWidth: 0, fontSize: '11.5px' }"><span style="min-width: 0; overflow-wrap: anywhere">{{ win.label }}</span><span v-if="win.type !== 'belief'" style="opacity: 0.7; flex-shrink: 0">#{{ numericId(win.id) }}</span></span>
-    <div class="mi-cycgroup" style="margin: -5px 0 -5px auto; flex-shrink: 0" @pointerdown.stop>
-      <button type="button" class="mi-btn mi-icon" title="First cycle" aria-label="First cycle" :style="{ opacity: atFirst ? 0.35 : 1 }" @click="move('first')"><Icon name="first" /></button>
-      <button type="button" class="mi-btn mi-icon" title="Previous cycle" aria-label="Previous cycle" :style="{ opacity: atFirst ? 0.35 : 1 }" @click="move('previous')"><Icon name="previous" /></button>
-      <button type="button" class="mi-btn mi-icon" title="Next cycle" aria-label="Next cycle" :style="{ opacity: atLast ? 0.35 : 1 }" @click="move('next')"><Icon name="next" /></button>
-      <button type="button" class="mi-btn mi-icon" title="Last cycle" aria-label="Last cycle" :style="{ opacity: atLast ? 0.35 : 1 }" @click="move('last')"><Icon name="last" /></button>
+    <div style="flex: 0 0 auto; padding: 2px var(--sp-12) 0; display: flex; align-items: center; justify-content: center; gap: var(--sp-8)">
+      <span class="mi-bchip" :title="win.label" :style="{ background: head.bg, color: head.fg, display: 'inline-flex', alignItems: 'baseline', gap: 'var(--sp-4)', flex: '0 1 auto', minWidth: 0, fontSize: '11.5px' }"><span style="min-width: 0; overflow-wrap: anywhere">{{ win.label }}</span><span v-if="win.type !== 'belief'" style="opacity: 0.9; flex-shrink: 0">#{{ numericId(win.id) }}</span></span>
     </div>
-    </div>
-    <div style="flex: 0 0 auto; height: 1px; background: var(--bd-card); margin: var(--sp-12) var(--sp-12) 0" />
-    <div ref="body" @scroll.passive="onScroll" style="flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: var(--sp-12); display: flex; flex-direction: column; gap: var(--sp-12)">
-      <p v-if="error" class="mi-warnbox" style="border-radius: 6px">{{ error }}</p>
-      <div v-if="loading || nextCursor === null" style="display: flex; align-items: center; gap: var(--sp-8)">
+    <div style="flex: 0 0 auto; height: 1px; background: var(--bd-card); margin: var(--sp-12) 0 0" />
+    <div ref="body" @scroll.passive="onScroll" style="flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column">
+      <p v-if="error" class="mi-warnbox" style="border-radius: 6px; margin: var(--sp-12)">{{ error }}</p>
+      <LoadingState v-if="loading && !entries.length" label="Loading life cycle…" />
+      <div v-else-if="loading || startPruned" style="display: flex; align-items: center; justify-content: center; gap: var(--sp-8); text-align: center; padding: var(--sp-12)">
         <span v-if="loading" class="mi-muted">Loading older…</span>
-        <span v-else-if="entries.length" class="mi-muted">End of the retained history</span>
+        <span v-else class="mi-muted">End of the retained history</span>
       </div>
       <div style="display: flex; flex-direction: column">
-        <template v-for="(e, i) in shown" :key="e.sequence"><div class="mi-lentry" :class="isSelected(e) && 'mi-lsel'" :data-selected="isSelected(e)" style="display: flex; gap: var(--sp-16); position: relative">
+        <template v-for="(e, i) in shown" :key="e.sequence"><div v-if="i === 0 && (loading || startPruned)" style="height: 1px; background: var(--bd-card)" /><div class="mi-lentry" :class="isSelected(e) && 'mi-lsel'" :data-selected="isSelected(e)" style="display: flex; gap: var(--sp-16); padding: var(--sp-12); position: relative">
           <div style="flex-shrink: 0; width: 14px; display: flex; flex-direction: column; align-items: center"><span :title="heading(e)" role="img" :aria-label="heading(e)" style="flex-shrink: 0; width: 14px; height: 22px; display: inline-flex; align-items: center; justify-content: center; color: var(--c-8a8f99)"><Icon :name="icon(e)" /></span></div>
           <div class="mi-lbody">
             <div style="display: flex; align-items: flex-start; gap: var(--sp-8)"><span style="font-size: 12.8px; line-height: 22px; overflow-wrap: anywhere; min-width: 0">{{ heading(e) }}</span><button type="button" class="mi-iterbtn mi-golife" title="Go to this cycle in Reasoning" aria-label="Go to this cycle in Reasoning" style="width: 22px; min-width: 22px; height: 22px; padding: 0; border: none; margin-left: auto; flex-shrink: 0" @click="select(e.sequence, false, true)"><Icon name="go" /></button></div>
             <div v-if="e.entity" class="mi-lrow"><span class="mi-llab">{{ e.kind === 'REMOVES' ? 'removed' : e.kind === 'MODIFIES' ? 'modified' : 'generated' }}</span><EntityChip :type="e.entity.type" :id="e.entity.id" :label="e.entity.label" :id-badge="e.entity.type === 'event' || e.entity.type === 'intention' ? numericId(e.entity.id) : null" icon /></div>
+            <div v-if="e.deed" class="mi-lrow"><span class="mi-llab">executed</span><EntityChip :type="deedConcept(e.deed.type)" :label="e.deed.content" icon static /></div>
             <div v-if="e.into" class="mi-lrow"><span class="mi-llab">into</span><EntityChip :type="e.into.type" :id="e.into.id" :label="e.into.label" :id-badge="numericId(e.into.id)" icon /></div>
             <div v-if="e.cause?.by" class="mi-lrow"><span class="mi-llab">by</span><EntityChip :type="e.cause.by.type" :id="e.cause.by.id" :label="e.cause.by.label" :id-badge="e.cause.by.type === 'message' ? null : numericId(e.cause.by.id)" icon /></div>
             <div v-if="e.valueEntity" class="mi-lrow"><span class="mi-llab">{{ valueEntityLabel(e) }}</span><EntityChip :type="e.valueEntity.type" :id="e.valueEntity.id" :label="e.valueEntity.label" :id-badge="e.valueEntity.type === 'event' || e.valueEntity.type === 'intendedMeans' ? numericId(e.valueEntity.id) : null" icon /></div>
-            <div v-if="e.cause?.sender" class="mi-lrow"><span class="mi-llab">from</span><span style="display: inline-flex; align-items: center; gap: var(--sp-4); padding-left: var(--sp-4)"><Icon name="from" />{{ e.cause.sender }}</span></div>
-            <div v-if="e.cause?.location?.plan" class="mi-lrow"><span class="mi-llab">at</span><span class="mi-bchip" :style="{ cursor: 'default', background: CONCEPT_COLORS.plan.bg, color: CONCEPT_COLORS.plan.fg, display: 'inline-flex', alignItems: 'center', gap: 'var(--sp-4)', maxWidth: '100%' }"><Icon name="chip-plan" /><span style="white-space: nowrap; line-height: 12px">{{ e.cause.location.plan }}</span><span v-if="e.cause.location.line" :title="`Line ${e.cause.location.line} of the plan`" style="opacity: 0.7; display: inline-flex; align-items: center; line-height: 1"><Icon name="line" /><span style="display: block; line-height: 12px">{{ e.cause.location.line }}</span></span></span></div>
+            <div v-if="senderOf(e)" class="mi-lrow"><span class="mi-llab">from</span><span style="display: inline-flex; align-items: center; gap: var(--sp-4); padding-left: var(--sp-4)"><Icon name="from" />{{ senderOf(e) }}</span></div>
+            <div v-if="e.cause?.location?.plan" class="mi-lrow"><span class="mi-llab">at</span><span class="mi-bchip" :style="{ cursor: 'default', background: CONCEPT_COLORS.plan.bg, color: CONCEPT_COLORS.plan.fg, display: 'inline-flex', alignItems: 'center', gap: 'var(--sp-4)', maxWidth: '100%' }"><Icon name="chip-plan" /><span style="white-space: nowrap; line-height: 12px">{{ e.cause.location.plan }}</span><span v-if="e.cause.location.line" :title="`Line ${e.cause.location.line} of the plan`" style="opacity: 0.9; display: inline-flex; align-items: center; line-height: 1"><Icon name="line" /><span style="display: block; line-height: 12px">{{ e.cause.location.line }}</span></span></span></div>
             <div class="mi-lrow" style="min-height: 22px">
               <span class="mi-llab">in</span>
               <div style="display: flex; align-items: center; min-width: 0">
@@ -210,10 +221,10 @@ const head = CONCEPT_COLORS[conceptOf(props.win.type)]
             </div>
           </div>
         </div>
-        <div v-if="i < shown.length - 1" style="height: 1px; background: var(--bd-card); margin: var(--sp-12) 0" />
+        <div v-if="i < shown.length - 1" style="height: 1px; background: var(--bd-card)" />
         </template>
       </div>
-      <span v-if="loadingNewer" class="mi-muted">Loading newer…</span>
+      <span v-if="loadingNewer" class="mi-muted" style="padding: var(--sp-12)">Loading newer…</span>
     </div>
     <div aria-hidden="true" style="position: absolute; top: 36px; right: 0; bottom: 12px; width: 6px; cursor: ew-resize; z-index: 2" @pointerdown.stop.prevent="$emit('drag', $event, 'e')" />
     <div aria-hidden="true" style="position: absolute; left: 0; right: 12px; bottom: 0; height: 6px; cursor: ns-resize; z-index: 2" @pointerdown.stop.prevent="$emit('drag', $event, 's')" />

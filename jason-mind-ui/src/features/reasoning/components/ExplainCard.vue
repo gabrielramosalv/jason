@@ -28,7 +28,8 @@ const verdictText = (t: PlanTerm) => t.verdict.toLowerCase().replace(/_/g, ' ')
     <div style="display: flex; align-items: center; gap: var(--sp-8); min-width: 0">
       <span :style="{ minWidth: 0, overflowWrap: 'anywhere', padding: 'var(--sp-4) var(--sp-8)', borderRadius: '8px', fontSize: '11.5px', lineHeight: '18px', background: colors.bg, color: colors.fg, boxShadow: 'inset 0 0 0 1px var(--ov-08)' }">{{ chip.text }}</span>
       <span v-if="chip.chosen" style="flex-shrink: 0; margin-left: auto; display: inline-flex; color: var(--c-8a8f99)" role="img" aria-label="Chosen" title="Chosen"><Icon name="verdict-ok" /></span>
-      <span v-else style="flex-shrink: 0; margin-left: auto; font-size: 11.5px; color: var(--c-8a8f99)">{{ chip.idle ? 'Not chosen' : chip.tip }}</span>
+      <span v-else-if="chip.idle" style="flex-shrink: 0; margin-left: auto; display: inline-flex; color: var(--c-8a8f99)" role="img" aria-label="Not chosen" title="Not chosen"><Icon name="verdict-no" /></span>
+      <span v-else style="flex-shrink: 0; margin-left: auto; font-size: 11.5px; color: var(--c-8a8f99)">{{ chip.tip }}</span>
     </div>
     <div v-if="rule" style="display: flex; flex-direction: column; gap: var(--sp-2)"><span style="font-size: 11.5px; color: var(--c-8a8f99)">Why</span><span style="font-size: 12.8px; line-height: 18px">{{ rule }}</span></div>
     <div v-if="terms.length" style="display: flex; flex-direction: column; gap: var(--sp-4)">
@@ -41,6 +42,5 @@ const verdictText = (t: PlanTerm) => t.verdict.toLowerCase().replace(/_/g, ' ')
         </div>
       </div>
     </div>
-    <div style="display: flex; flex-direction: column; gap: var(--sp-4); border-top: 1px solid var(--bd-card); padding-top: var(--sp-12)"><span style="font-size: 11.5px; color: var(--c-8a8f99)">Rule of this step</span><span style="font-size: 11.5px; line-height: 16px; color: var(--c-5b5f6b)">{{ step.rule }}</span></div>
   </div>
 </template>

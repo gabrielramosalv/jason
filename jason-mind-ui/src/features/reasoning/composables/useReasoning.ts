@@ -42,6 +42,8 @@ export function useReasoning(agent: Ref<string | null>, cycle: Ref<number | null
 
   function schedule() {
     if (timer) clearTimeout(timer)
+    // a pessoa já vê o indicador durante a espera mínima entre leituras
+    if (agent.value && cycle.value != null && enabled.value) loading.value = true
     const wait = Math.max(0, MIN_GAP_MS - (Date.now() - last))
     timer = setTimeout(() => void fetchNow(), wait)
   }

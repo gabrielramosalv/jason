@@ -4,6 +4,7 @@ import { numericId } from '@/shared/domain/ids'
 import type { Plan } from '@/features/inspector/types/state.types'
 import type { Candidate, EntityRef, ReasoningStep, StepEffect } from '../types/reasoning.types'
 import { planText } from './plan-text'
+import { candidatesOf, usedOf } from './step-inputs'
 
 /** A zona do passo onde o chip aparece: o que o passo trata e decide (`nature`) ou o que ele fez ao modelo (`result`). */
 export type ChipZone = 'nature' | 'result'
@@ -56,11 +57,11 @@ const planLabelOf = (c: Candidate, plans?: ReadonlyMap<string, Plan>) => {
   return plan ? planText(plan) : c.label
 }
 
-/** O que o passo trata e decide: os candidatos, quando há, senão o que entrou (com o escolhido marcado). */
+/** O que o passo trata e decide: as opções da seleção, quando há, senão o que ele usa. */
 function natureChips(step: ReasoningStep, plans?: ReadonlyMap<string, Plan>): StepChip[] {
-  // Select plan mostra só planos: sem plano relevante, o evento de entrada não entra no lugar deles
-  if (step.step === 'FIND_OPTION' && !step.candidates.length) {
-    if (!step.inputs.length) return []
+  const candidates = candidatesOf(step)
+  // Select plan mostra só planos: sem plano relevante, o aviso entra no lugar deles
+  if (step.step === 'FIND_OPTION' && !candidates.length) {
     return [
       {
         key: 'nature-no-relevant-plan',
@@ -81,13 +82,13 @@ function natureChips(step: ReasoningStep, plans?: ReadonlyMap<string, Plan>): St
       },
     ]
   }
-  if (step.candidates.length) {
-    return step.candidates.map((c) => fromRef(c, 'nature', { key: `nature-cand-${c.id}`, text: planLabelOf(c, plans), idle: !c.chosen, chosen: c.chosen, candidate: c, tip: c.chosen ? 'Chosen' : 'Not chosen' }))
+  if (candidates.length) {
+    return candidates.map((c) => fromRef(c, 'nature', { key: `nature-cand-${c.id}`, ...(c.type === 'plan' ? { text: planLabelOf(c, plans) } : {}), idle: !c.chosen, chosen: c.chosen, candidate: c, tip: c.chosen ? 'Chosen' : 'Not chosen' }))
   }
   const seen = new Set<string>()
-  return step.inputs
+  return usedOf(step)
     .filter((e) => !seen.has(e.id) && !!seen.add(e.id))
-    .map((e) => fromRef(e, 'nature', { chosen: step.chosen?.id === e.id, tip: step.chosen?.id === e.id ? 'Chosen' : 'Candidate' }))
+    .map((e) => fromRef(e, 'nature', { tip: 'Used by the step' }))
 }
 
 /** O que o passo fez ao modelo: o que nasceu, mudou ou saiu. Várias mudanças da mesma entidade se acumulam num chip só. */
@@ -134,9 +135,6 @@ export function chipsOf(step: ReasoningStep, plans?: ReadonlyMap<string, Plan>):
   }
   return out
 }
-
-/** O chip de uma entidade que o passo usou sem ela ser candidata (por exemplo, o evento para o qual se busca plano). */
-export const refChip = (e: EntityRef): StepChip => fromRef(e, 'nature', { tip: 'Used by the step' })
 
 /** Separa os chips nas duas zonas, mantendo a ordem. */
 export const splitZones = (chips: StepChip[]) => ({

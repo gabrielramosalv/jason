@@ -2,7 +2,8 @@ import type { Plan } from '@/features/inspector/types/state.types'
 import type { EntityRef, PhaseName, ReasoningStep } from '../types/reasoning.types'
 import { STEPS } from './step-catalog'
 import type { StepInfo } from './step-catalog'
-import { chipsOf, refChip } from './step-chips'
+import { chipsOf } from './step-chips'
+import { isSelection as selectionStep } from './step-inputs'
 import type { StepChip } from './step-chips'
 
 /** Onde a entidade apareceu no ciclo: o chip, o passo e a ocorrência do passo. */
@@ -12,15 +13,19 @@ export interface GraphOccurrence {
   step: ReasoningStep
 }
 
-/** O nó de uma entidade: o chip junta o que aconteceu com ela nos passos do ciclo. */
+/** O nó de uma entidade numa etapa: cada etapa mostra o que fez, e a mesma entidade se repete nas etapas em que aparece. */
 export interface GraphChipNode {
   kind: 'chip'
   id: string
+  /** A entidade que o chip mostra (o `id` do nó junta a entidade e a etapa). */
+  entityId: string
   chip: StepChip
   /** A última ação que a entidade recebeu no ciclo (escolhida, criada, mudada ou removida): o clique no chip abre o Life cycle nela. */
   last: GraphOccurrence | null
   first: GraphOccurrence
-  /** A posição em que a entidade apareceu no ciclo, na ordem em que as coisas aconteceram. */
+  /** Opção que a etapa de seleção não escolheu: leva o X. */
+  rejected?: boolean
+  /** A posição em que a entidade apareceu na etapa, na ordem em que as coisas aconteceram. */
   order: number
   width: number
   height: number
@@ -47,13 +52,32 @@ export interface GraphStepNode {
   height: number
 }
 
-export type GraphNode = GraphChipNode | GraphStepNode
+/** O chip "Show more" de uma etapa de seleção: cada clique mostra mais opções rejeitadas, até aparecerem todas. */
+export interface GraphMoreNode {
+  kind: 'more'
+  id: string
+  /** A etapa dona; ela guarda as opções. */
+  stepId: string
+  step: GraphStepNode
+  /** Quantas rejeitadas não aparecem na coluna. */
+  hidden: number
+  order: number
+  width: number
+  height: number
+}
+
+export type GraphNode = GraphChipNode | GraphStepNode | GraphMoreNode
+
+/** Quantas opções rejeitadas aparecem de início na coluna de uma seleção; o resto fica no "Show more", que mostra mais 3 a cada clique. */
+const REJECTED_SHOWN = 2
+export const SHOW_MORE_STEP = 3
 
 /**
  * O papel da linha: `chosen` sai de uma etapa de seleção para o escolhido, `cause` liga a entidade que causou à que foi criada,
- * mudada ou removida, `step` liga a etapa ao que mudou sem outra entidade como causa e `subject` leva o evento à busca de plano.
+ * mudada ou removida, `step` liga a etapa ao que mudou sem outra entidade como causa, `subject` leva o evento à busca de plano e
+ * `order` liga uma etapa à seguinte do ciclo (só diz a ordem, não é um fato).
  */
-export type EdgeRole = 'chosen' | 'cause' | 'step' | 'subject'
+export type EdgeRole = 'chosen' | 'cause' | 'step' | 'subject' | 'order' | 'rejected'
 
 /** A ocorrência do Life cycle que um ícone de linha abre: a entidade, o passo e o tipo (nasceu, mudou, terminou; nulo para o escolhido). */
 export interface LifecycleTarget {
@@ -64,7 +88,7 @@ export interface LifecycleTarget {
 
 /** O que a linha diz: escolheu, criou, mudou ou removeu, e a ocorrência do Life cycle a que o ícone leva. */
 export interface EdgeBadge {
-  icon: 'verdict-ok' | 'badge-new' | 'badge-change' | 'badge-removed'
+  icon: 'verdict-ok' | 'verdict-no' | 'badge-new' | 'badge-change' | 'badge-removed' | 'chip-action' | 'send'
   label: string
   at: LifecycleTarget
 }
@@ -90,11 +114,17 @@ export interface ReasoningGraph {
 }
 
 const ROW_HEIGHT = 24
+/** A largura mínima do chip: ele não encolhe abaixo disto mesmo com texto curto. */
+const CHIP_MIN_WIDTH = 220
 
 /** A largura do chip antes de ele existir na tela: o layout precisa dela, e o texto passa de 270 px com ellipsis. */
 const widthOf = (c: StepChip) => Math.min(270, Math.round(34 + c.text.length * 6.3 + (c.badge ? 34 : 0)))
 
 export const selectionKey = (s: ReasoningStep) => `${s.iteration}:${s.step}:${s.ordinal}`
+
+/** O id do nó de uma entidade numa etapa. */
+const nodeId = (entity: string, step: ReasoningStep) => `${entity}@${selectionKey(step)}`
+const entityOf = (id: string) => (id.includes('@') ? id.slice(0, id.lastIndexOf('@')) : id)
 
 /** O título do passo, com a iteração e a ocorrência quando o passo se repete no ciclo. */
 const stepTitle = (info: StepInfo, s: ReasoningStep) => `${info.title}${s.ordinal > 1 ? ` ${s.ordinal}` : ''}${s.iteration > 0 ? ` · it ${s.iteration + 1}` : ''}`
@@ -109,8 +139,14 @@ const targetOf = (c: StepChip, step: ReasoningStep, kind: LifecycleTarget['kind'
 })
 
 const changeBadges = (c: StepChip, step: ReasoningStep): EdgeBadge[] => [
-  ...(c.isNew ? [{ icon: 'badge-new' as const, label: 'created', at: targetOf(c, step, 'START') }] : []),
-  ...(c.changed ? [{ icon: 'badge-change' as const, label: 'modified', at: targetOf(c, step, 'CHANGE') }] : []),
+  // a mensagem enviada leva o ícone de enviar; a que chega ao receptor (Perceive) continua sendo criada
+  ...(c.isNew
+    ? [c.entityType === 'message' && step.step !== 'PERCEIVE' ? { icon: 'send' as const, label: 'sent', at: targetOf(c, step, 'START') } : { icon: 'badge-new' as const, label: 'created', at: targetOf(c, step, 'START') }]
+    : []),
+  // o goal que executa um deed (muda o `currentDeed`) é o único modificar com ícone próprio: o raio da ação
+  ...(c.changed
+    ? [{ icon: (step.changed.some((e) => e.id === c.id && e.timeline === 'currentDeed') ? 'chip-action' : 'badge-change') as 'chip-action' | 'badge-change', label: 'modified', at: targetOf(c, step, 'CHANGE') }]
+    : []),
   ...(c.removed ? [{ icon: 'badge-removed' as const, label: 'removed', at: targetOf(c, step, 'END') }] : []),
 ]
 
@@ -122,7 +158,7 @@ const changeBadges = (c: StepChip, step: ReasoningStep): EdgeBadge[] => [
  * - Quem age é o objetivo (o `IntendedMeans` do topo da pilha), não a intenção: o objetivo liga-se ao que criou, mudou ou removeu,
  *   e a intenção que o contém liga-se a ele por uma linha tracejada sem verbo (`ownerOf` diz qual é a intenção).
  */
-export function buildGraph(steps: readonly ReasoningStep[], plans: ReadonlyMap<string, Plan> | undefined, ownerOf?: (goalId: string) => string | null): ReasoningGraph {
+export function buildGraph(steps: readonly ReasoningStep[], plans: ReadonlyMap<string, Plan> | undefined, ownerOf?: (goalId: string) => string | null, expanded?: ReadonlyMap<string, number>): ReasoningGraph {
   const nodes = new Map<string, GraphNode>()
   const pending: { source: string; target: string; role: EdgeRole; badge: EdgeBadge | null; order: number }[] = []
   /** Uma linha por verbo: sem verbos (a do assunto da busca de plano) sai uma linha sem ícone. */
@@ -136,8 +172,9 @@ export function buildGraph(steps: readonly ReasoningStep[], plans: ReadonlyMap<s
   let created = new Map<string, number>()
   let changedAt = new Map<string, number>()
   let removedAt = new Map<string, number>()
-  const orderOf = (target: string, badge: EdgeBadge | null): number => {
-    const own = badge?.icon === 'badge-new' ? created.get(target) : badge?.icon === 'badge-change' ? changedAt.get(target) : badge?.icon === 'badge-removed' ? removedAt.get(target) : undefined
+  const orderOf = (targetNode: string, badge: EdgeBadge | null): number => {
+    const target = entityOf(targetNode)
+    const own = badge?.icon === 'badge-new' || badge?.icon === 'send' ? created.get(target) : badge?.icon === 'badge-change' || badge?.icon === 'chip-action' ? changedAt.get(target) : badge?.icon === 'badge-removed' ? removedAt.get(target) : undefined
     return base + (own ?? 1)
   }
   const link = (source: string, target: string, role: EdgeRole, badges: readonly EdgeBadge[] = []) => {
@@ -145,9 +182,14 @@ export function buildGraph(steps: readonly ReasoningStep[], plans: ReadonlyMap<s
     for (const badge of badges) pending.push({ source, target, role, badge, order: orderOf(target, badge) })
   }
 
+  /** Os chips já vistos no ciclo por entidade: quem causa um efeito de outra etapa aparece também na etapa do efeito. */
+  const known = new Map<string, StepChip>()
   /** `acts`: a entidade recebeu uma ação no passo (foi escolhida ou criada, mudada, removida), e não só usada. */
   const putChip = (chip: StepChip, id: string, info: StepInfo, step: ReasoningStep, acts = true) => {
     const occurrence: GraphOccurrence = { chip, info, step }
+    const entity = id
+    id = nodeId(entity, step)
+    known.set(entity, chip)
     const existing = nodes.get(id)
     if (existing?.kind === 'chip') {
       const merged = existing.chip
@@ -162,10 +204,11 @@ export function buildGraph(steps: readonly ReasoningStep[], plans: ReadonlyMap<s
       nodes.set(id, {
         kind: 'chip',
         id,
+        entityId: entity,
         chip: { ...chip, effects: [...chip.effects] },
         last: acts ? occurrence : null,
         first: occurrence,
-        order: base + (created.get(id) ?? changedAt.get(id) ?? removedAt.get(id) ?? 1),
+        order: base + (created.get(entity) ?? changedAt.get(entity) ?? removedAt.get(entity) ?? 1),
         width: widthOf(chip),
         height: ROW_HEIGHT,
       })
@@ -173,7 +216,7 @@ export function buildGraph(steps: readonly ReasoningStep[], plans: ReadonlyMap<s
   }
 
   /** Objetivos que agiram e a intenção que os contém (a linha de contenção só entra se nada liga os dois). */
-  const containment: [string, string | null][] = []
+  const containment: { goal: string; owner: string | null; step: ReasoningStep; info: StepInfo }[] = []
 
   let stepIndex = 0
   for (const step of steps) {
@@ -196,7 +239,7 @@ export function buildGraph(steps: readonly ReasoningStep[], plans: ReadonlyMap<s
     const title = stepTitle(info, step)
     const nature = chips.filter((c) => c.zone === 'nature')
     const result = chips.filter((c) => c.zone === 'result')
-    const isSelection = !!step.chosen || step.candidates.length > 0
+    const isSelection = selectionStep(step)
     const idOf = (c: StepChip) => c.id ?? `${sel}:${c.key}`
 
     // o nó da etapa nasce na primeira vez que ele é preciso
@@ -213,38 +256,41 @@ export function buildGraph(steps: readonly ReasoningStep[], plans: ReadonlyMap<s
           options,
           rejected: options.filter((c) => !c.chosen).length,
           order: base,
-          width: Math.round(48 + title.length * 6.6),
-          height: 26,
+          width: Math.round(46 + title.length * 6.6),
+          height: 24,
         })
       }
       return stepId
     }
 
+    // toda etapa com algo a mostrar é um cabeçalho de coluna
+    stepNode()
     const chosenIds = new Set<string>()
     if (isSelection) {
-      stepNode()
       for (const chip of nature) {
         if (!chip.chosen || !chip.id) continue
         putChip(chip, chip.id, info, step)
         chosenIds.add(chip.id)
-        link(stepId, chip.id, 'chosen', [{ icon: 'verdict-ok', label: 'selected', at: targetOf(chip, step, null) }])
+        link(stepId, nodeId(chip.id, step), 'chosen', [{ icon: 'verdict-ok', label: 'selected', at: targetOf(chip, step, null) }])
       }
+      // duas opções rejeitadas aparecem de início; cada clique no "Show more" acrescenta mais 3, até aparecerem todas
+      const rejected = nature.filter((c) => !c.chosen && !!c.id)
+      const shown = REJECTED_SHOWN + (expanded?.get(sel) ?? 0)
+      for (const chip of rejected.slice(0, shown)) {
+        putChip(chip, chip.id!, info, step, false)
+        const placed = nodes.get(nodeId(chip.id!, step))
+        if (placed?.kind === 'chip') placed.rejected = true
+      }
+      const owner = nodes.get(stepId) as GraphStepNode
+      // o "Show more" só existe quando alguma opção não coube na coluna
+      if (rejected.length > shown) nodes.set(`more:${sel}`, { kind: 'more', id: `more:${sel}`, stepId, step: owner, hidden: Math.max(0, rejected.length - shown), order: base + STEP_SPAN / 2, width: 150, height: ROW_HEIGHT })
     } else {
       // o que a etapa usou sem escolher (a intenção que executa) pode ser a causa do que ela fez
       for (const chip of nature) {
         putChip(chip, idOf(chip), info, step, false)
-        if (chip.entityType === 'intendedMeans' && chip.id) containment.push([chip.id, ownerOf?.(chip.id) ?? null])
+        if (chip.entityType === 'intendedMeans' && chip.id) containment.push({ goal: nodeId(chip.id, step), owner: ownerOf?.(chip.id) ?? null, step, info })
         // sem plano relevante a busca não tem candidatos: o aviso sai da etapa, ligado a ela
-        if (step.step === 'FIND_OPTION') link(stepNode(), idOf(chip), 'step')
-      }
-    }
-
-    // o evento para o qual se busca plano não é um dos candidatos (são planos), mas é o assunto da etapa
-    if (step.step === 'FIND_OPTION') {
-      const event: EntityRef | undefined = step.inputs.find((i) => i.type === 'event')
-      if (event) {
-        putChip(refChip(event), event.id, info, step, false)
-        link(event.id, stepNode(), 'subject')
+        if (step.step === 'FIND_OPTION') link(stepNode(), nodeId(idOf(chip), step), 'step')
       }
     }
 
@@ -255,23 +301,48 @@ export function buildGraph(steps: readonly ReasoningStep[], plans: ReadonlyMap<s
 
     for (const chip of result) {
       const id = idOf(chip)
+      const nid = nodeId(id, step)
       putChip(chip, id, info, step)
       const badges = changeBadges(chip, step)
       if (chosenIds.has(id)) {
         // escolher já implica a contabilidade do estado (virar "selecionado"), então só criar e remover ganham linha própria
         const own = badges.filter((b) => b.icon !== 'badge-change')
-        if (own.length) link(stepId, id, 'step', own)
+        if (own.length) link(stepId, nid, 'step', own)
         continue
       }
-      const causes = [...(causesOf.get(id) ?? (chip.isNew ? eventCauses : []))].filter((by) => by !== id && nodes.has(by))
-      if (causes.length) for (const by of causes) link(by, id, 'cause', badges)
-      else link(stepNode(), id, 'step', badges)
+      // quem causou entra na etapa (usado, sem ação) quando só agiu noutra; sem chip conhecido a causa se perde e a etapa liga o efeito
+      const causes = [...(causesOf.get(id) ?? (chip.isNew ? eventCauses : []))].filter((by) => {
+        if (by === id) return false
+        if (!nodes.has(nodeId(by, step)) && known.has(by)) putChip({ ...known.get(by)!, zone: 'nature', effects: [], isNew: false, changed: false, removed: false, tip: 'Used by the step' }, by, info, step, false)
+        return nodes.has(nodeId(by, step))
+      })
+      if (causes.length) for (const by of causes) link(nodeId(by, step), nid, 'cause', badges)
+      else link(stepNode(), nid, 'step', badges)
+    }
+
+    // o que a etapa só usou também pende dela
+    for (const n of nodes.values()) {
+      if (n.kind === 'chip' && n.id.endsWith(`@${sel}`) && !pending.some((p) => p.target === n.id)) pending.push({ source: stepId, target: n.id, role: 'step', badge: null, order: n.order })
     }
   }
 
-  for (const [goal, owner] of containment) {
-    if (owner && !pending.some((p) => (p.source === owner && p.target === goal) || (p.source === goal && p.target === owner))) pending.push({ source: owner, target: goal, role: 'subject', badge: null, order: (nodes.get(goal)?.order ?? 0) + 0.5 })
+  // a intenção que contém o objetivo aparece na etapa dele (sem ligação: a posse não é um fato do ciclo)
+  for (const { goal, owner, step, info } of containment) {
+    if (!owner) continue
+    const ownerNode = nodeId(owner, step)
+    if (!nodes.has(ownerNode) && known.has(owner)) {
+      base = (nodes.get(`step:${selectionKey(step)}`) as GraphStepNode | undefined)?.order ?? base
+      created = new Map()
+      changedAt = new Map()
+      removedAt = new Map()
+      pending.push({ source: `step:${selectionKey(step)}`, target: ownerNode, role: 'step', badge: null, order: base + 1 })
+      putChip({ ...known.get(owner)!, zone: 'nature', effects: [], isNew: false, changed: false, removed: false, tip: 'Used by the step' }, owner, info, step, false)
+    }
   }
+
+  // a ordem das etapas: cada pílula aponta para a seguinte do ciclo
+  const stepNodes = [...nodes.values()].filter((n): n is GraphStepNode => n.kind === 'step').sort((a, b) => a.order - b.order)
+  for (let i = 1; i < stepNodes.length; i++) pending.push({ source: stepNodes[i - 1]!.id, target: stepNodes[i]!.id, role: 'order', badge: null, order: stepNodes[i]!.order })
 
   const edges: GraphEdge[] = []
   const seen = new Set<string>()
@@ -287,5 +358,9 @@ export function buildGraph(steps: readonly ReasoningStep[], plans: ReadonlyMap<s
     edges.push({ id, ...e, index, count: 0 })
   }
   for (const e of edges) e.count = pairs.get(`${e.source}>${e.target}`) ?? 1
+  // todo chip tem a mesma largura (a do maior): as colunas ficam alinhadas e os chips de qualquer conceito (belief, evento, plano...) parecem iguais
+  const chips = [...nodes.values()].filter((n): n is GraphChipNode => n.kind === 'chip')
+  const widest = Math.max(CHIP_MIN_WIDTH, ...chips.map((n) => n.width))
+  for (const n of chips) n.width = widest
   return { nodes: [...nodes.values()], edges }
 }
