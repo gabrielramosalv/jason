@@ -14,6 +14,7 @@ const ui = useUiStore()
 const session = useSessionStore()
 const { agents } = storeToRefs(session)
 const s = useSettings()
+const uiVersion = __MIND_UI_VERSION__
 
 const targets = computed(() => [{ value: '*', label: 'All agents' }, ...agents.value.map((a) => ({ value: a.name, label: a.name }))])
 const onKey = (e: KeyboardEvent) => {
@@ -94,7 +95,8 @@ const liveOld = computed(() => (s.settings.value?.liveBeyondHorizon ?? []).filte
 
 
       <div class="mi-setsec" style="color: var(--c-8a8f99); font-size: 11.5px">
-        <div style="display: flex; justify-content: space-between"><span>Mind Inspector</span><span>{{ session.mas?.versions.mind ?? '' }}</span></div>
+        <div style="display: flex; justify-content: space-between"><span>Mind API</span><span>{{ session.mas?.versions.mind ?? '' }}</span></div>
+        <div style="display: flex; justify-content: space-between"><span>Mind UI</span><span>{{ uiVersion }}</span></div>
         <div style="display: flex; justify-content: space-between"><span>Jason</span><span>{{ session.mas?.versions.jason ?? '' }}</span></div>
       </div>
     </div>
