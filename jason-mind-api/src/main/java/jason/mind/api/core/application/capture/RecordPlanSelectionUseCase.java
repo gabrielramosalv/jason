@@ -62,7 +62,8 @@ public class RecordPlanSelectionUseCase implements RecordPlanSelectionPort {
             evaluations.add(new PlanEvaluation(plan, terms));
         }
         Event event = (Event) this.entities.entity(agent, in.eventId());
+        Plan chosen = in.chosenPlanId() == null ? null : (Plan) this.entities.entity(agent, in.chosenPlanId());
         this.historyRepository.appendPlanSelection(agent,
-                new PlanSelection(in.moment(), seq, event, in.searchMethod(), evaluations));
+                new PlanSelection(in.moment(), seq, event, in.searchMethod(), evaluations, chosen));
     }
 }

@@ -186,7 +186,31 @@ public class FindAgentStateUseCase implements FindAgentStatePort {
     }
 
     /**
-     * Fills the intentions alive at the cut and the intended means of their stacks.
+     * Sequence up to which an intention is read: the cut, or, when it ended in the cycle, right before the first end among
+     * the intention and its intended means in the cycle, so that the state still shows the stack that ran last.
+     *
+     * @param i     intention being read
+     * @param cycle cycle being reconstructed
+     * @param cut   last sequence visible in the cycle
+     * @return the sequence up to which the intention timelines are read
+     */
+    private static long readIntention(Intention i, int cycle, long cut) {
+        if (i.getEnd() == null || i.getEnd().sequence() > cut) {
+            return cut;
+        }
+        long first = i.getEnd().sequence();
+        for (IntendedMeans im : i.getStack()) {
+            if (im.getEnd() != null && im.getEnd().sequence() <= cut && im.getEnd().cycle() == cycle) {
+                first = Math.min(first, im.getEnd().sequence());
+            }
+        }
+        return first - 1;
+    }
+
+    /**
+     * Fills the intentions shown in the cycle (the alive ones and the ones that ended in it) and the intended means of their
+     * stacks. An intention that ended in the cycle keeps the stack and the current deed it had when it ran last, so the
+     * code and the reasoning can still point to the deed that closed it.
      *
      * @param entities      entities recorded for the cycle
      * @param cycle         cycle being reconstructed
@@ -198,16 +222,17 @@ public class FindAgentStateUseCase implements FindAgentStatePort {
                             List<AgentStateOut.IntendedMeansOut> intendedMeans) {
         List<Intention> list = new ArrayList<>();
         for (Entity e : entities) {
-            if (e instanceof Intention i && HistoryView.aliveAt(i, cut)) {
+            if (e instanceof Intention i && isShown(i, cycle, cut)) {
                 list.add(i);
             }
         }
         list.sort(Comparator.comparingLong(Intention::getId));
         for (Intention i : list) {
-            Entity waiting = i.getWaitingOn().before(cut + 1);
-            Intention.State state = Intention.stateOf(i.getPlace().before(cut + 1), i.getSuspended().before(cut + 1),
+            long read = readIntention(i, cycle, cut);
+            Entity waiting = i.getWaitingOn().before(read + 1);
+            Intention.State state = Intention.stateOf(i.getPlace().before(read + 1), i.getSuspended().before(read + 1),
                     waiting);
-            List<IntendedMeans> stack = i.stackAt(cut);
+            List<IntendedMeans> stack = i.stackAt(read);
             List<AgentStateOut.LevelOut> levels = new ArrayList<>();
             boolean executed = false;
             for (int k = 0; k < stack.size(); k++) {
@@ -216,7 +241,7 @@ public class FindAgentStateUseCase implements FindAgentStatePort {
                         new AgentStateOut.LevelOut(EntityIds.format(im), k == 0 ? "intention" : "subgoal",
                                 InstantiatedLabel.of(im)));
                 for (TimelineEntry<Integer> en : im.getCurrentDeed().entries()) {
-                    if (en.occurrence().sequence() > cut) {
+                    if (en.occurrence().sequence() > read) {
                         break;
                     }
                     if (en.occurrence().cycle() == cycle
@@ -225,10 +250,10 @@ public class FindAgentStateUseCase implements FindAgentStatePort {
                         break;
                     }
                 }
-                intendedMeans.add(buildIntendedMeans(im, i, cut));
+                intendedMeans.add(buildIntendedMeans(im, i, read));
             }
             out.add(new AgentStateOut.IntentionOut(EntityIds.format(i), state.name(), executed,
-                    HistoryView.ref(waiting), levels));
+                    HistoryView.ref(waiting), levels, describeChange(i, cycle, cut)));
         }
     }
 
@@ -266,7 +291,7 @@ public class FindAgentStateUseCase implements FindAgentStatePort {
         List<AgentStateOut.EventOut> r = new ArrayList<>();
         for (Event e : ordered) {
             long rc = readCut(e, cut);
-            r.add(new AgentStateOut.EventOut(EntityIds.format(e), e.getTrigger().before(rc + 1).text(), e.isAtomic(),
+            r.add(new AgentStateOut.EventOut(EntityIds.format(e), e.getTrigger().before(rc + 1).textWithAnnotations(), e.isAtomic(),
                     e.getPlace().before(rc + 1).name(), e.getState().before(rc + 1).name(), describeChange(e, cycle, cut)));
         }
         return r;

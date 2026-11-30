@@ -82,7 +82,7 @@ public final class IntendedMeans extends Entity {
     @Override
     public String label() {
         if (this.getStart().cause() != null && this.getStart().cause().by() instanceof Event e) {
-            return e.getTrigger().before(this.getStart().sequence() + 1).text();
+            return e.getTrigger().before(this.getStart().sequence() + 1).textWithAnnotations();
         }
         return this.plan == null ? "#" + this.getId() : this.plan.getTrigger().text();
     }

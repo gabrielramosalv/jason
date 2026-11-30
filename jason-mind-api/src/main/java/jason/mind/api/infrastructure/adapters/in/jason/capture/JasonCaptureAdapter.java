@@ -6,6 +6,7 @@ import jason.asSemantics.Circumstance;
 import jason.asSemantics.IntendedMeans;
 import jason.asSemantics.Intention;
 import jason.asSemantics.Message;
+import jason.asSemantics.Option;
 import jason.asSemantics.ReasoningListener;
 import jason.asSemantics.TransitionSystem;
 import jason.asSemantics.Unifier;
@@ -202,6 +203,9 @@ public final class JasonCaptureAdapter implements ReasoningListener {
 
     /** Cause of the occurrences produced by the intention execution in progress. */
     private CauseIn execCause;
+
+    /** Whether the current deed of the execution in progress was already recorded, before the effects of the deed. */
+    private boolean deedRecorded;
 
     /** Cause attached to the occurrences of the comparison in progress. */
     private CauseIn stepCause;
@@ -738,8 +742,12 @@ public final class JasonCaptureAdapter implements ReasoningListener {
         Circumstance c = this.ag.getTS().getC();
         TrackedEvent se = this.findEvent == null ? null : this.events.get(this.findEvent);
         if (this.evaluations != null && se != null && se.id >= 0) {
+            // the chosen plan is the option Jason selected at the end of the search; without an option no plan was chosen
+            Option selected = c.getSelectedOption();
+            long chosenPlanId = selected == null ? -1 : this.planIdOf(m, selected.getPlan());
+            Long chosenId = chosenPlanId >= 0 ? chosenPlanId : null;
             RecordPlanSelectionIn in = new RecordPlanSelectionIn(this.agent, m, se.id, this.searchMethod,
-                    List.copyOf(this.evaluations));
+                    List.copyOf(this.evaluations), chosenId);
             if (this.safe(() -> this.ports.recordPlanSelection().execute(in))) {
                 this.markActive(m);
             }
@@ -774,6 +782,7 @@ public final class JasonCaptureAdapter implements ReasoningListener {
      * @param c circumstance of the agent
      */
     private void prepareExecution(Circumstance c) {
+        this.deedRecorded = false;
         Intention si = c.getSelectedIntention();
         this.execIM = si == null ? null : si.peek();
         this.execCause = null;
@@ -786,10 +795,16 @@ public final class JasonCaptureAdapter implements ReasoningListener {
         }
         TrackedPlan tp = this.plans.get(this.execIM.getPlan());
         Integer deed = tp == null ? null : this.index(this.execIM.getPlan()).indexOf(this.execIM.getCurrentStep());
-        // quem age é o objetivo do topo da pilha (o IntendedMeans); a intenção só quando ele não foi rastreado
+        // whoever acts is the goal on top of the stack (the IntendedMeans); the intention only when it was not tracked
         TrackedIM executing = this.ims.get(this.execIM);
         long doer = executing != null && executing.id >= 0 ? executing.id : ti.id;
         this.execCause = tp == null || tp.id < 0 ? CauseIn.by(doer) : new CauseIn(doer, tp.id, deed);
+        // the deed about to run is the current step of the body: record the currentDeed now, before the effects of the deed (message
+        // sent, belief, subgoal), so that the sequence says the deed was executed and then generated the effect
+        if (executing != null && executing.id >= 0 && deed != null && deed >= 0) {
+            this.record(new RecordOccurrenceIn.Change(this.agent, this.stepMoment, null, executing.id, "currentDeed", deed));
+            this.deedRecorded = true;
+        }
     }
 
     /**
@@ -798,6 +813,9 @@ public final class JasonCaptureAdapter implements ReasoningListener {
      * @param c circumstance of the agent
      */
     private void recordCurrentDeed(Circumstance c) {
+        if (this.deedRecorded) {
+            return;
+        }
         PlanBody last = c.getLastDeed();
         if (last == null || this.execIM == null || this.execCause == null) {
             return;

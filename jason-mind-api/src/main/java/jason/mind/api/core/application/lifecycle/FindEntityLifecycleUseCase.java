@@ -145,7 +145,7 @@ public class FindEntityLifecycleUseCase implements FindEntityLifecyclePort {
             throw new EntityNotFoundException(in.agent(), in.id());
         }
 
-        // o Life cycle de uma entidade traz só o que é dela e o que ela mesma causou: o da intenção não herda o dos objetivos
+        // the lifecycle of an entity holds only what is its own and what it caused itself: the intention does not inherit the goals' lifecycle
         List<Effect> fx = new ArrayList<>();
         for (Effect f : this.effects.effectsOf(e, this.historyQuery.causedBy(in.agent(), e))) {
             if (this.isVisible(f.moment().agent(), f.sequence())) {
@@ -167,7 +167,8 @@ public class FindEntityLifecycleUseCase implements FindEntityLifecyclePort {
                     r.kind() == OccurrenceRecord.Kind.CHANGE ? r.timeline() : null,
                     r.kind() == OccurrenceRecord.Kind.CHANGE ? HistoryView.formatValue(r.value()) : null,
                     toMoment(r.occurrence().moment()), this.describeCause(r.occurrence().cause()), null, null,
-                    r.kind() == OccurrenceRecord.Kind.CHANGE && r.value() instanceof Entity ve ? entity(ve) : null));
+                    r.kind() == OccurrenceRecord.Kind.CHANGE && r.value() instanceof Entity ve ? entity(ve) : null,
+                    r.kind() == OccurrenceRecord.Kind.CHANGE ? HistoryView.deedOf(e, r.timeline(), r.value()) : null));
         }
         if (e instanceof Intention intention) {
             List<IntendedMeans> stack = intention.getStack();
@@ -179,7 +180,7 @@ public class FindEntityLifecycleUseCase implements FindEntityLifecyclePort {
                 }
                 entries.add(new LifecycleOut.EntryOut(im.getStart().sequence(), "CHANGE", "INTENTION_SUBGOAL_PUSHED",
                         "stack", EntityIds.format(im), toMoment(im.getStart().moment()),
-                        this.describeCause(im.getStart().cause()), null, null, entity(im)));
+                        this.describeCause(im.getStart().cause()), null, null, entity(im), null));
             }
         }
         SubgoalOwners owners = SubgoalOwners.of(this.historyQuery, in.agent());
@@ -198,7 +199,8 @@ public class FindEntityLifecycleUseCase implements FindEntityLifecyclePort {
                     new LifecycleOut.EntryOut(f.sequence(), kind, LifecycleCodes.describeEffect(e, f, subgoal), f.timeline(),
                             f.kind() == Effect.Kind.CHANGE ? HistoryView.formatValue(f.value()) : null,
                             toMoment(f.moment()), null, entity(f.entity()), into,
-                            f.kind() == Effect.Kind.CHANGE && f.value() instanceof Entity ve ? entity(ve) : null));
+                            f.kind() == Effect.Kind.CHANGE && f.value() instanceof Entity ve ? entity(ve) : null,
+                            f.kind() == Effect.Kind.CHANGE ? HistoryView.deedOf(f.entity(), f.timeline(), f.value()) : null));
         }
         entries.sort(newestFirst ? Comparator.comparingLong(LifecycleOut.EntryOut::sequence).reversed()
                 : Comparator.comparingLong(LifecycleOut.EntryOut::sequence));
@@ -216,6 +218,7 @@ public class FindEntityLifecycleUseCase implements FindEntityLifecyclePort {
             }
             page.add(en);
         }
-        return new LifecycleOut(EntityIds.format(e), e.typeName(), e.label(), page, next);
+        String sender = e instanceof Message m ? m.getSender() : null;
+        return new LifecycleOut(EntityIds.format(e), e.typeName(), e.label(), sender, page, next);
     }
 }

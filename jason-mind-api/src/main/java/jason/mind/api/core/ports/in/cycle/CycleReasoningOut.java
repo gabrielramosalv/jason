@@ -1,5 +1,6 @@
 package jason.mind.api.core.ports.in.cycle;
 
+import jason.mind.api.core.ports.in.history.DeedOut;
 import jason.mind.api.core.ports.in.history.EntityRefOut;
 
 import java.util.List;
@@ -22,16 +23,14 @@ public record CycleReasoningOut(String agent, int cycle, List<StepOut> steps) {
      * @param iteration    iteration inside the cycle
      * @param ordinal      position inside the step
      * @param searchMethod plan search method, or null
-     * @param inputs       entities given to the step
-     * @param chosen       chosen entity, or null
-     * @param candidates   candidates considered
+     * @param inputs       entities the step works on; in a selection step they are the options, each with the verdict
      * @param created      entities created in the step, each with the sequence of its occurrence
      * @param changed      changes made in the step
      * @param removed      entities removed in the step, each with the sequence of its occurrence
      * @param effects      what entities of the step did to other entities in it: generated, modified or removed them
      */
     public record StepOut(String step, String phase, int iteration, int ordinal, String searchMethod,
-                          List<EntityRefOut> inputs, EntityRefOut chosen, List<CandidateOut> candidates,
+                          List<InputOut> inputs,
                           List<OccurrenceOut> created, List<ChangeOut> changed, List<OccurrenceOut> removed,
                           List<EffectOut> effects) {
 
@@ -50,16 +49,17 @@ public record CycleReasoningOut(String agent, int cycle, List<StepOut> steps) {
     }
 
     /**
-     * Candidate of a step.
+     * Input of a step: an entity the step works on. In a selection step (message, event, plan or intention) the inputs are
+     * the options and each one tells whether it was chosen; in the other steps the inputs are only the entities they act on.
      *
      * @param type   type of the entity
      * @param id     identifier of the entity
      * @param label  label of the entity
-     * @param rule   rule that explains the outcome, or null
-     * @param chosen whether the candidate was chosen
-     * @param terms  context term evaluations of a candidate plan
+     * @param chosen whether the option was chosen, or null when the step does not choose
+     * @param rule   rule that explains the outcome of the option, or null
+     * @param terms  context term evaluations of a plan in the plan selection, or null
      */
-    public record CandidateOut(String type, String id, String label, String rule, boolean chosen, List<TermOut> terms) {
+    public record InputOut(String type, String id, String label, Boolean chosen, String rule, List<TermOut> terms) {
 
     }
 
@@ -93,8 +93,10 @@ public record CycleReasoningOut(String agent, int cycle, List<StepOut> steps) {
      * @param timeline name of the timeline
      * @param value    new value
      * @param sequence sequence of the occurrence, the total order of the facts inside the agent
+     * @param deed     the deed a goal executed when the change is of its current deed, or null
      */
-    public record ChangeOut(String type, String id, String label, String timeline, String value, long sequence) {
+    public record ChangeOut(String type, String id, String label, String timeline, String value, long sequence,
+                            DeedOut deed) {
 
     }
 

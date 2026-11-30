@@ -46,9 +46,11 @@ public record AgentStateOut(String agent, Integer cycle, boolean clamped, Intege
      * @param executedInCycle whether the intention was executed in the cycle
      * @param waitingOn       entity the intention waits on, or null
      * @param levels          levels of the intention stack
+     * @param change          {@code new} when the intention was created in the cycle, {@code removed} when it ended in it
+     *                        (it then shows the stack as it was just before it ended), or null
      */
     public record IntentionOut(String id, String state, boolean executedInCycle, EntityRefOut waitingOn,
-                               List<LevelOut> levels) {
+                               List<LevelOut> levels, String change) {
 
     }
 
@@ -57,7 +59,7 @@ public record AgentStateOut(String agent, Integer cycle, boolean clamped, Intege
      *
      * @param intendedMeansId identifier of the intended means at this level
      * @param kind            kind of the level
-     * @param trigger         text of the trigger of the level
+     * @param trigger         text of the trigger of the level, with its annotations between brackets
      */
     public record LevelOut(String intendedMeansId, String kind, String trigger) {
 
@@ -67,7 +69,7 @@ public record AgentStateOut(String agent, Integer cycle, boolean clamped, Intege
      * Event in the agent state.
      *
      * @param id      identifier of the event
-     * @param trigger text of the trigger
+     * @param trigger text of the trigger, with its annotations between brackets
      * @param atomic  whether the event is atomic
      * @param place   place of the event
      * @param state   processing state of the event

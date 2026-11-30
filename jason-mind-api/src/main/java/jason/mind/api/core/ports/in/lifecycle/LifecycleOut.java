@@ -1,5 +1,7 @@
 package jason.mind.api.core.ports.in.lifecycle;
 
+import jason.mind.api.core.ports.in.history.DeedOut;
+
 import java.util.List;
 
 /**
@@ -8,11 +10,12 @@ import java.util.List;
  * @param id         identifier of the entity
  * @param type       type of the entity
  * @param label      label of the entity
+ * @param sender     sender of the entity when it is a message, or null
  * @param entries    lifecycle entries of the page
  * @param nextCursor cursor of the next page, or null
  * @author Gabriel Lima
  */
-public record LifecycleOut(String id, String type, String label, List<EntryOut> entries, Long nextCursor) {
+public record LifecycleOut(String id, String type, String label, String sender, List<EntryOut> entries, Long nextCursor) {
 
     /**
      * Lifecycle entry.
@@ -27,9 +30,10 @@ public record LifecycleOut(String id, String type, String label, List<EntryOut> 
      * @param entity   entity related to the entry, or null
      * @param into     entity the entry leads into, or null
      * @param valueEntity entity the new value points to (the event an intention waits for, the goal pushed on the stack), or null
+     * @param deed        the deed a goal executed when the entry is the change of its current deed, or null
      */
     public record EntryOut(long sequence, String kind, String code, String timeline, String value, MomentOut moment,
-                           CauseOut cause, EntityOut entity, EntityOut into, EntityOut valueEntity) {
+                           CauseOut cause, EntityOut entity, EntityOut into, EntityOut valueEntity, DeedOut deed) {
 
     }
 

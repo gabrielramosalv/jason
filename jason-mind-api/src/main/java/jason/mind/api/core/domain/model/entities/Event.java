@@ -127,7 +127,7 @@ public final class Event extends Entity {
 
     @Override
     public String label() {
-        return this.trigger.current().text();
+        return this.trigger.current().textWithAnnotations();
     }
 
     /**

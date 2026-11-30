@@ -64,6 +64,18 @@ public record Trigger(Operator operator, Type type, String literal, List<Annotat
         return this.operator.symbol() + this.type.prefix() + this.literal;
     }
 
+    /**
+     * Returns the textual form of the trigger followed by its annotations between brackets, as Jason writes it.
+     *
+     * @return the text, with {@code [source(bob)]}-like annotations when there are any
+     */
+    public String textWithAnnotations() {
+        if (this.annotations.isEmpty()) {
+            return this.text();
+        }
+        return this.text() + this.annotations.stream().map(Annotation::toString).collect(java.util.stream.Collectors.joining(",", "[", "]"));
+    }
+
     @Override
     public String toString() {
         return this.text();

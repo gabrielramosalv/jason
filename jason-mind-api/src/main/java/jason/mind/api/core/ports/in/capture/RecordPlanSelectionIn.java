@@ -14,10 +14,11 @@ import java.util.List;
  * @param eventId      identifier of the event being handled
  * @param searchMethod method used to search the plans
  * @param evaluations  evaluations of the plans
+ * @param chosenPlanId identifier of the plan the agent chose for the event, or null when it chose none
  * @author Gabriel Lima
  */
 public record RecordPlanSelectionIn(String agent, Moment moment, long eventId, PlanSelection.SearchMethod searchMethod,
-                                    List<Evaluation> evaluations) {
+                                    List<Evaluation> evaluations, Long chosenPlanId) {
 
     /**
      * Evaluation of the context of a plan.

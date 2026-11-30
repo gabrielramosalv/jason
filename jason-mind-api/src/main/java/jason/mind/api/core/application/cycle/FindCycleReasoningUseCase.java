@@ -36,6 +36,7 @@ import lombok.RequiredArgsConstructor;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.IdentityHashMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -186,34 +187,39 @@ public class FindCycleReasoningUseCase implements FindCycleReasoningPort {
                 case END -> removed.add(occurrenceOf(r));
                 case CHANGE -> changed.add(
                         new CycleReasoningOut.ChangeOut(r.entity().typeName(), EntityIds.format(r.entity()),
-                                r.entity().label(), r.timeline(), HistoryView.formatValue(r.value()), r.sequence()));
+                                r.entity().label(), r.timeline(), HistoryView.formatValue(r.value()), r.sequence(),
+                                HistoryView.deedOf(r.entity(), r.timeline(), r.value())));
             }
         }
-        List<EntityRefOut> inputs = new ArrayList<>();
-        for (Entity e : sc.inputs()) {
-            inputs.add(HistoryView.ref(e));
-        }
-        List<CycleReasoningOut.CandidateOut> cands = new ArrayList<>();
-        for (Candidate c : sc.candidates()) {
-            List<CycleReasoningOut.TermOut> terms = null;
-            if (key.step() == ReasoningStep.FIND_OPTION) {
-                terms = new ArrayList<>();
-                if (c.evaluation() != null) {
-                    for (TermEvaluation t : c.evaluation().context()) {
-                        List<CycleReasoningOut.BindingOut> bs = new ArrayList<>();
-                        for (Binding b : t.bindings()) {
-                            bs.add(new CycleReasoningOut.BindingOut(b.name(), b.value()));
+        // in a selection the inputs are the options, each with its verdict; the event of the plan search is only the subject and is left out
+        List<CycleReasoningOut.InputOut> inputs = new ArrayList<>();
+        if (!sc.candidates().isEmpty() || key.step() == ReasoningStep.FIND_OPTION) {
+            for (Candidate c : sc.candidates()) {
+                List<CycleReasoningOut.TermOut> terms = null;
+                if (key.step() == ReasoningStep.FIND_OPTION) {
+                    terms = new ArrayList<>();
+                    if (c.evaluation() != null) {
+                        for (TermEvaluation t : c.evaluation().context()) {
+                            List<CycleReasoningOut.BindingOut> bs = new ArrayList<>();
+                            for (Binding b : t.bindings()) {
+                                bs.add(new CycleReasoningOut.BindingOut(b.name(), b.value()));
+                            }
+                            terms.add(new CycleReasoningOut.TermOut(t.index(), t.result().name(), bs));
                         }
-                        terms.add(new CycleReasoningOut.TermOut(t.index(), t.result().name(), bs));
                     }
                 }
+                Entity e = c.entity();
+                inputs.add(new CycleReasoningOut.InputOut(e.typeName(), EntityIds.format(e), e.label(), c.chosen(),
+                        c.rule() == null ? null : c.rule().name(), terms));
             }
-            Entity e = c.entity();
-            cands.add(new CycleReasoningOut.CandidateOut(e.typeName(), EntityIds.format(e), e.label(), c.rule() == null ? null : c.rule().name(),
-                    c.chosen(), terms));
+        } else {
+            for (Entity e : sc.inputs()) {
+                EntityRefOut ref = HistoryView.ref(e);
+                inputs.add(new CycleReasoningOut.InputOut(ref.type(), ref.id(), ref.label(), null, null, null));
+            }
         }
         return new CycleReasoningOut.StepOut(key.step().name(), key.step().getPhase().name(), key.iteration(),
-                key.ordinal(), searchMethod, inputs, HistoryView.ref(sc.chosen()), cands, created, changed, removed, effectsIn(records, effectsOf, owners));
+                key.ordinal(), searchMethod, inputs, created, changed, removed, effectsIn(records, effectsOf, owners));
     }
 
     @Override
@@ -266,6 +272,7 @@ public class FindCycleReasoningUseCase implements FindCycleReasoningPort {
         SubgoalOwners owners = SubgoalOwners.of(this.historyQuery, in.agent());
         List<CycleReasoningOut.StepOut> steps = new ArrayList<>();
         List<Map.Entry<StepKey, List<OccurrenceRecord>>> entries = new ArrayList<>(byStep.entrySet());
+        sortChronologically(entries, selections, newest);
         for (int idx = 0; idx < entries.size(); idx++) {
             StepKey key = entries.get(idx).getKey();
             List<OccurrenceRecord> records = entries.get(idx).getValue();
@@ -304,7 +311,8 @@ public class FindCycleReasoningUseCase implements FindCycleReasoningPort {
                 case FIND_OPTION -> {
                     Event event = selection != null ? selection.event() : findEventOf(records);
                     if (event != null) {
-                        Plan chosen = findChosenPlan(entries, idx, event);
+                        // the chosen plan comes from the selection record; without a record it is deduced from the intended means created in the next step
+                        Plan chosen = selection != null ? selection.chosen() : findChosenPlan(entries, idx, event);
                         Trigger t = event.getTrigger().before(before + 1);
                         List<Plan> alive = new ArrayList<>();
                         for (Plan p : plans) {
@@ -322,7 +330,7 @@ public class FindCycleReasoningUseCase implements FindCycleReasoningPort {
                     for (Intention i : intentions) {
                         if (HistoryView.aliveAt(i, before) && i.getPlace().before(before + 1)
                                 == Intention.Place.SELECTED_INTENTION) {
-                            // quem executa é o objetivo do topo da pilha: ele é a entrada do passo
+                            // whoever executes is the goal on top of the stack: it is the input of the step
                             IntendedMeans top = null;
                             List<IntendedMeans> stack = i.getStack();
                             for (int k = stack.size() - 1; k >= 0 && top == null; k--) {
@@ -341,6 +349,53 @@ public class FindCycleReasoningUseCase implements FindCycleReasoningPort {
             steps.add(buildStep(key, searchMethod, sc, records, this.effects, owners));
         }
         return new CycleReasoningOut(in.agent(), in.cycle(), steps);
+    }
+
+    /**
+     * Orders the steps of the cycle in the order they ran.
+     * <p>
+     * The map keeps the keys by iteration, step and ordinal, which groups the repetitions of a step. The deliberation loop
+     * repeats select event and select plan until an event gets a plan, and the iteration only counts phases, so the real order
+     * is the global sequence of the first occurrence of each step. A step with no occurrence and no plan selection goes right
+     * after the closest earlier step of the same iteration and ordinal.
+     *
+     * @param entries    steps of the cycle with their occurrences, in key order; reordered in place
+     * @param selections plan selections by step
+     * @param newest     newest closed cycle, whose end sequence is the fallback
+     */
+    private static void sortChronologically(List<Map.Entry<StepKey, List<OccurrenceRecord>>> entries,
+                                            Map<StepKey, PlanSelection> selections, CycleRecord newest) {
+        Map<StepKey, Double> when = new HashMap<>();
+        for (Map.Entry<StepKey, List<OccurrenceRecord>> e : entries) {
+            long first = Long.MAX_VALUE;
+            if (!e.getValue().isEmpty()) {
+                first = e.getValue().get(0).sequence();
+            }
+            PlanSelection ps = selections.get(e.getKey());
+            if (ps != null) {
+                first = Math.min(first, ps.sequence());
+            }
+            if (first != Long.MAX_VALUE) {
+                when.put(e.getKey(), (double) first);
+            }
+        }
+        for (Map.Entry<StepKey, List<OccurrenceRecord>> e : entries) {
+            if (when.containsKey(e.getKey())) {
+                continue;
+            }
+            double base = -1;
+            for (Map.Entry<StepKey, List<OccurrenceRecord>> o : entries) {
+                StepKey k = o.getKey();
+                Double w = when.get(k);
+                if (w != null && k.iteration() == e.getKey().iteration() && k.ordinal() == e.getKey().ordinal()
+                        && k.step().ordinal() < e.getKey().step().ordinal()) {
+                    base = Math.max(base, w);
+                }
+            }
+            when.put(e.getKey(), base >= 0 ? base + 0.5 : (double) newest.sequenceEnd());
+        }
+        // the sort is stable: ties keep the key order
+        entries.sort(Comparator.comparingDouble(e -> when.get(e.getKey())));
     }
 
     /**

@@ -10,7 +10,9 @@ import jason.mind.api.core.domain.model.history.Effect;
 import jason.mind.api.core.domain.model.history.OccurrenceRecord;
 import jason.mind.api.core.domain.model.program.Trigger;
 import jason.mind.api.core.domain.model.timeline.Entity;
+import jason.mind.api.core.domain.model.timeline.Moment;
 import jason.mind.api.core.domain.model.timeline.ReasoningStep;
+import jason.mind.api.core.domain.model.timeline.TimelineEntry;
 
 import java.util.List;
 
@@ -40,6 +42,22 @@ final class LifecycleCodes {
     /** Quem executa uma deed: o objetivo do topo da pilha ou, sem ele rastreado, a intenção. */
     private static boolean isDoer(Entity by) {
         return by instanceof IntendedMeans || by instanceof Intention;
+    }
+
+    /**
+     * Tells whether an intention started to wait for an event in a moment.
+     *
+     * @param i      intention being classified
+     * @param moment moment of the occurrence
+     * @return {@code true} when its waiting-on timeline received an event in that moment
+     */
+    private static boolean waitsOnEvent(Intention i, Moment moment) {
+        for (TimelineEntry<Entity> en : i.getWaitingOn().entries()) {
+            if (en.occurrence().moment().equals(moment) && en.value() instanceof Event) {
+                return true;
+            }
+        }
+        return false;
     }
 
     static String describeOwn(Entity e, OccurrenceRecord r, List<Effect> effects) {
@@ -96,7 +114,9 @@ final class LifecycleCodes {
                             return "INTENTION_SELECTED";
                         }
                         if (v == Intention.Place.PENDING_INTENTIONS) {
-                            return "INTENTION_WAITING_EVENT";
+                            // PENDING_INTENTIONS also holds `.wait`, the ask of `.send` and `.suspend`: it only is a wait for an event
+                            // when, in the same moment, the intention started to point to an event
+                            return e instanceof Intention i && waitsOnEvent(i, r.occurrence().moment()) ? "INTENTION_WAITING_EVENT" : "INTENTION_WAITING";
                         }
                         if (v == Intention.Place.RUNNING) {
                             return "INTENTION_BACK_IN_QUEUE";

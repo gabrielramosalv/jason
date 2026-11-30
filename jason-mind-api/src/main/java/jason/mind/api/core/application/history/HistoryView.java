@@ -2,12 +2,15 @@ package jason.mind.api.core.application.history;
 
 import jason.mind.api.core.domain.model.entities.Action;
 import jason.mind.api.core.domain.model.entities.ActionResult;
+import jason.mind.api.core.domain.model.entities.IntendedMeans;
 import jason.mind.api.core.domain.model.history.Agent;
 import jason.mind.api.core.domain.model.history.CycleRecord;
+import jason.mind.api.core.domain.model.program.Deed;
 import jason.mind.api.core.domain.model.program.Trigger;
 import jason.mind.api.core.domain.model.timeline.CollectionChange;
 import jason.mind.api.core.domain.model.timeline.Entity;
 import jason.mind.api.core.domain.model.timeline.Occurrence;
+import jason.mind.api.core.ports.in.history.DeedOut;
 import jason.mind.api.core.ports.in.history.EntityRefOut;
 import jason.mind.api.core.ports.out.history.HistoryQueryRepositoryPort;
 
@@ -88,6 +91,29 @@ public final class HistoryView {
             return null;
         }
         return new EntityRefOut(e.typeName(), EntityIds.format(e), e.label());
+    }
+
+    /**
+     * Derives the deed a goal executed from the change of its current deed.
+     *
+     * @param entity   entity that changed
+     * @param timeline name of the timeline that changed, or null
+     * @param value    new value of the timeline
+     * @return the deed of the plan body at the new index, or null when the change is not a deed execution or the plan is unknown
+     */
+    public static DeedOut deedOf(Entity entity, String timeline, Object value) {
+        if (!(entity instanceof IntendedMeans im) || !"currentDeed".equals(timeline) || !(value instanceof Integer index)) {
+            return null;
+        }
+        if (im.getPlan() == null) {
+            return null;
+        }
+        List<Deed> body = im.getPlan().getBody();
+        if (index < 0 || index >= body.size()) {
+            return null;
+        }
+        Deed d = body.get(index);
+        return new DeedOut(index, d.type().name(), d.content(), d.line(), EntityIds.format(im.getPlan()));
     }
 
     /**
