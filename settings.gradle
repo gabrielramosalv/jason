@@ -5,5 +5,9 @@ rootProject.name = 'jason'
 include('jason-cli')
 include('jason-interpreter')
 
+// O Mind Inspector v2 mora em jason-mind/: a API em jason-mind/api e a UI em jason-mind/ui. Os projetos mantêm os nomes
+// jason-mind-api e jason-mind-ui, então as dependências entre módulos (`project(':jason-mind-api')`) não mudam.
 include('jason-mind-api')
+project(':jason-mind-api').projectDir = file('jason-mind/api')
 include('jason-mind-ui')
+project(':jason-mind-ui').projectDir = file('jason-mind/ui')
