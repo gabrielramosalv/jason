@@ -134,7 +134,7 @@ public final class Message extends Entity {
 
     @Override
     public String label() {
-        return this.performative.name() + "(" + this.content + ")";
+        return this.performative.name() + "(" + this.content + ") from " + this.getSender();
     }
 
     @Override

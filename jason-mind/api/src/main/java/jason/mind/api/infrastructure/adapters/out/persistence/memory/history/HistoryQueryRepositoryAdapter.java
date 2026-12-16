@@ -364,6 +364,22 @@ public class HistoryQueryRepositoryAdapter implements HistoryQueryRepositoryPort
     }
 
     @Override
+    public List<Entity> entitiesChangedAfter(String agent, Set<String> types, long sequence) {
+        AgentStore s = this.memory.findStore(agent);
+        if (s == null) {
+            return List.of();
+        }
+        List<Entity> r = new ArrayList<>();
+        for (Entity e : s.entities.values()) {
+            Occurrence end = e.getEnd();
+            if ((end == null || end.sequence() > sequence) && types.contains(e.typeName()) && !s.deadBeforeHorizon(e)) {
+                r.add(e);
+            }
+        }
+        return r;
+    }
+
+    @Override
     public List<Entity> entitiesOfTypes(String agent, Set<String> types) {
         AgentStore s = this.memory.findStore(agent);
         if (s == null) {

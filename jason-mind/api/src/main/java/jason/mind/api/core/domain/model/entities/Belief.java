@@ -93,6 +93,17 @@ public final class Belief extends Entity {
 
     @Override
     public String label() {
-        return this.content;
+        if (this.content.contains("source(")) {
+            return this.content;
+        }
+        List<Source> sources = this.getSources();
+        if (sources.isEmpty()) {
+            return this.content;
+        }
+        StringBuilder sb = new StringBuilder(this.content).append("[");
+        for (int i = 0; i < sources.size(); i++) {
+            sb.append(i == 0 ? "" : ",").append("source(").append(sources.get(i).term()).append(")");
+        }
+        return sb.append("]").toString();
     }
 }

@@ -12,7 +12,9 @@ import jason.mind.api.infrastructure.adapters.in.web.prune.AgentPruneController;
 import jason.mind.api.infrastructure.adapters.in.web.prune.PruneController;
 import jason.mind.api.infrastructure.adapters.out.metrics.CaptureTimeRepositoryAdapter;
 import jason.mind.api.infrastructure.adapters.out.metrics.RuntimeMemoryAdapter;
+import jason.mind.api.core.application.activity.ListActivityUseCase;
 import jason.mind.api.core.application.agent.FindAgentStateUseCase;
+import jason.mind.api.infrastructure.adapters.in.web.activity.ActivityController;
 import jason.mind.api.core.application.capture.EndAgentUseCase;
 import jason.mind.api.core.application.capture.FinishCycleUseCase;
 import jason.mind.api.core.application.capture.LoadSourcesUseCase;
@@ -138,6 +140,7 @@ public record MindApiModule(List<Object> controllers, JasonCaptureRegistry captu
                 new LifecycleController(new FindEntityLifecycleUseCase(historyQuery, new EffectsDomainService())),
                 new MessageController(new ListMessagesUseCase(historyQuery)),
                 new ConsoleController(new ListConsoleLinesUseCase(console, historyQuery)),
+                new ActivityController(new ListActivityUseCase(historyQuery, clock)),
                 new SourceController(new FindSourcesUseCase(sources, historyQuery)),
                 new PlanController(new FindPlansUseCase(historyQuery)),
                 new SearchController(new SearchEntitiesUseCase(historyQuery),

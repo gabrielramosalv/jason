@@ -136,6 +136,17 @@ public interface HistoryQueryRepositoryPort {
     List<Entity> entitiesOfTypes(String agent, Set<String> types);
 
     /**
+     * Lists, in no particular order, the entities of an agent with some types that may have changed after a sequence:
+     * the ones still alive and the ones that ended after it.
+     *
+     * @param agent    name of the agent
+     * @param types    type names to keep
+     * @param sequence global sequence already seen
+     * @return entities that may hold something newer than the sequence
+     */
+    List<Entity> entitiesChangedAfter(String agent, Set<String> types, long sequence);
+
+    /**
      * Finds an entity by identifier.
      *
      * @param agent name of the agent

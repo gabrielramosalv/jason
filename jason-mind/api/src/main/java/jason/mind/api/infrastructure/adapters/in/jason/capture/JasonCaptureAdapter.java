@@ -13,6 +13,7 @@ import jason.asSemantics.Unifier;
 import jason.asSyntax.Literal;
 import jason.asSyntax.Plan;
 import jason.asSyntax.PlanBody;
+import jason.asSyntax.PredicateIndicator;
 import jason.asSyntax.SourceInfo;
 import jason.asSyntax.Term;
 import jason.asSyntax.VarTerm;
@@ -56,6 +57,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -85,6 +87,13 @@ public final class JasonCaptureAdapter implements ReasoningListener {
 
     /** Distance between the order keys of entities appended before the first or after the last known entity. */
     private static final long SPACING = 1L << 20;
+
+    /** Number of cycles between two comparisons of the whole belief base and plan library. */
+    static final int FULL_COMPARISON_CYCLES = 100;
+
+    /** Steps where a plan can change without a plan library notification, by a new source of a known plan. */
+    private static final Set<ReasoningStep> PLAN_SOURCE_STEPS = Set.of(ReasoningStep.INITIAL_LOAD,
+            ReasoningStep.OUT_OF_CYCLE, ReasoningStep.PROCESS_MESSAGES, ReasoningStep.EXECUTE_INTENTION);
 
     /** Place of an event waiting in the event queue. */
     private static final jason.mind.api.core.domain.model.entities.Event.Place QUEUE
@@ -130,6 +139,15 @@ public final class JasonCaptureAdapter implements ReasoningListener {
 
     /** Tracked beliefs, compared by identity. */
     private final Map<Literal, TrackedBelief> beliefs = new IdentityHashMap<>();
+
+    /** Tracked beliefs of each predicate indicator, compared by identity. */
+    private final Map<PredicateIndicator, Set<Literal>> beliefsByPredicate = new HashMap<>();
+
+    /** Belief base that reports the written predicates, or {@code null} when the whole base is compared at every step. */
+    private ObservedBeliefBase observedBeliefs;
+
+    /** Whether the plan library notified a plan added or removed since the last comparison of the plans. */
+    private final AtomicBoolean planLibraryChanged = new AtomicBoolean(true);
 
     /** Tracked events, compared by identity. */
     private final Map<jason.asSemantics.Event, TrackedEvent> events = new IdentityHashMap<>();
@@ -394,6 +412,22 @@ public final class JasonCaptureAdapter implements ReasoningListener {
     }
 
     /**
+     * Compares only the predicates reported by a belief base instead of the whole base at every step.
+     *
+     * @param base belief base installed in the agent
+     */
+    synchronized void observe(ObservedBeliefBase base) {
+        this.observedBeliefs = base;
+    }
+
+    /**
+     * Records that the plan library added or removed a plan, so the plans are compared at the end of the step.
+     */
+    void planLibraryChanged() {
+        this.planLibraryChanged.set(true);
+    }
+
+    /**
      * Ends the capture of the agent; later calls do nothing.
      */
     synchronized void end() {
@@ -445,6 +479,12 @@ public final class JasonCaptureAdapter implements ReasoningListener {
         this.active[0] = this.active[1] = this.active[2] = false;
         this.ordinals.clear();
         this.gapOrdinal = 0;
+        if (cycleNumber % FULL_COMPARISON_CYCLES == 0) {
+            this.planLibraryChanged.set(true);
+            if (this.observedBeliefs != null) {
+                this.observedBeliefs.markEverything();
+            }
+        }
         this.captureGapDiff();
     }
 
@@ -857,10 +897,21 @@ public final class JasonCaptureAdapter implements ReasoningListener {
         Circumstance c = this.ag.getTS().getC();
         this.updateSelectedEvent();
 
-        List<Plan> curPlans = new ArrayList<>(this.ag.getPL().getPlans());
+        boolean comparePlans = this.planLibraryChanged.getAndSet(false) || PLAN_SOURCE_STEPS.contains(step);
+        List<Plan> curPlans = comparePlans ? new ArrayList<>(this.ag.getPL().getPlans()) : List.of();
+        Set<PredicateIndicator> beliefScope = this.observedBeliefs == null ? null : this.observedBeliefs.drain();
         List<Literal> curBeliefs = new ArrayList<>();
-        for (Literal l : this.ag.getBB()) {
-            curBeliefs.add(l);
+        if (beliefScope == null) {
+            for (Literal l : this.beliefBase()) {
+                curBeliefs.add(l);
+            }
+        } else {
+            for (PredicateIndicator pi : beliefScope) {
+                Iterator<Literal> it = this.beliefBase().getCandidateBeliefs(pi);
+                while (it != null && it.hasNext()) {
+                    curBeliefs.add(it.next());
+                }
+            }
         }
 
         Map<jason.asSemantics.Event, jason.mind.api.core.domain.model.entities.Event.Place> curEvents
@@ -970,8 +1021,14 @@ public final class JasonCaptureAdapter implements ReasoningListener {
             this.stepCauseId = this.stepCause.byId();
         }
 
-        this.capturePlanChanges(m, curPlans);
-        this.captureBeliefChanges(m, curBeliefs);
+        if (comparePlans) {
+            this.capturePlanChanges(m, curPlans);
+        }
+        if (beliefScope == null) {
+            this.captureBeliefChanges(m, curBeliefs);
+        } else {
+            this.captureObservedBeliefChanges(m, curBeliefs);
+        }
         for (jason.asSemantics.Event e : eventOrder) {
             if (this.events.containsKey(e)) {
                 continue;
@@ -1138,20 +1195,29 @@ public final class JasonCaptureAdapter implements ReasoningListener {
         }
         Set<Literal> curBeliefSet = Collections.newSetFromMap(new IdentityHashMap<>());
         curBeliefSet.addAll(curBeliefs);
-        for (Iterator<Map.Entry<Literal, TrackedBelief>> it = this.beliefs.entrySet().iterator(); it.hasNext(); ) {
-            Map.Entry<Literal, TrackedBelief> e = it.next();
-            if (curBeliefSet.contains(e.getKey())) {
+        List<Literal> candidates = new ArrayList<>();
+        if (beliefScope == null) {
+            candidates.addAll(this.beliefs.keySet());
+        } else {
+            for (PredicateIndicator pi : beliefScope) {
+                Set<Literal> known = this.beliefsByPredicate.get(pi);
+                if (known != null) {
+                    candidates.addAll(known);
+                }
+            }
+        }
+        for (Literal l : candidates) {
+            if (curBeliefSet.contains(l)) {
                 continue;
             }
-            TrackedBelief value = e.getValue();
-            it.remove();
-            if (value.id >= 0) {
+            TrackedBelief value = this.forgetBelief(l);
+            if (value != null && value.id >= 0) {
                 this.recordEntityEnd(m, value.id);
             }
         }
         Set<Plan> curPlanSet = Collections.newSetFromMap(new IdentityHashMap<>());
         curPlanSet.addAll(curPlans);
-        for (Iterator<Map.Entry<Plan, TrackedPlan>> it = this.plans.entrySet().iterator(); it.hasNext(); ) {
+        for (Iterator<Map.Entry<Plan, TrackedPlan>> it = this.plans.entrySet().iterator(); comparePlans && it.hasNext(); ) {
             Map.Entry<Plan, TrackedPlan> e = it.next();
             if (curPlanSet.contains(e.getKey()) || e.getValue().detached) {
                 continue;
@@ -1306,6 +1372,33 @@ public final class JasonCaptureAdapter implements ReasoningListener {
     }
 
     /**
+     * Returns the belief base of the agent as Jason wrote it, without the observation of the capture.
+     *
+     * @return the wrapped belief base when the agent is observed, or the belief base of the agent
+     */
+    private jason.bb.BeliefBase beliefBase() {
+        return this.observedBeliefs == null ? this.ag.getBB() : this.observedBeliefs.next();
+    }
+
+    /**
+     * Stops tracking a belief.
+     *
+     * @param l belief to forget
+     * @return the tracked state of the belief, or {@code null} when it was not tracked
+     */
+    private TrackedBelief forgetBelief(Literal l) {
+        TrackedBelief value = this.beliefs.remove(l);
+        Set<Literal> known = this.beliefsByPredicate.get(l.getPredicateIndicator());
+        if (known != null) {
+            known.remove(l);
+            if (known.isEmpty()) {
+                this.beliefsByPredicate.remove(l.getPredicateIndicator());
+            }
+        }
+        return value;
+    }
+
+    /**
      * Records the birth of new beliefs and the annotation changes of tracked beliefs.
      *
      * @param m       moment of the recorded occurrences
@@ -1315,37 +1408,97 @@ public final class JasonCaptureAdapter implements ReasoningListener {
         for (int k = 0; k < current.size(); k++) {
             Literal l = current.get(k);
             TrackedBelief tb = this.beliefs.get(l);
-            List<Annotation> annots = JasonTranslator.annotations(l);
             if (tb == null) {
-                long key = orderKey(current, k, this.beliefs);
-                long id = this.recordEntityBirth(m, this.stepCause,
-                        new EntitySpec.BeliefSpec(JasonTranslator.withoutAnnotations(l), l.isRule(), key, annots));
-                this.beliefs.put(l, new TrackedBelief(id, key, new LinkedHashSet<>(annots)));
-                continue;
+                this.recordBeliefBirth(m, l, orderKey(current, k, this.beliefs));
+            } else {
+                this.captureAnnotationChanges(m, l, tb);
             }
-            if (tb.id < 0) {
-                continue;
-            }
-            Set<Annotation> now = new LinkedHashSet<>(annots);
-            if (now.equals(tb.annotations)) {
-                continue;
-            }
-            for (Annotation a : now) {
-                if (!tb.annotations.contains(a)) {
-                    this.record(
-                            new RecordOccurrenceIn.CollectionChange(this.agent, m, this.stepCause, tb.id, "annotations",
-                                    a, true));
-                }
-            }
-            for (Annotation a : tb.annotations) {
-                if (!now.contains(a)) {
-                    this.record(
-                            new RecordOccurrenceIn.CollectionChange(this.agent, m, this.stepCause, tb.id, "annotations",
-                                    a, false));
-                }
-            }
-            tb.annotations = now;
         }
+    }
+
+    /**
+     * Records the changes of the observed predicates. With no new belief only their annotations are compared; with a
+     * new belief the whole base is read once, so that order keys and recording order are the ones of a whole comparison.
+     *
+     * @param m        moment of the recorded occurrences
+     * @param observed beliefs of the observed predicates
+     */
+    private void captureObservedBeliefChanges(Moment m, List<Literal> observed) {
+        Set<Literal> observedSet = Collections.newSetFromMap(new IdentityHashMap<>());
+        boolean born = false;
+        for (Literal l : observed) {
+            observedSet.add(l);
+            born |= !this.beliefs.containsKey(l);
+        }
+        if (!born) {
+            for (Literal l : observed) {
+                this.captureAnnotationChanges(m, l, this.beliefs.get(l));
+            }
+            return;
+        }
+        List<Literal> all = new ArrayList<>();
+        for (Literal l : this.beliefBase()) {
+            all.add(l);
+        }
+        for (int k = 0; k < all.size(); k++) {
+            Literal l = all.get(k);
+            if (!observedSet.contains(l)) {
+                continue;
+            }
+            TrackedBelief tb = this.beliefs.get(l);
+            if (tb == null) {
+                this.recordBeliefBirth(m, l, orderKey(all, k, this.beliefs));
+            } else {
+                this.captureAnnotationChanges(m, l, tb);
+            }
+        }
+    }
+
+    /**
+     * Records the annotations added to and removed from a tracked belief.
+     *
+     * @param m  moment of the recorded occurrences
+     * @param l  the belief as it is in the base
+     * @param tb tracked state of the belief
+     */
+    private void captureAnnotationChanges(Moment m, Literal l, TrackedBelief tb) {
+        if (tb.id < 0) {
+            return;
+        }
+        Set<Annotation> now = new LinkedHashSet<>(JasonTranslator.annotations(l));
+        if (now.equals(tb.annotations)) {
+            return;
+        }
+        for (Annotation a : now) {
+            if (!tb.annotations.contains(a)) {
+                this.record(new RecordOccurrenceIn.CollectionChange(this.agent, m, this.stepCause, tb.id,
+                        "annotations", a, true));
+            }
+        }
+        for (Annotation a : tb.annotations) {
+            if (!now.contains(a)) {
+                this.record(new RecordOccurrenceIn.CollectionChange(this.agent, m, this.stepCause, tb.id,
+                        "annotations", a, false));
+            }
+        }
+        tb.annotations = now;
+    }
+
+    /**
+     * Records the birth of a belief and starts tracking it.
+     *
+     * @param m   moment of the birth
+     * @param l   the new belief
+     * @param key order key of the belief
+     */
+    private void recordBeliefBirth(Moment m, Literal l, long key) {
+        List<Annotation> annots = JasonTranslator.annotations(l);
+        long id = this.recordEntityBirth(m, this.stepCause,
+                new EntitySpec.BeliefSpec(JasonTranslator.withoutAnnotations(l), l.isRule(), key, annots));
+        this.beliefs.put(l, new TrackedBelief(id, key, new LinkedHashSet<>(annots)));
+        this.beliefsByPredicate
+                .computeIfAbsent(l.getPredicateIndicator(), pi -> Collections.newSetFromMap(new IdentityHashMap<>()))
+                .add(l);
     }
 
     /**

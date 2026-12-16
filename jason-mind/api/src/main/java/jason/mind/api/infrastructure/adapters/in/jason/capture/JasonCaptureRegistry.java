@@ -3,10 +3,12 @@ package jason.mind.api.infrastructure.adapters.in.jason.capture;
 import jason.mind.api.infrastructure.metrics.MindTiming;
 import jason.architecture.AgArch;
 import jason.asSemantics.Agent;
+import jason.asSyntax.Plan;
 import jason.infra.local.LocalAgArch;
 import jason.mind.api.core.domain.model.history.AgentConfig;
 import jason.mind.api.core.ports.in.capture.StartAgentIn;
 import jason.mind.api.core.ports.in.capture.StartMasIn;
+import jason.pl.PlanLibraryListener;
 import jason.runtime.Settings;
 import lombok.RequiredArgsConstructor;
 
@@ -49,6 +51,9 @@ public final class JasonCaptureRegistry {
 
     /** Console handler attached to the logger of each registered agent, kept to detach it when the agent is removed. */
     private final Map<Agent, AgentConsoleHandler> handlers = new ConcurrentHashMap<>();
+
+    /** Plan library listener of each captured agent. */
+    private final Map<Agent, PlanLibraryListener> planListeners = new ConcurrentHashMap<>();
 
     /**
      * Forgets a message that the history pruned, so the directory does not keep an entry for every message ever sent.
@@ -127,6 +132,22 @@ public final class JasonCaptureRegistry {
         }
         JasonCaptureAdapter adapter = new JasonCaptureAdapter(this.ports, this.directory, this.sourceFiles, ag, name);
         this.adapters.put(ag, adapter);
+        ObservedBeliefBase observed = ag.getBB() instanceof ObservedBeliefBase o ? o : new ObservedBeliefBase(ag.getBB());
+        ag.setBB(observed);
+        adapter.observe(observed);
+        PlanLibraryListener planListener = new PlanLibraryListener() {
+            @Override
+            public void planAdded(Plan p) {
+                adapter.planLibraryChanged();
+            }
+
+            @Override
+            public void planRemoved(Plan p) {
+                adapter.planLibraryChanged();
+            }
+        };
+        this.planListeners.put(ag, planListener);
+        ag.getPL().addListener(planListener);
         ag.getTS().setReasoningListener(
                 new MeteredReasoningListener(adapter, MindTiming.TIMING ? new TimedReasoningListener(adapter, name) : adapter));
         AgentConsoleHandler handler = new AgentConsoleHandler(adapter);
@@ -145,6 +166,13 @@ public final class JasonCaptureRegistry {
             return;
         }
         ag.getTS().setReasoningListener(null);
+        PlanLibraryListener planListener = this.planListeners.remove(ag);
+        if (planListener != null) {
+            ag.getPL().removeListener(planListener);
+        }
+        if (ag.getBB() instanceof ObservedBeliefBase observed) {
+            ag.setBB(observed.next());
+        }
         AgentConsoleHandler handler = this.handlers.remove(ag);
         if (handler != null) {
             ag.getTS().getLogger().removeHandler(handler);
