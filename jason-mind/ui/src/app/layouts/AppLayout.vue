@@ -4,6 +4,7 @@ import { storeToRefs } from 'pinia'
 import AgentSidebar from '@/features/agents/components/AgentSidebar.vue'
 import AgentSwitcher from '@/features/agents/components/AgentSwitcher.vue'
 import CycleControls from '@/features/cycles/components/CycleControls.vue'
+import FeedbackDialog from '@/features/feedback/components/FeedbackDialog.vue'
 import LegendModal from '@/features/help/components/LegendModal.vue'
 import PanelRail from '@/features/layout/components/PanelRail.vue'
 import LifecycleWindows from '@/features/lifecycle/components/LifecycleWindows.vue'
@@ -71,6 +72,7 @@ usePolling(() => session.refreshMas(), 1000)
           @pointerleave="hovered = null"
           @click="openView(v.key)"
         />
+        <IconButton icon="feedback" label="Feedback" :pressed="ui.popover === 'feedback'" style="margin-top: auto" @click="ui.popover = ui.popover === 'feedback' ? null : 'feedback'" />
       </aside>
       <AgentSidebar v-if="layout.agentsOpen || session.overview" />
       <main class="mi-agent" style="flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; overflow: hidden; background: var(--bg-main)">
@@ -84,6 +86,7 @@ usePolling(() => session.refreshMas(), 1000)
         </div>
       </main>
       <SettingsPopover v-if="ui.popover === 'settings'" />
+      <FeedbackDialog v-if="ui.popover === 'feedback'" />
       <MetricsPopover v-if="ui.popover === 'metrics'" />
     </div>
     <LegendModal v-if="ui.legend" />

@@ -1,7 +1,7 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
 
-export type PopoverKind = 'settings' | 'metrics' | null
+export type PopoverKind = 'feedback' | 'settings' | 'metrics' | null
 
 /** Estado passageiro da interface: o popover aberto no canto, a legenda e o tour guiado. */
 export const useUiStore = defineStore('ui', () => {
