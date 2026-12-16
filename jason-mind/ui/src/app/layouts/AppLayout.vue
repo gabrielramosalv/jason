@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import AgentSidebar from '@/features/agents/components/AgentSidebar.vue'
 import AgentSwitcher from '@/features/agents/components/AgentSwitcher.vue'
@@ -12,43 +13,74 @@ import GuidedTour from '@/features/help/components/GuidedTour.vue'
 import AppHeader from '@/shared/components/AppHeader.vue'
 import { usePolling } from '@/shared/composables/usePolling'
 import { IconButton } from '@/shared/ui'
+import type { IconName } from '@/shared/ui'
 import { useLayoutStore } from '@/stores/layout.store'
+import { useNoveltyStore } from '@/stores/novelty.store'
 import { useSessionStore } from '@/stores/session.store'
 import { useUiStore } from '@/stores/ui.store'
 
 const session = useSessionStore()
 const layout = useLayoutStore()
 const ui = useUiStore()
+const novelty = useNoveltyStore()
 const { isLive } = storeToRefs(session)
+
+type View = 'agents' | 'cycle' | 'timeline'
+const VIEWS: { key: View; icon: IconName; label: string }[] = [
+  { key: 'agents', icon: 'all-agents', label: 'Agents view' },
+  { key: 'cycle', icon: 'agents', label: 'Agent view' },
+  { key: 'timeline', icon: 'timeline-off', label: 'Timeline view' },
+]
+const view = computed<View | null>(() => (session.overview ? null : session.allAgents ? 'agents' : layout.view))
+/** Sob o ponteiro, o botão da visão aberta mostra o ícone da barra, que o clique esconde ou mostra. */
+const hovered = ref<View | null>(null)
+/** Troca de visão, com a barra de agentes como a pessoa a deixou; clicar na visão já aberta a esconde ou mostra. */
+function openView(next: View) {
+  if (view.value === next) {
+    layout.agentsOpen = !layout.agentsOpen
+    return
+  }
+  if (next === 'agents') {
+    session.openAllAgents()
+    return
+  }
+  if (next === 'timeline') novelty.markSeen('timeline')
+  if (session.selectedAgent) session.openAgent(session.selectedAgent)
+  layout.view = next
+}
 
 // um único polling da lista leve de agentes, com ETag, pausado com a aba oculta (REQ-012)
 usePolling(() => session.refreshMas(), 1000)
 </script>
 
 <template>
-  <div class="mi-root" :data-theme="layout.theme" :class="ui.tour !== null && 'mi-touring'">
+  <div class="mi-root" :data-theme="layout.theme" :class="{ 'mi-touring': ui.tour !== null, 'mi-reduce': layout.reduceMotion }">
     <AppHeader />
     <div class="mi-body" style="flex: 1; min-height: 0; display: flex; gap: 0; position: relative">
       <aside class="mi-rail mi-rail-l" aria-label="Navigation">
-        <IconButton icon="agents" label="Agents" :selected="layout.agentsOpen" @click="layout.agentsOpen = !layout.agentsOpen" />
+        <IconButton
+          v-for="v in VIEWS"
+          :key="v.key"
+          :icon="view === v.key && hovered === v.key ? 'sidebar' : v.icon"
+          :label="view !== v.key ? v.label : `${layout.agentsOpen ? 'Hide' : 'Show'} the agents bar`"
+          :dot="v.key === 'timeline' && novelty.isNew('timeline')"
+          :selected="view === v.key"
+          :pressed="view === v.key"
+          :data-tour="v.key === 'timeline' ? 'view-toggle' : undefined"
+          @pointerenter="hovered = v.key"
+          @pointerleave="hovered = null"
+          @click="openView(v.key)"
+        />
       </aside>
-      <AgentSidebar v-if="layout.agentsOpen" />
+      <AgentSidebar v-if="layout.agentsOpen || session.overview" />
       <main class="mi-agent" style="flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; overflow: hidden; background: var(--bg-main)">
-        <div class="mi-bar">
+        <div v-if="!session.overview && !session.allAgents" class="mi-bar">
           <AgentSwitcher />
           <CycleControls />
-          <IconButton
-            icon="timeline-off"
-            :label="layout.view === 'timeline' ? 'Back to the cycle view' : 'Timeline view'"
-            :pressed="layout.view === 'timeline'"
-            style="margin-left: auto"
-            data-tour="view-toggle"
-            @click="layout.view = layout.view === 'timeline' ? 'cycle' : 'timeline'"
-          />
         </div>
         <div class="mi-below" style="flex: 1 1 0; min-height: 0; min-width: 0; display: flex">
           <RouterView />
-          <PanelRail />
+          <PanelRail v-if="!session.overview && !session.allAgents" />
         </div>
       </main>
       <SettingsPopover v-if="ui.popover === 'settings'" />

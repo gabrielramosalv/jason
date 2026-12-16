@@ -158,9 +158,9 @@ export const TOUR_STEPS: TourStep[] = [
   },
   {
     stage: "Source code",
-    title: "Source by goal or by intention",
-    text: "Switches what the code shows. By intention it follows the intentions running in this cycle; by goal it shows only the plan of the goal you pick in the chip bar, which is handy to follow one goal of a deep stack. The button shows the mode you can switch to.",
-    target: "[data-k=\"code\"] [aria-label=\"By goal\"], [data-k=\"code\"] [aria-label=\"By intention\"]",
+    title: "Source by intended means or by intention",
+    text: "Switches what the code shows. By intention it follows the intentions running in this cycle; by intended means it shows only the plan of the intended means you pick in the chip bar, which is handy to follow one level of a deep stack. The button shows the mode you can switch to.",
+    target: "[data-k=\"code\"] [aria-label=\"By intended means\"], [data-k=\"code\"] [aria-label=\"By intention\"]",
     ensure: [],
     side: "left",
   },
@@ -223,7 +223,7 @@ export const TOUR_STEPS: TourStep[] = [
   {
     stage: "Intentions",
     title: "Intention card",
-    text: "An intention with its id (#12) and the goals of its stack, top first: the goal that is running, the ones it waits for and, last, the goal that started the intention.",
+    text: "An intention with its id (#12) and the intended means of its stack, top first: the one that is running, the ones it waits for and, last, the one that started the intention.",
     target: "[data-k=\"int\"] .mi-bchip",
     ensure: [],
     side: "bottom",
@@ -239,7 +239,7 @@ export const TOUR_STEPS: TourStep[] = [
   {
     stage: "Events",
     title: "Selected and pending",
-    text: "Selected in this cycle shows the event the agent picked and what became of it: a new intention, a new goal on an existing intention, a failure, or nothing. Pending lists the queue in the order of selection (the number on the left).",
+    text: "Selected in this cycle shows the event the agent picked and what became of it: a new intention, a new intended means on an existing intention, a failure, or nothing. Pending lists the queue in the order of selection (the number on the left).",
     target: "[data-k=\"ev\"] .mi-sechead",
     ensure: [],
     side: "bottom",
@@ -375,7 +375,7 @@ export const TOUR_STEPS: TourStep[] = [
   {
     stage: "Console area",
     title: "Reasoning",
-    text: "The agent's reasoning cycle as a graph, step by step: Sense (perceive and read messages), Deliberate (select event, plan, create intention) and Act (handle actions, select and execute an intention). The goal is the actor: each chip is something the agent considered or did, and where it came from.",
+    text: "The agent's reasoning cycle as a graph, step by step: Sense (perceive and read messages), Deliberate (select event, plan, create intention) and Act (handle actions, select and execute an intention). The intended means on the top of the stack is the actor: each chip is something the agent considered or did, and where it came from.",
     target: "[data-k=\"console\"]",
     ensure: ["tab:reason"],
     side: "top",

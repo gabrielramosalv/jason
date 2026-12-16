@@ -5,7 +5,6 @@ import type { NodeProps } from '@xyflow/vue'
 import { CONCEPT_COLORS, CONCEPT_ICON } from '@/shared/domain/entities'
 import { Icon } from '@/shared/ui'
 import ChangeBadge from '@/shared/components/ChangeBadge.vue'
-import { useInspectorStore } from '@/stores/inspector.store'
 import type { EdgeBadge, GraphNode } from '../domain/reasoning-graph'
 
 /** O nó do grafo: o mesmo chip do diagrama de passos, com um Handle invisível de cada lado para as linhas. */
@@ -14,12 +13,10 @@ const node = computed(() => props.data.node as GraphNode)
 const focused = computed(() => !!props.data.focused)
 /** Na animação do fluxo: ainda não aconteceu (`future`), já aconteceu (`past`) ou está acontecendo (`now`). */
 const flow = computed(() => (props.data.flow as string | null) ?? null)
-const inspector = useInspectorStore()
 const chip = computed(() => (node.value.kind === 'chip' ? node.value.chip : null))
-/** O objetivo que abriu a intenção leva a bandeira; os chamados por ele, as camadas. */
 const badges = computed(() => (props.data.badges ?? []) as { badge: EdgeBadge; flow: string | null; open: () => void }[])
 const rejected = computed(() => node.value.kind === 'chip' && !!node.value.rejected)
-const kind = computed(() => (chip.value?.entityType === 'intendedMeans' ? inspector.goalKindOf(chip.value.id) : (chip.value?.kind ?? 'plan')))
+const kind = computed(() => (chip.value?.entityType === 'intendedMeans' ? 'intendedMeans' : (chip.value?.kind ?? 'plan')))
 </script>
 
 <template>

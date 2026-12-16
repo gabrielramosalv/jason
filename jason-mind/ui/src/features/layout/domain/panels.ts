@@ -17,6 +17,8 @@ export const PANELS: Record<PanelKey, PanelMeta> = {
   reason: { title: 'Reasoning', icon: 'reasoning', rail: 'Reasoning' },
   msgs: { title: 'Messages', icon: 'panel-messages', rail: 'Messages' },
   console: { title: 'Console', icon: 'console', rail: 'Console' },
+  /** Só existe no "All agents"; não entra no dock nem na barra da visão do agente. */
+  activity: { title: 'Activity', icon: 'activity', rail: 'Activity' },
 }
 
 /** Ordem dos botões na barra lateral direita. */

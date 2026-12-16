@@ -43,7 +43,7 @@ const emit = defineEmits<{
 const inspector = useInspectorStore()
 /** Quantas opções rejeitadas a mais cada seleção mostra (o "Show more" soma 3 por clique); volta ao começo ao mudar de ciclo. */
 const expanded = ref(new Map<string, number>())
-const graph = computed(() => buildGraph(props.steps, props.plans, (goal) => inspector.intentionOfGoal(goal), expanded.value))
+const graph = computed(() => buildGraph(props.steps, props.plans, (goal) => inspector.intentionOfIntendedMeans(goal), expanded.value))
 const positions = computed(() => layoutGraph(graph.value))
 /** A linha do assunto da busca some quando o evento já está na coluna da etapa (ele está ali, pendurado nela). */
 const shown = computed(() => {

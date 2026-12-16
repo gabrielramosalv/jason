@@ -2,7 +2,17 @@ import { ref } from 'vue'
 import type { Ref } from 'vue'
 import { useLayoutStore } from '@/stores/layout.store'
 import { dropSide, leavesOf, nodeAt, isLeaf } from '../domain/dock-tree'
-import type { DropSide, PanelKey } from '../domain/dock-tree'
+import type { DockNode, DropSide, PanelKey } from '../domain/dock-tree'
+
+/** O que o dock precisa de quem guarda a árvore: o layout da visão do agente ou o do "All agents". */
+export interface DockModel {
+  tree: DockNode | null
+  hide(key: PanelKey): unknown
+  activate(key: PanelKey): unknown
+  move(keys: PanelKey[], sib: PanelKey, side: DropSide, index?: number): unknown
+  moveBetweenPanels(keys: PanelKey[], before: PanelKey, after: PanelKey): unknown
+  resize(path: number[], index: number, deltaFraction: number): unknown
+}
 
 export interface DropHint {
   left: number
@@ -39,8 +49,8 @@ const boxOf = (r: DOMRect): Box => ({ left: r.left, top: r.top, width: r.width, 
  * ao soltar. Soltar numa barra de abas insere a aba entre as outras (inclusive reordenando as do próprio
  * grupo), nas bordas de um painel o divide, e na divisória entre dois painéis cria um painel entre eles.
  */
-export function useDockDrag(host: Ref<HTMLElement | null>) {
-  const layout = useLayoutStore()
+export function useDockDrag(host: Ref<HTMLElement | null>, model?: DockModel) {
+  const layout: DockModel = model ?? useLayoutStore()
   const hint = ref<DropHint | null>(null)
   const dragging = ref(false)
 

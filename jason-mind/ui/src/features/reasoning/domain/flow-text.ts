@@ -85,7 +85,7 @@ export function flowText(edge: GraphEdge | undefined, node: GraphNode | undefine
     if (at.kind === 'START') return { text: describeEntry(entry(at.step, { kind: 'START', code: START_CODE[key] ?? null }), type), rows: rowOf(target, null) }
     if (at.kind === 'END') return { text: describeEntry(entry(at.step, { kind: 'END', code: END_CODE[key] ?? null }), type), rows: rowOf(target, null) }
     const text = describeEntry(entry(at.step, { kind: 'CHANGE', timeline: change?.timeline ?? null, value: change?.value ?? null, deed: change?.deed ?? null }), type)
-    // o goal que executa um deed: "Executed", o chip do deed e quem o executou
+    // o intended means que executa um deed: "Executed", o chip do deed e quem o executou
     if (change?.deed) return { text, rows: [{ verb: 'executed', type: deedConcept(change.deed.type), id: null, label: change.deed.content, badge: null }, ...rowOf(target, 'by')] }
     return { text, rows: rowOf(target, null) }
   }

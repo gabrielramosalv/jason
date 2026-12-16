@@ -46,7 +46,7 @@ export interface EntityChangeRef extends EntityRef {
   timeline: string
   value: string
   sequence?: number
-  /** O deed que o goal executou, quando a mudança é a do `currentDeed`. */
+  /** O deed que o intended means executou, quando a mudança é a do `currentDeed`. */
   deed?: DeedRef | null
 }
 

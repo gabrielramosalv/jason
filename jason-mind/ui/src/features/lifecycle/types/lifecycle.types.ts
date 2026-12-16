@@ -34,7 +34,7 @@ export interface LifecycleEntry {
   into: EntityLabel | null
   /** A entidade para a qual o valor novo aponta (o evento que a intenção espera, o objetivo empilhado). */
   valueEntity?: EntityLabel | null
-  /** O deed que o goal executou, quando a entrada é a mudança do `currentDeed`. */
+  /** O deed que o intended means executou, quando a entrada é a mudança do `currentDeed`. */
   deed?: DeedRef | null
 }
 

@@ -5,15 +5,17 @@ import { layoutOf } from '../domain/dock-tree'
 import type { Handle, PanelKey } from '../domain/dock-tree'
 import { PANELS } from '../domain/panels'
 import { useDockDrag } from '../composables/useDockDrag'
+import type { DockModel } from '../composables/useDockDrag'
 import PanelHeader from './PanelHeader.vue'
 
 /**
  * Hospeda os painéis do layout: posiciona cada folha da árvore, com 4 px entre elas, e as divisórias que
  * redimensionam. O conteúdo de cada painel vem pelos slots `body-<chave>`, `actions-<chave>` e `count-<chave>`.
  */
-const layout = useLayoutStore()
+const props = defineProps<{ model?: DockModel }>()
+const layout: DockModel = props.model ?? useLayoutStore()
 const host = ref<HTMLElement | null>(null)
-const { hint, dragging, start: startDrag } = useDockDrag(host)
+const { hint, dragging, start: startDrag } = useDockDrag(host, layout)
 
 const arrangement = computed(() => layoutOf(layout.tree))
 

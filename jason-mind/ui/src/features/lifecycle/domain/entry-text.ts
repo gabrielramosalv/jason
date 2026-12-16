@@ -12,8 +12,8 @@ const THING: Record<string, string> = {
   belief: 'a belief',
   event: 'an event',
   intention: 'an intention',
-  intendedMeans: 'a goal',
-  subgoal: 'a subgoal',
+  intendedMeans: 'an intended means',
+  subgoal: 'an intended means',
   message: 'a message',
   plan: 'a plan',
   action: 'an action',
@@ -33,11 +33,11 @@ function byCode(code: string, e: LifecycleEntry): string | null {
     case 'BELIEF_ADDED_BY_MESSAGE':
       return `Learned from a message`
     case 'BELIEF_ADDED_BY_INTENTION':
-      return 'Added by a goal'
+      return 'Added by an intended means'
     case 'BELIEF_REMOVED_BY_ENVIRONMENT':
       return 'No longer perceived: removed from the belief base'
     case 'BELIEF_REMOVED_BY_INTENTION':
-      return 'Removed by a goal'
+      return 'Removed by an intended means'
     case 'MESSAGE_RECEIVED':
       return 'Received by the agent'
     case 'MESSAGE_READ':
@@ -47,7 +47,7 @@ function byCode(code: string, e: LifecycleEntry): string | null {
     case 'EVENT_TRIGGERED_BY_MESSAGE':
       return `Triggered by a message`
     case 'EVENT_TRIGGERED_BY_INTENTION':
-      return 'Triggered by a goal'
+      return 'Triggered by an intended means'
     case 'EVENT_TRIGGERED_BY_FAILURE':
       return 'Triggered by a failure'
     case 'EVENT_TRIGGERED_BY_ACTION_FAILURE':
@@ -81,7 +81,7 @@ function byCode(code: string, e: LifecycleEntry): string | null {
     case 'INTENTION_SUSPENDED':
       return 'Suspended'
     case 'INTENTION_SUBGOAL_PUSHED':
-      return 'Started a subgoal'
+      return 'Pushed an intended means'
     case 'MESSAGE_GENERATED_BELIEF':
       return 'Added a belief to the agent'
     case 'MESSAGE_GENERATED_EVENT':
@@ -91,7 +91,7 @@ function byCode(code: string, e: LifecycleEntry): string | null {
     case 'EVENT_GENERATED_INTENTION':
       return 'Started a new intention'
     case 'EVENT_GENERATED_SUBGOAL':
-      return 'Started a subgoal'
+      return 'Pushed an intended means on an existing intention'
     case 'EVENT_GENERATED_FAILURE_EVENT':
       return 'Triggered a failure event'
     case 'EVENT_REQUEUED':
@@ -139,7 +139,7 @@ function byTimeline(e: LifecycleEntry): string {
     case 'result':
       return `Result: ${value || 'none'}`
     case 'stack':
-      return 'Started a subgoal'
+      return 'Pushed an intended means'
     default:
       return e.timeline ? `${words(e.timeline)} is now ${value || 'empty'}` : 'Changed'
   }
@@ -187,13 +187,13 @@ function byEffect(e: LifecycleEntry): string {
       if (type === 'intendedMeans' || type === 'subgoal') {
         const n = Number(e.value)
         if (e.deed) return 'Executed'
-        return e.timeline === 'currentDeed' && Number.isInteger(n) ? `Moved a goal to deed ${n + 1}` : 'Changed a goal'
+        return e.timeline === 'currentDeed' && Number.isInteger(n) ? `Moved an intended means to deed ${n + 1}` : 'Changed an intended means'
       }
       return `Changed ${thing(type)}`
     case 'REMOVES':
       if (type === 'belief') return 'Removed a belief'
       if (type === 'event') return 'Dropped an event'
-      if (type === 'intendedMeans' || type === 'subgoal') return 'Ended a goal'
+      if (type === 'intendedMeans' || type === 'subgoal') return 'Ended an intended means'
       return `Removed ${thing(type)}`
     default:
       return 'Changed'
@@ -214,7 +214,7 @@ function byOwner(e: LifecycleEntry, ownerType: string): string {
     case 'intention':
       return start ? 'Created' : 'Finished'
     case 'intendedMeans':
-      return start ? 'Started: a plan was chosen for this goal' : 'Finished: its plan ended'
+      return start ? 'Started: a plan was chosen for its event' : 'Finished: its plan ended'
     case 'plan':
       return loaded ? 'Loaded with the program' : start ? 'Added to the plan library' : 'Removed from the plan library'
     default:
@@ -242,7 +242,7 @@ export function isRedundant(e: LifecycleEntry, all: readonly LifecycleEntry[]): 
   return false
 }
 
-/** O rótulo da linha que mostra a entidade para a qual o valor aponta: o que a intenção espera ou o objetivo que empilhou. */
+/** O rótulo da linha que mostra a entidade para a qual o valor aponta: o que a intenção espera ou o intended means que empilhou. */
 export function valueEntityLabel(e: LifecycleEntry): string | null {
   if (!e.valueEntity) return null
   if (e.timeline === 'waitingOn') return 'waiting on'

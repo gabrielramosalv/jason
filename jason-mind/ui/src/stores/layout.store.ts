@@ -1,6 +1,9 @@
 import { computed, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 import {
+  FLOATING_KEYS,
+  bottomPanels,
+  floatingPanels,
   DEFAULT_HIDDEN,
   DEFAULT_PLACE,
   PANEL_KEYS,
@@ -20,28 +23,45 @@ export type Theme = 'light' | 'dark'
 
 const LAYOUT_KEY = 'mind-inspector:agent-layout:v8'
 const THEME_KEY = 'mind-inspector:theme'
+const MOTION_KEY = 'mind-inspector:reduce-motion'
+
+/** Sem escolha salva, segue o pedido do sistema por menos animação. */
+function loadReduceMotion(): boolean {
+  const saved = localStorage.getItem(MOTION_KEY)
+  if (saved !== null) return saved === 'true'
+  return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
 
 interface Persisted {
   tree: DockNode | null
   floating: Leaf[]
+  bottomTree: DockNode | null
+  timelineHeight: number
   agentsOpen: boolean
   agentsWidth: number
   varsWidth: number
 }
 
-/** Na Timeline começam à vista só Intentions (com Events em aba) e Beliefs, como no protótipo. */
-const floatingDefault = (): Leaf[] => [{ k: 'int', t: ['int', 'ev'] }, { k: 'bel' }]
+const onlyFloating = (leaves: Leaf[]): Leaf[] =>
+  leaves.flatMap((l) => {
+    const t = (l.t ?? [l.k]).filter((k) => FLOATING_KEYS.includes(k))
+    if (!t.length) return []
+    return [t.length === 1 ? { k: t[0]! } : { k: t.includes(l.k) ? l.k : t[0]!, t }]
+  })
 
 function initial(): Persisted {
   let tree = defaultTree()
   for (const key of DEFAULT_HIDDEN) tree = removeLeaf(tree, key) ?? tree
-  return { tree, floating: floatingDefault(), agentsOpen: true, agentsWidth: 200, varsWidth: 200 }
+  return { tree, floating: floatingPanels(), bottomTree: bottomPanels(), timelineHeight: 260, agentsOpen: true, agentsWidth: 200, varsWidth: 200 }
 }
 
 function load(): Persisted {
   try {
     const raw = localStorage.getItem(LAYOUT_KEY)
-    if (raw) return { ...initial(), ...(JSON.parse(raw) as Partial<Persisted>) }
+    if (raw) {
+      const stored = { ...initial(), ...(JSON.parse(raw) as Partial<Persisted>) }
+      return { ...stored, floating: onlyFloating(stored.floating) }
+    }
   } catch {
     /* layout corrompido: volta ao padrão */
   }
@@ -53,6 +73,8 @@ export const useLayoutStore = defineStore('layout', () => {
   const saved = load()
   const tree = ref<DockNode | null>(saved.tree)
   const floating = ref<Leaf[]>(saved.floating)
+  const timelineTree = ref<DockNode | null>(saved.bottomTree)
+  const timelineHeight = ref(saved.timelineHeight)
   const agentsOpen = ref(saved.agentsOpen)
   const agentsWidth = ref(saved.agentsWidth)
   const varsWidth = ref(saved.varsWidth)
@@ -61,21 +83,34 @@ export const useLayoutStore = defineStore('layout', () => {
   const resetCount = ref(0)
   const theme = ref<Theme>((localStorage.getItem(THEME_KEY) as Theme | null) ?? 'dark')
 
-  watch([tree, floating, agentsOpen, agentsWidth, varsWidth], () => localStorage.setItem(LAYOUT_KEY, JSON.stringify({ tree: tree.value, floating: floating.value, agentsOpen: agentsOpen.value, agentsWidth: agentsWidth.value, varsWidth: varsWidth.value })), { deep: true })
+  watch([tree, floating, timelineTree, timelineHeight, agentsOpen, agentsWidth, varsWidth], () => localStorage.setItem(LAYOUT_KEY, JSON.stringify({ tree: tree.value, floating: floating.value, bottomTree: timelineTree.value, timelineHeight: timelineHeight.value, agentsOpen: agentsOpen.value, agentsWidth: agentsWidth.value, varsWidth: varsWidth.value })), { deep: true })
   watch(theme, (value) => localStorage.setItem(THEME_KEY, value))
+  const reduceMotion = ref(loadReduceMotion())
+  function toggleReduceMotion() {
+    reduceMotion.value = !reduceMotion.value
+    localStorage.setItem(MOTION_KEY, String(reduceMotion.value))
+  }
 
   const timeline = computed(() => view.value === 'timeline')
 
+  /** Devolve as janelas flutuantes à posição e ao tamanho originais. */
+  const resetWindows = () => resetCount.value++
+
   /** Painéis à vista na visão atual: os ancorados (ciclo) ou as janelas flutuantes (Timeline). */
   const visible = computed(() => {
-    const on = new Set(timeline.value ? floating.value.flatMap((l) => l.t ?? [l.k]) : leavesOf(tree.value))
+    const on = new Set(timeline.value ? [...floating.value.flatMap((l) => l.t ?? [l.k]), ...leavesOf(timelineTree.value)] : leavesOf(tree.value))
     return Object.fromEntries(PANEL_KEYS.map((k) => [k, on.has(k)])) as Record<PanelKey, boolean>
   })
 
   function show(key: PanelKey) {
     if (visible.value[key]) return
     if (timeline.value) {
-      floating.value = [...floating.value, { k: key }]
+      if (FLOATING_KEYS.includes(key)) {
+        floating.value = [...floating.value, { k: key }]
+        return
+      }
+      const sib = leavesOf(timelineTree.value)[0]
+      timelineTree.value = insertLeaf(timelineTree.value, key, sib ? { sib, side: 'tab' } : { root: 'bottom' })
       return
     }
     const place = DEFAULT_PLACE[key]
@@ -85,6 +120,10 @@ export const useLayoutStore = defineStore('layout', () => {
   function hide(key: PanelKey) {
     if (!timeline.value) {
       tree.value = removeLeaf(tree.value, key)
+      return
+    }
+    if (leavesOf(timelineTree.value).includes(key)) {
+      timelineTree.value = removeLeaf(timelineTree.value, key)
       return
     }
     floating.value = floating.value.flatMap((l) => {
@@ -104,27 +143,33 @@ export const useLayoutStore = defineStore('layout', () => {
       if (tree.value) tree.value = setActive(tree.value, key)
       return
     }
+    if (timelineTree.value && leavesOf(timelineTree.value).includes(key)) timelineTree.value = setActive(timelineTree.value, key)
     floating.value = floating.value.map((l) => ((l.t ?? [l.k]).includes(key) && l.t ? { ...l, k: key } : l))
   }
 
   /** Move uma aba ou um contêiner para junto de `sib` (gesto de arrastar do dock). */
   function move(keys: PanelKey[], sib: PanelKey, side: DropSide, index?: number) {
-    if (!timeline.value) tree.value = moveKeys(tree.value, keys, sib, side, index)
+    if (timeline.value) timelineTree.value = moveKeys(timelineTree.value, keys, sib, side, index)
+    else tree.value = moveKeys(tree.value, keys, sib, side, index)
   }
 
   /** Move uma aba ou um contêiner para entre dois vizinhos (a divisória que redimensiona). */
   function moveBetweenPanels(keys: PanelKey[], before: PanelKey, after: PanelKey) {
-    if (!timeline.value) tree.value = moveBetween(tree.value, keys, before, after)
+    if (timeline.value) timelineTree.value = moveBetween(timelineTree.value, keys, before, after)
+    else tree.value = moveBetween(tree.value, keys, before, after)
   }
 
   function resize(path: number[], index: number, deltaFraction: number) {
-    if (tree.value) tree.value = resizeSplit(tree.value, path, index, deltaFraction)
+    const target = timeline.value ? timelineTree : tree
+    if (target.value) target.value = resizeSplit(target.value, path, index, deltaFraction)
   }
 
   function reset() {
     const fresh = initial()
     tree.value = fresh.tree
     floating.value = fresh.floating
+    timelineTree.value = fresh.bottomTree
+    timelineHeight.value = fresh.timelineHeight
     agentsWidth.value = fresh.agentsWidth
     varsWidth.value = fresh.varsWidth
     resetCount.value++
@@ -134,5 +179,5 @@ export const useLayoutStore = defineStore('layout', () => {
     theme.value = theme.value === 'dark' ? 'light' : 'dark'
   }
 
-  return { tree, floating, agentsOpen, agentsWidth, varsWidth, view, resetCount, theme, visible, show, hide, toggle, activate, move, moveBetweenPanels, resize, reset, toggleTheme }
+  return { tree, floating, timelineTree, timelineHeight, agentsOpen, agentsWidth, varsWidth, view, resetCount, theme, reduceMotion, toggleReduceMotion, resetWindows, visible, show, hide, toggle, activate, move, moveBetweenPanels, resize, reset, toggleTheme }
 })

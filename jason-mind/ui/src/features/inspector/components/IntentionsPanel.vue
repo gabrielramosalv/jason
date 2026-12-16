@@ -13,7 +13,7 @@ import { intentionCategory } from '../domain/intention-category'
 import type { IntentionCategory } from '../domain/intention-category'
 import type { Intention } from '../types/state.types'
 
-/** Painel Intentions: as intenções do ciclo agrupadas por categoria, cada uma com todos os objetivos da sua pilha (o primeiro e os que ele chamou). */
+/** Painel Intentions: as intenções do ciclo agrupadas por categoria, cada uma com todos os intended means da sua pilha. */
 const inspector = useInspectorStore()
 
 const SECTIONS: { key: IntentionCategory; label: string; icon: IconName }[] = [
@@ -29,11 +29,15 @@ const groups = computed(() =>
   SECTIONS.map((s) => ({ ...s, items: intentions.value.filter((i) => intentionCategory(i) === s.key) })).filter((s) => s.items.length),
 )
 
+/** O goal que abriu a intenção (a base da pilha) leva a bandeira; os demais intended means, a pilha. */
+const iconOf = (i: Intention, level: Intention['levels'][number]): IconName =>
+  level === i.levels[0] && level.trigger.startsWith('+!') ? 'chip-goal' : 'chip-intended-means'
+
 const GOAL_LIMIT = 3
 const more = ref<{ intention: Intention; anchor: { left: number; bottom: number; maxHeight: number } } | null>(null)
-/** A pilha, do topo (o que roda) para a base: o objetivo que abriu a intenção é o último. */
-const goalsOf = (i: Intention) => i.levels.map((level, at) => ({ level, kind: at === 0 ? ('goal' as const) : ('subgoal' as const) })).reverse()
-/** Até {@link GOAL_LIMIT} objetivos: os mais novos e o original; os do meio ficam atrás do "Show more". */
+/** A pilha, do topo (o que roda) para a base: o intended means que abriu a intenção é o último. */
+const goalsOf = (i: Intention) => i.levels.map((level) => ({ level })).reverse()
+/** Até {@link GOAL_LIMIT} intended means: os mais novos e o original; os do meio ficam atrás do "Show more". */
 const shownGoals = (i: Intention) => {
   const all = goalsOf(i)
   return all.length <= GOAL_LIMIT ? all : [...all.slice(0, GOAL_LIMIT - 1), all[all.length - 1]!]
@@ -42,7 +46,7 @@ const hiddenGoals = (i: Intention) => {
   const all = goalsOf(i)
   return all.length <= GOAL_LIMIT ? [] : all.slice(GOAL_LIMIT - 1, -1)
 }
-const moreItems = computed<MoreItem[]>(() => (more.value ? hiddenGoals(more.value.intention) : []).map(({ level, kind }) => ({ key: level.intendedMeansId, text: level.trigger, bg: CONCEPT_COLORS[kind].bg, color: CONCEPT_COLORS[kind].fg, badge: numericId(level.intendedMeansId) })))
+const moreItems = computed<MoreItem[]>(() => (more.value ? hiddenGoals(more.value.intention) : []).map(({ level }) => ({ key: level.intendedMeansId, text: level.trigger, bg: CONCEPT_COLORS.intendedMeans.bg, color: CONCEPT_COLORS.intendedMeans.fg, badge: numericId(level.intendedMeansId) })))
 
 function openMore(it: Intention, ev: MouseEvent) {
   const r = (ev.currentTarget as HTMLElement).getBoundingClientRect()
@@ -64,11 +68,11 @@ function openMore(it: Intention, ev: MouseEvent) {
               <template v-for="(gl, n) in shownGoals(it)" :key="gl.level.intendedMeansId">
                 <div v-if="hiddenGoals(it).length && n === shownGoals(it).length - 1" class="mi-goalrow">
                   <span class="mi-golink" aria-hidden="true"><Icon name="goal-link" /></span>
-                  <button type="button" class="mi-bchip" :title="`Show ${hiddenGoals(it).length} more goals`" style="background: transparent; color: var(--c-8a8f99); cursor: pointer" @click="openMore(it, $event)">Show more (+{{ hiddenGoals(it).length }})</button>
+                  <button type="button" class="mi-bchip" :title="`Show ${hiddenGoals(it).length} more intended means`" style="background: transparent; color: var(--c-8a8f99); cursor: pointer" @click="openMore(it, $event)">Show more (+{{ hiddenGoals(it).length }})</button>
                 </div>
                 <div class="mi-goalrow">
                   <span class="mi-golink" aria-hidden="true"><Icon name="goal-link" /></span>
-                  <EntityChip type="intendedMeans" :kind="gl.kind" :id="gl.level.intendedMeansId" :label="gl.level.trigger" :id-badge="numericId(gl.level.intendedMeansId)" icon />
+                  <EntityChip type="intendedMeans" :id="gl.level.intendedMeansId" :label="gl.level.trigger" :id-badge="numericId(gl.level.intendedMeansId)" :icon-name="iconOf(it, gl.level)" icon />
                 </div>
               </template>
             </div>
@@ -76,6 +80,6 @@ function openMore(it: Intention, ev: MouseEvent) {
         </div>
       </PanelSection>
     </template>
-    <MoreDialog v-if="more" :title="`More goals of Intention #${numericId(more.intention.id)}`" :items="moreItems" :anchor="more.anchor" @close="more = null" @pick="more = null" />
+    <MoreDialog v-if="more" :title="`More intended means of Intention #${numericId(more.intention.id)}`" :items="moreItems" :anchor="more.anchor" @close="more = null" @pick="more = null" />
   </div>
 </template>

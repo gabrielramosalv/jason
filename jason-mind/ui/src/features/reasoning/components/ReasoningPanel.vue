@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useLayoutStore } from '@/stores/layout.store'
 import { useLifecycleStore } from '@/stores/lifecycle.store'
+import { useAllAgentsDockStore } from '@/stores/all-agents-dock.store'
 import { useSessionStore } from '@/stores/session.store'
 import { useProgram } from '@/features/inspector/composables/useProgram'
 import { useReasoning } from '../composables/useReasoning'
@@ -17,12 +18,13 @@ import type { GraphChipNode, GraphStepNode, LifecycleTarget } from '../domain/re
 
 /** Corpo do painel Reasoning: o ciclo como grafo, com as etapas em colunas por fase, e a explicação das escolhas. */
 const session = useSessionStore()
+const dock = useAllAgentsDockStore()
 const layout = useLayoutStore()
 const lifecycle = useLifecycleStore()
 const { selectedAgent, shown } = storeToRefs(session)
 
 const cycle = computed(() => shown.value?.cycle ?? null)
-const enabled = computed(() => layout.visible.reason)
+const enabled = computed(() => (session.allAgents ? !!session.sidePanels.reason || dock.shown.has('reason') : layout.visible.reason))
 const { data, error, loading } = useReasoning(selectedAgent, cycle, enabled)
 /** Só quando o ciclo mostrado ainda não chegou: as leituras seguintes do mesmo ciclo ao vivo não piscam o indicador. */
 const showLoading = computed(() => loading.value && data.value?.cycle !== cycle.value)

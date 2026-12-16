@@ -191,7 +191,7 @@ await step('o Source code lista os objetivos por padrão e as intenções no out
   expect(goalChips.length > 0 && goalChips.every((t) => !t.startsWith('Intention')), 'o padrão deveria listar objetivos')
   await page.locator('[aria-label="By intention"]').click()
   expect((await page.locator('.mi-runbar-in .mi-bchip').first().innerText()).startsWith('Intention'), 'sem as intenções')
-  await page.locator('[aria-label="By goal"]').click()
+  await page.locator('[aria-label="By intended means"]').click()
 })
 
 await step('a mensagem do Messages tem hover e abre o Life cycle dela', async () => {

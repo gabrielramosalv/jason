@@ -6,13 +6,13 @@ import type { IconName } from '@/shared/ui'
 import { PHASES, STEPS, STEP_CONCEPT } from '@/features/reasoning/domain/step-catalog'
 import { useUiStore } from '@/stores/ui.store'
 
-/** Legenda: o que cada cor e ícone de chip quer dizer (Message, Event, Plan, Intention, Goal, Subgoal, Action, Belief). */
+/** Legenda: o que cada cor e ícone de chip quer dizer (Message, Event, Plan, Intention, Intended means, Goal, Action, Belief). */
 const ui = useUiStore()
 
 const ITEMS: { type: string; label: string; badge?: string; desc: string }[] = [
-  { type: 'intention', label: 'Intention', badge: '12', desc: 'An <b>intention</b>: a course of action the agent committed to, shown only by its number (#12). The goals of its stack are listed under it.' },
-  { type: 'goal', label: '+!entregar(42)', badge: '31', desc: 'The <b>goal</b> that started the intention. It sits at the bottom of the stack and stays last in the list.' },
-  { type: 'subgoal', label: '+!ir_ate(E)', badge: '39', desc: 'A <b>subgoal</b> posted by a plan of the goal below it. The top of the stack runs; the goals under it wait for it to finish.' },
+  { type: 'intention', label: 'Intention', badge: '12', desc: 'An <b>intention</b>: a course of action the agent committed to, shown only by its number (#12). The intended means of its stack are listed under it.' },
+  { type: 'intendedMeans', label: '+!entregar(42)', badge: '31', desc: 'An <b>intended means</b>: a plan adopted for an event, one level of an intention stack. Its trigger tells what it handles: +!g a goal, +b a belief, -!g a failure.' },
+  { type: 'goal', label: '!ir_ate(E)', desc: 'A <b>goal</b> in a plan body (!g, ?g, !!g). It posts an event; the plan chosen for it becomes an intended means.' },
   { type: 'belief', label: 'entregas(2)', desc: 'A <b>belief</b>: something the agent currently holds true about itself or the world, for example entregue(41).' },
   { type: 'message', label: 'achieve entregar(42)', desc: 'A <b>message</b> received from, or sent to, another agent (tell, achieve, askOne...). Here an achieve request.' },
   { type: 'event', label: '+!entregar(42)[source(atendente)]', desc: 'An <b>event</b> selected in the cycle: a belief or goal change such as +!entregar(42), with its source.' },
@@ -33,8 +33,8 @@ const SECTIONS: { title: string; rows: Row[] }[] = [
     title: 'Reasoning phases',
     rows: [
       { icon: 'phase-sense', label: 'Sense', desc: 'The agent reads the percepts and the messages that arrived.' },
-      { icon: 'phase-deliberate', label: 'Deliberate', desc: 'It picks an event, finds a plan for it and pushes that plan as a goal.' },
-      { icon: 'phase-act', label: 'Act', desc: 'It picks an intention and advances the goal on its top by one deed.' },
+      { icon: 'phase-deliberate', label: 'Deliberate', desc: 'It picks an event, finds an applicable plan for it and pushes that plan as an intended means.' },
+      { icon: 'phase-act', label: 'Act', desc: 'It picks an intention and runs one deed of the intended means on its top.' },
     ],
   },
   {
@@ -46,10 +46,10 @@ const SECTIONS: { title: string; rows: Row[] }[] = [
     rows: [
       { icon: 'verdict-ok', round: true, label: 'Selected', desc: 'The step chose this entity among the candidates.' },
       { icon: 'x-sm', round: true, label: 'Not chosen', desc: 'An option the step did not choose.' },
-      { icon: 'badge-new', round: true, label: 'Created or generated', desc: 'The step created it, or one chip generated another (a goal that triggers an event, an event that opens an intention).' },
+      { icon: 'badge-new', round: true, label: 'Created or generated', desc: 'The step created it, or one chip generated another (an intended means that triggers an event, an event that opens an intention).' },
       { icon: 'send', round: true, label: 'Sent', desc: 'The agent sent the message. Where the message arrives it is Created.' },
       { icon: 'badge-change', round: true, label: 'Modified', desc: 'The step changed it, or one chip changed another.' },
-      { icon: 'chip-action', round: true, label: 'Executed a deed', desc: 'The goal ran its next deed. It is the only modification with an icon of its own.' },
+      { icon: 'chip-action', round: true, label: 'Executed a deed', desc: 'The intended means ran its next deed. It is the only modification with an icon of its own.' },
       { icon: 'badge-removed', round: true, label: 'Removed', desc: 'The step removed it, or one chip removed another.' },
       { icon: 'life-start', label: 'Born', desc: 'Life cycle: the entity was created.' },
       { icon: 'life-end', label: 'Ended', desc: 'Life cycle: the entity ended.' },
@@ -63,13 +63,13 @@ const SECTIONS: { title: string; rows: Row[] }[] = [
     <div role="dialog" aria-label="Legend" class="mi-legend" @click.stop>
       <div class="mi-ph"><h2>Legend</h2><button type="button" class="mi-btn mi-icon" title="Close legend" aria-label="Close legend" style="margin-left: auto; border-color: transparent; color: var(--c-8a8f99)" @click="ui.legend = false"><Icon name="close" /></button></div>
       <div style="overflow: auto; padding: 0 var(--sp-12) var(--sp-12); display: flex; flex-direction: column; gap: var(--sp-12)">
-        <div v-for="it in ITEMS" :key="it.type" style="display: flex; align-items: center; gap: var(--sp-16); min-height: 28px">
+        <div v-for="it in ITEMS" :key="it.type" style="flex-shrink: 0; display: flex; align-items: center; gap: var(--sp-16); min-height: 28px">
           <span style="width: 230px; flex-shrink: 0; min-width: 0; display: flex; align-items: center"><EntityChip :type="it.type" :label="it.label" :id-badge="it.badge ?? null" icon static /></span>
           <span style="flex: 1; min-width: 0; font-size: 12.5px; line-height: 1.45; color: var(--c-5b5f6b)" v-html="it.desc" />
         </div>
         <template v-for="sec in SECTIONS" :key="sec.title">
-          <strong style="margin-top: var(--sp-8); font-size: 12.8px; font-weight: 600">{{ sec.title }}</strong>
-          <div v-for="r in sec.rows" :key="sec.title + r.label" style="display: flex; align-items: center; gap: var(--sp-16); min-height: 28px">
+          <strong style="flex-shrink: 0; margin-top: var(--sp-8); font-size: 12.8px; font-weight: 600">{{ sec.title }}</strong>
+          <div v-for="r in sec.rows" :key="sec.title + r.label" style="flex-shrink: 0; display: flex; align-items: center; gap: var(--sp-16); min-height: 28px">
             <span style="width: 230px; flex-shrink: 0; min-width: 0; display: flex; align-items: center; gap: var(--sp-8); font-size: 12.5px">
               <span style="display: inline-grid; place-items: center; width: 20px; height: 20px"><Icon :name="r.icon" /></span>{{ r.label }}
             </span>

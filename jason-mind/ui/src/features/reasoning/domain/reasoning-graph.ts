@@ -143,7 +143,7 @@ const changeBadges = (c: StepChip, step: ReasoningStep): EdgeBadge[] => [
   ...(c.isNew
     ? [c.entityType === 'message' && step.step !== 'PERCEIVE' ? { icon: 'send' as const, label: 'sent', at: targetOf(c, step, 'START') } : { icon: 'badge-new' as const, label: 'created', at: targetOf(c, step, 'START') }]
     : []),
-  // o goal que executa um deed (muda o `currentDeed`) é o único modificar com ícone próprio: o raio da ação
+  // o intended means que executa um deed (muda o `currentDeed`) é o único modificar com ícone próprio: o raio da ação
   ...(c.changed
     ? [{ icon: (step.changed.some((e) => e.id === c.id && e.timeline === 'currentDeed') ? 'chip-action' : 'badge-change') as 'chip-action' | 'badge-change', label: 'modified', at: targetOf(c, step, 'CHANGE') }]
     : []),

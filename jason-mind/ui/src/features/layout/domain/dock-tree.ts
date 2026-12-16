@@ -2,7 +2,7 @@
  * Árvore de divisões do layout (como nos editores modernos). Uma folha é um painel ou um grupo de abas;
  * um nó interno divide o espaço em linha (`h`) ou em coluna (`v`), com pesos relativos.
  */
-export type PanelKey = 'code' | 'int' | 'ev' | 'bel' | 'console' | 'msgs' | 'reason'
+export type PanelKey = 'code' | 'int' | 'ev' | 'bel' | 'console' | 'msgs' | 'reason' | 'activity'
 
 export interface Leaf {
   /** Painel ativo da folha. */
@@ -35,6 +35,13 @@ export function defaultTree(): DockNode {
   }
 }
 
+/** Painéis que flutuam sobre a Timeline e sobre o agente em foco; os demais começam juntos, em abas, no dock de baixo. */
+export const FLOATING_KEYS: PanelKey[] = ['int', 'ev', 'bel']
+
+export const floatingPanels = (): Leaf[] => [{ k: 'int', t: ['int', 'ev'] }, { k: 'bel' }]
+
+export const bottomPanels = (): DockNode => ({ k: 'console', t: ['console', 'reason', 'msgs', 'code'] })
+
 /** Painéis que começam escondidos no layout padrão (no protótipo, todos começam à vista). */
 export const DEFAULT_HIDDEN: PanelKey[] = []
 
@@ -47,6 +54,7 @@ export const DEFAULT_PLACE: Record<PanelKey, { sib?: PanelKey; side?: 'tab' | 'l
   ev: { sib: 'int', side: 'tab' },
   code: { sib: 'int', side: 'left' },
   console: { root: 'bottom' },
+  activity: { root: 'bottom' },
 }
 
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T

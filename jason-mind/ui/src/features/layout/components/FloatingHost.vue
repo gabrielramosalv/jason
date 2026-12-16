@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useLayoutStore } from '@/stores/layout.store'
-import type { PanelKey } from '../domain/dock-tree'
+import type { Leaf, PanelKey } from '../domain/dock-tree'
 import { PANELS } from '../domain/panels'
 import PanelHeader from './PanelHeader.vue'
 
@@ -10,6 +10,13 @@ import PanelHeader from './PanelHeader.vue'
  * se redimensiona pelas bordas e sobe ao topo quando clicada. Os conteúdos vêm pelos mesmos slots do DockHost.
  */
 const layout = useLayoutStore()
+/** Sem `source`, mostra as janelas da Timeline; com ele, as de quem usa, na posição inicial que `place` der. */
+const props = defineProps<{
+  source?: { leaves: Leaf[]; hide: (key: PanelKey) => void; activate: (key: PanelKey) => void }
+  place?: (key: PanelKey, leaves: Leaf[], width: number, height: number) => { x: number; y: number; w: number; h: number } | undefined
+}>()
+const hide = (key: PanelKey) => (props.source ? props.source.hide(key) : layout.hide(key))
+const activate = (key: PanelKey) => (props.source ? props.source.activate(key) : layout.activate(key))
 const host = ref<HTMLElement | null>(null)
 /** Largura do palco, medida depois de montar: as posições iniciais dependem dela. */
 const width = ref(0)
@@ -29,7 +36,7 @@ watch(() => layout.resetCount, () => {
   for (const key of Object.keys(wins) as PanelKey[]) delete wins[key]
 })
 
-const leaves = computed(() => layout.floating)
+const leaves = computed(() => props.source?.leaves ?? layout.floating)
 const tabsOf = (leaf: { k: PanelKey; t?: PanelKey[] }) => leaf.t ?? [leaf.k]
 /** Tamanho inicial de cada janela (do protótipo: Intentions 360x224, Beliefs 300x395). */
 const SIZE: Record<PanelKey, { w: number; h: number }> = {
@@ -40,6 +47,7 @@ const SIZE: Record<PanelKey, { w: number; h: number }> = {
   console: { w: 560, h: 220 },
   msgs: { w: 560, h: 260 },
   reason: { w: 700, h: 260 },
+  activity: { w: 300, h: 420 },
 }
 const EDGE = 4
 
@@ -71,7 +79,7 @@ function place(key: PanelKey): Omit<Win, 'z'> {
 }
 
 function win(key: PanelKey): Win {
-  return (wins[key] ??= { ...place(key), z: ++top })
+  return (wins[key] ??= { ...(props.place?.(key, leaves.value, width.value, host.value?.clientHeight ?? 0) ?? place(key)), z: ++top })
 }
 
 function raise(key: PanelKey) {
@@ -140,7 +148,7 @@ function drag(key: PanelKey, e: PointerEvent, mode: 'move' | 'se' | 'e' | 's') {
 <template>
   <div ref="host" class="mi-grid" data-fl="1">
     <section v-for="leaf in width ? leaves : []" :key="tabsOf(leaf).join('+')" class="mi-panel mi-card" :data-k="leaf.k" :aria-label="PANELS[leaf.k].title" :style="{ position: 'absolute', left: `${win(idOf(leaf)).x}px`, top: `${win(idOf(leaf)).y}px`, width: `${win(idOf(leaf)).w}px`, height: `${win(idOf(leaf)).h}px`, zIndex: win(idOf(leaf)).z }" @pointerdown="raise(idOf(leaf))">
-      <PanelHeader :active="leaf.k" :tabs="tabsOf(leaf)" draggable @activate="layout.activate" @hide="layout.hide" @pointerdown="drag(idOf(leaf), $event, 'move')">
+      <PanelHeader :active="leaf.k" :tabs="tabsOf(leaf)" draggable @activate="activate" @hide="hide" @pointerdown="drag(idOf(leaf), $event, 'move')">
         <template v-for="key in tabsOf(leaf)" :key="key" #[`count-${key}`]><slot :name="`count-${key}`" /></template>
         <template #[`actions-${leaf.k}`]><slot :name="`actions-${leaf.k}`" /></template>
       </PanelHeader>

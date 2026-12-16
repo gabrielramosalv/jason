@@ -2,6 +2,7 @@ import { computed, shallowRef, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { ApiClientError } from '@/shared/api'
 import { usePolling } from '@/shared/composables/usePolling'
+import { useAllAgentsDockStore } from '@/stores/all-agents-dock.store'
 import { useInspectorStore } from '@/stores/inspector.store'
 import { useLayoutStore } from '@/stores/layout.store'
 import { useSessionStore } from '@/stores/session.store'
@@ -17,6 +18,7 @@ const LIVE_INTERVAL_MS = 1000
  */
 export function useAgentState() {
   const session = useSessionStore()
+  const dock = useAllAgentsDockStore()
   const layout = useLayoutStore()
   const inspector = useInspectorStore()
   const { selectedAgent, cycle, isLive } = storeToRefs(session)
@@ -26,7 +28,8 @@ export function useAgentState() {
   const isLoading = shallowRef(false)
 
   const include = computed<StatePart[]>(() => {
-    const v = layout.visible
+    // no "All agents" os painéis estão nas janelas e nas abas do dock de baixo
+    const v = session.allAgents ? { ...session.sidePanels, code: session.sidePanels.code || dock.shown.has('code') } : layout.visible
     const parts: StatePart[] = []
     if (v.bel) parts.push('beliefs')
     if (v.int || v.code) parts.push('intentions')

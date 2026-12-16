@@ -26,7 +26,7 @@ export function useArrowKeys() {
   function onKey(e: KeyboardEvent) {
     if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
-    if (typing(document.activeElement)) return
+    if (session.allAgents || typing(document.activeElement)) return
     const delta = e.key === 'ArrowRight' ? 1 : -1
     if (reasoningFocused) window.dispatchEvent(new CustomEvent(REASONING_STEP_EVENT, { detail: delta }))
     else if (search.onlyHits && search.active) {

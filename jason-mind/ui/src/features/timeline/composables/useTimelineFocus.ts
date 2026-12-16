@@ -21,8 +21,8 @@ export function useTimelineFocus() {
   const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n))
 
   function moveAnchor(dx: number, dy: number, width: number, height: number) {
-    anchor.x = clamp(anchor.x + dx / Math.max(1, width), 0.05, 0.95)
-    anchor.y = clamp(anchor.y + dy / Math.max(1, height), 0.15, 0.85)
+    if (!lockX.value) anchor.x = clamp(anchor.x + dx / Math.max(1, width), 0.05, 0.95)
+    if (!lockY.value) anchor.y = clamp(anchor.y + dy / Math.max(1, height), 0.15, 0.85)
   }
 
   function resetFocus() {

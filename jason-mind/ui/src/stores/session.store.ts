@@ -1,5 +1,6 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
+import type { Leaf, PanelKey } from '@/features/layout/domain/dock-tree'
 import { masService } from '@/features/agents/services/mas.service'
 import type { AgentSummary, MasInfo } from '@/features/agents/types/mas.types'
 
@@ -16,6 +17,33 @@ export const useSessionStore = defineStore('session', () => {
   const masEtag = ref<string | null>(null)
   const masError = ref<string | null>(null)
   const selectedAgent = ref<string | null>(null)
+  /** Visão geral: só o Console, com todos os agentes. */
+  const overview = ref(false)
+  /** Módulo "All agents": a visão do MAS inteiro, a inicial; a seta do agente aberto volta para ela. */
+  const allAgents = ref(true)
+  /** Agente em foco no "All agents", escolhido no canvas ou na barra de agentes. */
+  const focused = ref<string | null>(null)
+  /** Foca o agente; repetir o mesmo sai do foco. */
+  function toggleFocus(name: string) {
+    focused.value = focused.value === name ? null : name
+  }
+  /** Janelas do agente clicado no "All agents", separadas do layout da visão do agente; começam todas fechadas. */
+  const agentWindows = ref<Leaf[]>([])
+  const sidePanels = computed(() => Object.fromEntries(agentWindows.value.flatMap((l) => l.t ?? [l.k]).map((k) => [k, true])) as Partial<Record<PanelKey, boolean>>)
+  function hideWindow(key: PanelKey) {
+    agentWindows.value = agentWindows.value.flatMap((l) => {
+      const t = (l.t ?? [l.k]).filter((x) => x !== key)
+      if (!t.length) return []
+      return [t.length === 1 ? { k: t[0]! } : { k: t.includes(l.k) ? l.k : t[0]!, t }]
+    })
+  }
+  function toggleWindow(key: PanelKey) {
+    if (sidePanels.value[key]) hideWindow(key)
+    else agentWindows.value = [...agentWindows.value, { k: key }]
+  }
+  function activateWindow(key: PanelKey) {
+    agentWindows.value = agentWindows.value.map((l) => (l.t?.includes(key) ? { ...l, k: key } : l))
+  }
   /** Ciclo escolhido pelo usuário; nulo é o modo ao vivo (acompanha o mais novo). */
   const cycle = ref<number | null>(null)
   const shown = ref<ShownCycle | null>(null)
@@ -44,6 +72,16 @@ export const useSessionStore = defineStore('session', () => {
     }
   }
 
+  /** Abre um agente (a ação do usuário): sai da visão geral e mostra o layout do agente. */
+  function openAgent(name: string) {
+    overview.value = false
+    allAgents.value = false
+    selectAgent(name)
+  }
+  function openAllAgents() {
+    overview.value = false
+    allAgents.value = true
+  }
   function selectAgent(name: string | null) {
     if (name === selectedAgent.value) return
     selectedAgent.value = name
@@ -72,5 +110,5 @@ export const useSessionStore = defineStore('session', () => {
     goToCycle(base + delta)
   }
 
-  return { mas, masError, agents, selected, selectedAgent, cycle, shown, isLive, refreshMas, selectAgent, goToCycle, goLive, step }
+  return { mas, masError, agents, selected, selectedAgent, overview, allAgents, focused, toggleFocus, sidePanels, agentWindows, hideWindow, toggleWindow, activateWindow, cycle, shown, isLive, refreshMas, openAgent, openAllAgents, selectAgent, goToCycle, goLive, step }
 })

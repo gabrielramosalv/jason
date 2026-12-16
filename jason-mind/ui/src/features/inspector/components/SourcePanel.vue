@@ -31,19 +31,19 @@ const intentions = computed(() => inspector.state?.intentions ?? [])
 /** A intenção em foco: a que o usuário escolheu ou a que executou no ciclo (o topo da pilha dela é o destaque). */
 const focused = computed(() => intentions.value.find((i) => i.id === inspector.selectedIntentionId) ?? intentions.value.find((i) => i.executedInCycle) ?? intentions.value[0] ?? null)
 
-/** Os objetivos de todas as intenções, cada nível da pilha um: o primeiro é o objetivo e os de cima, subobjetivos. */
+/** Os intended means de todas as intenções, um por nível da pilha. */
 const goals = computed(() => intentions.value.flatMap((i) => i.levels.map((level) => ({ level, intention: i }))))
-/** O objetivo em foco: o escolhido ou, sem escolha, o do topo da pilha da intenção em foco. */
-const focusedGoal = computed(() => goals.value.find((g) => g.level.intendedMeansId === inspector.selectedGoalId) ?? (focused.value?.levels.length ? goals.value.find((g) => g.level.intendedMeansId === focused.value!.levels[focused.value!.levels.length - 1]!.intendedMeansId) : undefined) ?? goals.value[0])
+/** O intended means em foco: o escolhido ou, sem escolha, o do topo da pilha da intenção em foco. */
+const focusedGoal = computed(() => goals.value.find((g) => g.level.intendedMeansId === inspector.selectedIntendedMeansId) ?? (focused.value?.levels.length ? goals.value.find((g) => g.level.intendedMeansId === focused.value!.levels[focused.value!.levels.length - 1]!.intendedMeansId) : undefined) ?? goals.value[0])
 
 const resolve = (lv: (typeof goals.value)[number]['level']) => {
   const im = inspector.state?.intendedMeans?.find((m) => m.id === lv.intendedMeansId)
   const plan = im ? plans.value.find((p) => p.id === im.planId) : undefined
   return { level: lv, im, plan }
 }
-/** Por objetivo, só o do foco aparece no código e nas variáveis; por intenção, a pilha inteira dela. */
+/** Por intended means, só o do foco aparece no código e nas variáveis; por intenção, a pilha inteira dela. */
 const levels = computed(() => {
-  if (inspector.sourceMode === 'goal') return focusedGoal.value ? [resolve(focusedGoal.value.level)] : []
+  if (inspector.sourceMode === 'intendedMeans') return focusedGoal.value ? [resolve(focusedGoal.value.level)] : []
   const f = focused.value
   return f ? f.levels.map(resolve) : []
 })
@@ -120,9 +120,9 @@ function startVarsResize(e: PointerEvent) {
     <button v-for="f in shownFiles" :key="f.path" type="button" class="mi-tabbtn" :aria-selected="f.path === current?.path" :style="{ background: f.path === current?.path ? 'var(--sel-bg)' : 'transparent', fontSize: '11.5px' }" @click="activeFile = f.path">{{ f.path || '(dynamic)' }}</button>
   </div>
   <div v-if="intentions.length" class="mi-runbar">
-    <div v-if="inspector.sourceMode === 'goal'" class="mi-runbar-in">
-      <button v-for="g in goals" :key="g.level.intendedMeansId" type="button" class="mi-bchip" :title="g.level.trigger" :aria-pressed="g.level.intendedMeansId === focusedGoal?.level.intendedMeansId" :style="{ flexShrink: 0, cursor: 'pointer', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 'var(--sp-4)', color: 'var(--c-b0306f)', background: 'var(--c-fbe3ef)' }" @click="inspector.selectGoal(g.level.intendedMeansId)">
-        <Icon :name="inspector.goalKindOf(g.level.intendedMeansId) === 'goal' ? 'chip-goal' : 'chip-subgoal'" /><span>{{ g.level.trigger }}</span>
+    <div v-if="inspector.sourceMode === 'intendedMeans'" class="mi-runbar-in">
+      <button v-for="g in goals" :key="g.level.intendedMeansId" type="button" class="mi-bchip" :title="g.level.trigger" :aria-pressed="g.level.intendedMeansId === focusedGoal?.level.intendedMeansId" :style="{ flexShrink: 0, cursor: 'pointer', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 'var(--sp-4)', color: 'var(--c-b0306f)', background: 'var(--c-fbe3ef)' }" @click="inspector.selectIntendedMeans(g.level.intendedMeansId)">
+        <Icon name="chip-intended-means" /><span>{{ g.level.trigger }}</span>
         <span class="mi-pill" style="background: var(--ov-08); color: var(--c-b0306f)">#{{ numericId(g.level.intendedMeansId) }}</span>
       </button>
     </div>

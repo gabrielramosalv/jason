@@ -50,7 +50,7 @@ describe('describeEntry', () => {
     expect(describeEntry(entry('START'), 'intention')).toBe('Created')
     expect(describeEntry(entry('END'), 'belief')).toBe('Removed from the belief base')
     expect(describeEntry(entry('END'), 'intendedMeans')).toBe('Finished: its plan ended')
-    expect(describeEntry(entry('START'), 'intendedMeans')).toBe('Started: a plan was chosen for this goal')
+    expect(describeEntry(entry('START'), 'intendedMeans')).toBe('Started: a plan was chosen for its event')
   })
 
   it('diz de onde vêm as entidades da carga do programa', () => {
@@ -68,7 +68,7 @@ describe('describeEntry', () => {
     expect(on('place', 'NONE')).toBe('Took the intention out of the queue')
     expect(on('place', 'RUNNING')).toBe('Put the intention back in the queue')
     expect(on('suspended', 'true')).toBe('Suspended the intention')
-    expect(describeEntry(entry('REMOVES', { entity: { type: 'intendedMeans', id: 'im1', label: 'x' } }), 'event')).toBe('Ended a goal')
+    expect(describeEntry(entry('REMOVES', { entity: { type: 'intendedMeans', id: 'im1', label: 'x' } }), 'event')).toBe('Ended an intended means')
   })
 })
 

@@ -107,6 +107,11 @@ export function useTimeline(agent: Ref<string | null>, bounds: Ref<Bounds | null
     viewStart.value = Math.max(bounds.value?.oldest ?? 0, center - Math.floor(visibleCount.value * anchorX.value))
   }
 
+  /** Acompanha o ciclo escolhido sozinho, menos com o eixo X travado: aí a faixa fica parada. */
+  function keep() {
+    if (!lockX.value) follow()
+  }
+
   function pan(delta: number) {
     const b = bounds.value
     if (!b || lockX.value) return
@@ -128,7 +133,7 @@ export function useTimeline(agent: Ref<string | null>, bounds: Ref<Bounds | null
       if (!b || !agent.value) return
       const known = [...phases.value.keys()].reduce((m, c) => Math.max(m, c), b.oldest - 1)
       if (known < b.newest) await fetchRange(Math.max(known + 1, b.newest - MAX_RANGE + 1), b.newest)
-      if (!userPanned.value) follow()
+      if (!userPanned.value) keep()
     },
     LIVE_POLL_MS,
     live,
@@ -137,13 +142,13 @@ export function useTimeline(agent: Ref<string | null>, bounds: Ref<Bounds | null
   // mover a âncora ou travar o eixo X recoloca a faixa em torno do ciclo escolhido
   watch([anchorX, lockX], () => {
     userPanned.value = false
-    follow()
+    keep()
   })
   watch(agent, reset, { immediate: true })
   // navegar (botões, busca, clique) volta a faixa para o ciclo escolhido
   watch(selected, () => {
     userPanned.value = false
-    follow()
+    keep()
   })
   watch([buffered, phases], scheduleFetch)
   watch(

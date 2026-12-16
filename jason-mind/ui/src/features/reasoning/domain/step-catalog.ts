@@ -17,10 +17,10 @@ export const STEPS: StepInfo[] = [
   { step: 'PROCESS_MESSAGES', phase: 'SENSE', title: 'Read message', idle: 'No message', rule: 'Takes the messages of the mailbox and turns them into events or beliefs, according to the performative.' },
   { step: 'SELECT_EVENT', phase: 'DELIBERATE', title: 'Select event', idle: 'No event', rule: 'Takes the oldest pending event of the queue (FIFO), unless the agent overrides the selection.' },
   { step: 'FIND_OPTION', phase: 'DELIBERATE', title: 'Select plan', idle: 'No plan needed', rule: 'Looks for the relevant plans of the event in the order of the file and picks the first whose context holds true.' },
-  { step: 'ADD_INTENDED_MEANS', phase: 'DELIBERATE', title: 'Push goal', idle: 'Nothing to push', rule: 'Pushes the chosen plan as a goal on an intention: a new intention for a belief or goal event, the same one for a subgoal.' },
+  { step: 'ADD_INTENDED_MEANS', phase: 'DELIBERATE', title: 'Push intended means', idle: 'Nothing to push', rule: 'Pushes the chosen plan, with the values of its variables, as an intended means: on a new intention for an external event, on top of the intention that posted the event for an internal one (a subgoal or a failure).' },
   { step: 'PROCESS_ACTIONS', phase: 'ACT', title: 'Handle action result', idle: 'No action returned', rule: 'Reads the result of an external action: on success the intention goes on, on failure it is dropped or recovered.' },
   { step: 'SELECT_INTENTION', phase: 'ACT', title: 'Select intention', idle: 'None eligible', rule: 'Picks the next intention of the queue (round-robin): one intention runs one step per cycle.' },
-  { step: 'EXECUTE_INTENTION', phase: 'ACT', title: 'Advance goal', idle: 'No goal to advance', rule: 'Runs the next deed of the plan of the goal on the top of the intention: an action, a goal, a belief change or a test.' },
+  { step: 'EXECUTE_INTENTION', phase: 'ACT', title: 'Execute intention', idle: 'No intention to execute', rule: 'Runs the next deed of the intended means on the top of the selected intention: an action, a subgoal, a belief change or a test.' },
   { step: 'CLEAR_INTENTION', phase: 'ACT', title: 'Clear intention', idle: 'Nothing to clear', rule: 'Removes the plan that finished and, when the stack empties, the intention itself.' },
 ]
 
@@ -30,10 +30,10 @@ export const STEP_CONCEPT: Record<string, ConceptKind> = {
   PROCESS_MESSAGES: 'message',
   SELECT_EVENT: 'event',
   FIND_OPTION: 'plan',
-  ADD_INTENDED_MEANS: 'goal',
+  ADD_INTENDED_MEANS: 'intendedMeans',
   PROCESS_ACTIONS: 'action',
   SELECT_INTENTION: 'intention',
-  EXECUTE_INTENTION: 'goal',
+  EXECUTE_INTENTION: 'intendedMeans',
   CLEAR_INTENTION: 'intention',
 }
 

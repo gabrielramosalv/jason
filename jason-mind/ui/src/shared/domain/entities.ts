@@ -1,13 +1,13 @@
 import type { IconName } from '@/shared/ui'
 
 /** Conceitos da legenda e as cores de fundo e de texto de cada um (variáveis do tema). */
-export type ConceptKind = 'message' | 'event' | 'plan' | 'intention' | 'goal' | 'subgoal' | 'action' | 'belief'
+export type ConceptKind = 'message' | 'event' | 'plan' | 'intention' | 'goal' | 'intendedMeans' | 'action' | 'belief'
 
 export const CONCEPT_COLORS: Record<ConceptKind, { bg: string; fg: string }> = {
   belief: { bg: 'var(--c-e2f6e2)', fg: 'var(--c-0a6a0a)' },
   intention: { bg: 'var(--c-e4d3f7)', fg: 'var(--c-6d3aa6)' },
   goal: { bg: 'var(--c-fbe3ef)', fg: 'var(--c-b0306f)' },
-  subgoal: { bg: 'var(--c-fbe3ef)', fg: 'var(--c-b0306f)' },
+  intendedMeans: { bg: 'var(--c-fbe3ef)', fg: 'var(--c-b0306f)' },
   event: { bg: 'var(--c-ffe8d3)', fg: 'var(--c-b4540a)' },
   message: { bg: 'var(--c-e6f0fb)', fg: 'var(--c-1d4f91)' },
   plan: { bg: 'var(--c-fdf1d6)', fg: 'var(--c-8a5a00)' },
@@ -19,7 +19,7 @@ export const CONCEPT_ICON: Record<ConceptKind, IconName> = {
   event: 'chip-event',
   plan: 'chip-plan',
   goal: 'chip-goal',
-  subgoal: 'chip-subgoal',
+  intendedMeans: 'chip-intended-means',
   intention: 'chip-intention',
   action: 'chip-action',
   belief: 'chip-belief',
@@ -28,11 +28,11 @@ export const CONCEPT_ICON: Record<ConceptKind, IconName> = {
 /** Converte o tipo de entidade da API no conceito da legenda. */
 export function conceptOf(type: string): ConceptKind {
   switch (type) {
-    case 'intendedMeans':
     case 'goal':
       return 'goal'
+    case 'intendedMeans':
     case 'subgoal':
-      return 'subgoal'
+      return 'intendedMeans'
     case 'message':
     case 'event':
     case 'plan':

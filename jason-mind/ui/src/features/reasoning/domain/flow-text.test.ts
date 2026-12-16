@@ -26,7 +26,7 @@ describe('flowText', () => {
       removed: [{ type: 'event', id: 'e1', label, sequence: 3 }],
       effects: [{ kind: 'GENERATES', by: 'e1', entity: { type: 'intention', id: 'i1', label }, sequence: 2 }],
     }
-    // o evento já apareceu no Select event: é assim que o Push goal o reconhece como quem causou
+    // o evento já apareceu no Select event: é assim que o Push intended means o reconhece como quem causou
     const selectEvent: ReasoningStep = { ...base, step: 'SELECT_EVENT', phase: 'DELIBERATE', inputs: [{ type: 'event', id: 'e1', label, chosen: true, rule: null, terms: null }] }
     const graph = buildGraph([selectEvent, step], undefined)
     const edge = graph.edges.find((e) => e.role === 'cause')!
