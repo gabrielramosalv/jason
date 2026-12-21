@@ -399,7 +399,7 @@ export const TOUR_STEPS: TourStep[] = [
   {
     stage: "Console area",
     title: "Life cycle of an entity",
-    text: "Chips for beliefs, events, intentions and messages open a Life cycle window: when the entity was born, every change it went through and when it ended, each with its cause, its origin and where in the reasoning it happened. The window has its own cycle buttons and can be moved and resized. Beliefs, events and messages elsewhere in the inspector open it too.",
+    text: "Chips with an identifier (beliefs, events, intentions, messages and others, except plans) open a Life cycle window: when the entity was born, every change it went through and when it ended, each with its cause, its origin and where in the reasoning it happened. The window has its own cycle buttons and can be moved and resized. Beliefs, events and messages elsewhere in the inspector open it too.",
     target: ".mi-trcanvas",
     ensure: [],
     side: "top",
@@ -495,7 +495,7 @@ export const TOUR_STEPS: TourStep[] = [
   {
     stage: "Timeline view",
     title: "Search field",
-    text: "Type a term. Cycles that match are marked in yellow on the timeline, with an icon above them for each kind of match found.",
+    text: "Type a term. Cycles that match are marked in yellow on the timeline.",
     target: ".mi-tlq",
     ensure: [],
     side: "right",
@@ -511,7 +511,7 @@ export const TOUR_STEPS: TourStep[] = [
   {
     stage: "Timeline view",
     title: "Previous and next result",
-    text: "The < and > buttons move between the matching cycles; the counter shows how many were found.",
+    text: "The < and > buttons move between the entities that match; the counter shows how many entities were found.",
     target: "[aria-label=\"Previous result\"], [aria-label=\"Next result\"]",
     ensure: [],
     side: "right",
@@ -567,7 +567,7 @@ export const TOUR_STEPS: TourStep[] = [
   {
     stage: "Done",
     title: "You are all set",
-    text: "That was every area of the inspector. Open this tour again from the Tutorial button in the header whenever you want a refresher.",
+    text: "That was every area of the inspector. Open this tour again from Tutorial in the Help menu whenever you want a refresher.",
     target: null,
     ensure: ["view:cycle"],
     side: "center",

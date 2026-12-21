@@ -82,11 +82,14 @@ function openLife(m: MasMessage, ev: MouseEvent | KeyboardEvent) {
   lifecycle.open({ agent, id: m.id, type: 'message', label: `${m.performative}(${m.content})` }, at)
 }
 
-function goTo(m: MasMessage) {
-  if (!m.sent) return
-  if (props.mas) session.openAgent(m.sender)
-  else if (m.sender !== session.selectedAgent) session.selectAgent(m.sender)
-  session.goToCycle(m.sent.cycle)
+/** Leva ao ciclo em que o remetente enviou (`sent`) ou em que o destinatário leu (`read`) a mensagem. */
+function goTo(m: MasMessage, which: 'sent' | 'read' = 'sent') {
+  const at = which === 'sent' ? m.sent : m.read
+  if (!at) return
+  const agent = which === 'sent' ? m.sender : m.receiver
+  if (props.mas) session.openAgent(agent)
+  else if (agent !== session.selectedAgent) session.selectAgent(agent)
+  session.goToCycle(at.cycle)
 }
 void counts
 </script>
@@ -127,6 +130,7 @@ void counts
                 <span style="margin-left: auto; color: var(--c-8a8f99); font-size: 11.5px; white-space: nowrap; display: inline-flex; align-items: center; gap: var(--sp-4)">
                   <span v-if="row.message.sent">{{ formatTime(row.message.sent.timeMilliseconds) }}</span>
                   <button v-if="row.message.sent" type="button" class="mi-cyclink" :title="`Go to cycle ${row.message.sent.cycle} of ${row.message.sender}`" @click.stop="goTo(row.message)"><Icon name="cycle" />{{ row.message.sent.cycle }}</button>
+                  <button v-if="row.message.read" type="button" class="mi-cyclink" :title="`Go to cycle ${row.message.read.cycle} of ${row.message.receiver}, where the message was read`" @click.stop="goTo(row.message, 'read')"><Icon name="received" />{{ row.message.read.cycle }}</button>
                 </span>
               </div>
             </div>
