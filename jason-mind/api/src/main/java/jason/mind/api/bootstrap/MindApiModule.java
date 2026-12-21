@@ -201,7 +201,8 @@ public record MindApiModule(List<Object> controllers, JasonCaptureRegistry captu
                         new SecretGeneratorAdapter(), new BrowserLauncherAdapter(), clock), chatGptStatus,
                         new ListChatGptModelsUseCase(chatGptSession, chatGptApi),
                         new StreamChatGptResponseUseCase(chatGptSession, chatGptApi, chatContext,
-                                new ClasspathChatHarnessAdapter(), new ChatPromptDomainService(), chatConversations, chatTools),
+                                new ClasspathChatHarnessAdapter(), new ChatPromptDomainService(), chatConversations, chatTools,
+                                new FindMasUseCase(historyQuery, mas, MIND_VERSION, jasonVersion)),
                         new DisconnectChatGptUseCase(chatGptSession, chatGptPending, chatConversations, chatGptStatus),
                         new CancelChatGptSignInUseCase(chatGptPending, chatGptStatus), serverPort),
                 new ChatGptCallbackController(new CompleteChatGptSignInUseCase(chatGptStore, chatGptAuth, chatGptPending, clock)));

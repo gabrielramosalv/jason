@@ -26,9 +26,9 @@ const MAX_AGENTS = 6
 
 /** O agente selecionado na barra lateral (no "All agents", o em foco); nulo quando não há nenhum. */
 const followed = computed(() => (session.allAgents ? session.focused : session.selectedAgent) ?? null)
-/** Os agentes da pergunta: os escolhidos no chat; sem escolha, o da barra lateral ou, se não há, todos (até o limite). */
+/** Os agentes da pergunta: o da barra lateral; sem ele, os escolhidos no "+"; sem escolha, nenhum (vai o resumo do SMA e o modelo consulta o Mind API). */
 const targets = computed(() => {
-  const names = followed.value ? [followed.value] : (chat.agents ?? session.agents.map((a) => a.name).slice(0, MAX_AGENTS))
+  const names = followed.value ? [followed.value] : (chat.agents ?? [])
   return names.filter((n) => session.agents.some((a) => a.name === n))
 })
 const chips = computed(() => targets.value.map((n) => session.agents.find((a) => a.name === n)!))
@@ -84,7 +84,7 @@ const MULTI_SUGGESTIONS = [
   'Qual agente está mais ativo e qual está só esperando?',
   'O que vale investigar em seguida?',
 ]
-const suggestions = computed(() => (targets.value.length > 1 ? MULTI_SUGGESTIONS : SINGLE_SUGGESTIONS))
+const suggestions = computed(() => (targets.value.length === 1 ? SINGLE_SUGGESTIONS : MULTI_SUGGESTIONS))
 
 function toggleAgent(name: string) {
   const on = targets.value.includes(name)
@@ -111,10 +111,10 @@ function toolLabel(call: { name: string; arguments: string }): string {
   }
 }
 
-const canSend = computed(() => !!draft.value.trim() && targets.value.length > 0 && !chat.busy)
+const canSend = computed(() => !!draft.value.trim() && !chat.busy)
 
 async function submit(text = draft.value) {
-  if (!text.trim() || !targets.value.length || chat.busy) return
+  if (!text.trim() || chat.busy) return
   draft.value = ''
   await nextTick()
   grow()
@@ -195,8 +195,9 @@ const needsSignIn = computed(() => (chat.chatgpt !== null || chat.chatgptError !
         <p class="mi-chat-account mi-chat-plan-note">Uses the plan of your own ChatGPT account. Limits are shared with ChatGPT; see ChatGPT Settings → Usage.</p>
       </div>
       <div v-else-if="!chat.turns.length" class="mi-chat-empty">
-        <p>Ask about the mental state of <strong>{{ targets.length ? targets.join(', ') : 'an agent' }}</strong>. Each question carries their beliefs, intentions and events.</p>
-        <Button v-for="s in suggestions" :key="s" class="mi-chat-suggest" :disabled="!targets.length || chat.busy" @click="submit(s)">{{ s }}</Button>
+        <p v-if="targets.length">Ask about the mental state of <strong>{{ targets.join(', ') }}</strong>. Each question carries their beliefs, intentions and events.</p>
+        <p v-else>Ask about the system. Each question carries a summary of every agent, and the model queries the Mind API for the details.</p>
+        <Button v-for="s in suggestions" :key="s" class="mi-chat-suggest" :disabled="chat.busy" @click="submit(s)">{{ s }}</Button>
       </div>
       <div v-for="(t, i) in needsSignIn ? [] : chat.turns" :key="i" class="mi-chat-turn" :class="[`mi-chat-${t.role}`, { 'mi-chat-failed': t.error }]">
         <div v-for="(c, k) in t.tools ?? []" :key="`tool-${k}`" class="mi-chat-tool">Queried {{ toolLabel(c) }}</div>
@@ -210,7 +211,7 @@ const needsSignIn = computed(() => (chat.chatgpt !== null || chat.chatgptError !
     <div v-if="chat.chatgpt?.connected" class="mi-chat-composer-wrap">
       <p v-if="notice" class="mi-chat-error">{{ notice }}</p>
       <div class="mi-chat-composer">
-        <textarea ref="field" v-model="draft" rows="2" :disabled="!targets.length" :placeholder="scoped ? `Ask about ${scoped.name}…` : 'Ask about the agents…'" @input="grow" @keydown="onKey" />
+        <textarea ref="field" v-model="draft" rows="2" :placeholder="scoped ? `Ask about ${scoped.name}…` : 'Ask about the agents…'" @input="grow" @keydown="onKey" />
         <div class="mi-chat-actions">
           <div class="mi-chat-left">
           <div v-if="scoped" class="mi-chat-chips">
@@ -232,6 +233,9 @@ const needsSignIn = computed(() => (chat.chatgpt !== null || chat.chatgptError !
                 <p v-if="!session.agents.length" class="mi-empty">No agents registered yet</p>
               </div>
             </template>
+          </div>
+          <div v-if="!scoped && !chips.length" class="mi-chat-chips">
+            <span class="mi-btn mi-chat-chip mi-chat-scope" title="The question goes with a summary of every agent; the model queries the Mind API for the details" style="cursor: default">System summary · queries</span>
           </div>
           <div v-if="!scoped && chips.length" class="mi-chat-chips">
             <Button v-for="a in chips" :key="a.name" class="mi-chat-chip" :title="`Remove ${a.name}`" :aria-label="`Remove ${a.name}`" @click="toggleAgent(a.name)">

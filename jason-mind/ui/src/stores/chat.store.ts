@@ -158,7 +158,7 @@ export const useChatStore = defineStore('chat', () => {
   /** Envia a pergunta com o estado de cada agente de `targets`, cada um no ciclo pedido. */
   async function send(targets: ChatTarget[], question: string) {
     const text = question.trim()
-    if (!text || !targets.length || busy.value) return
+    if (!text || busy.value) return
     turns.push({ role: 'user', content: text, agents: targets.map((t) => t.agent) })
     const answer: ChatTurn = reactive({ role: 'assistant', content: '' })
     turns.push(answer)

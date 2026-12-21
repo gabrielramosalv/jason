@@ -1,5 +1,6 @@
 package jason.mind.api.core.application.chatgpt;
 
+import jason.mind.api.core.application.chat.FindChatContextUseCase;
 import jason.mind.api.core.application.history.InvalidQueryException;
 import jason.mind.api.core.domain.model.chat.AgentDocument;
 import jason.mind.api.core.domain.model.chat.ChatMessage;
@@ -16,6 +17,8 @@ import jason.mind.api.core.ports.in.chatgpt.StreamChatGptResponsePort;
 import jason.mind.api.core.ports.out.chat.ChatConversationPort;
 import jason.mind.api.core.ports.out.chat.ChatHarnessPort;
 import jason.mind.api.core.ports.out.chat.ChatToolsPort;
+import jason.mind.api.core.ports.in.mas.FindMasPort;
+import jason.mind.api.core.ports.in.mas.MasOut;
 import jason.mind.api.core.ports.out.chatgpt.ChatGptApiException;
 import jason.mind.api.core.ports.in.chatgpt.ChatGptEventSink;
 import jason.mind.api.core.domain.model.chat.ToolCatalog;
@@ -36,6 +39,7 @@ import java.io.StringReader;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /**
  * Use case that answers a question about the mental state of agents with a ChatGPT model and streams the answer. The
@@ -67,6 +71,9 @@ public class StreamChatGptResponseUseCase implements StreamChatGptResponsePort {
     /** Event of the Mind API that tells which tool the model called. */
     public static final String TOOL_EVENT = "mind.tool";
 
+    /** Layers of the state read for the summary of the system. */
+    private static final Set<String> SUMMARY_LAYERS = Set.of(FindChatContextUseCase.NOW);
+
     /** Most rounds of tool calls of one question. */
     private static final int MAX_TOOL_ROUNDS = 5;
 
@@ -94,6 +101,9 @@ public class StreamChatGptResponseUseCase implements StreamChatGptResponsePort {
     /** Runner of the tools called by the model. */
     private final ChatToolsPort toolsPort;
 
+    /** Port that finds the system and its agents. */
+    private final FindMasPort findMas;
+
     @Override
     public ChatGptStream execute(StreamChatGptResponseIn in) {
         if (in.model() == null || in.model().isBlank()) {
@@ -102,17 +112,16 @@ public class StreamChatGptResponseUseCase implements StreamChatGptResponsePort {
         if (in.question() == null || in.question().isBlank()) {
             throw new InvalidQueryException("question is required");
         }
-        if (in.targets() == null || in.targets().isEmpty()) {
-            throw new InvalidQueryException("at least one agent is required");
-        }
-        if (in.targets().size() > MAX_TARGETS) {
+        if (in.targets() != null && in.targets().size() > MAX_TARGETS) {
             throw new InvalidQueryException("at most " + MAX_TARGETS + " agents are accepted");
         }
         String conversation = this.conversations.exists(in.conversationId())
                 ? in.conversationId()
                 : this.conversations.create();
-        ChatPrompt prompt = this.prompts.build(this.harness.parts(), this.documents(in.targets()),
-                this.history(conversation), in.question().strip());
+        ChatPrompt prompt = in.targets() == null || in.targets().isEmpty()
+                ? this.summaryPrompt(this.history(conversation), in.question().strip())
+                : this.prompts.build(this.harness.parts(), this.documents(in.targets(), null), this.history(conversation),
+                in.question().strip());
         ToolCatalog catalog = this.harness.tools();
         JsonArray tools = this.tools(catalog);
         String body = this.body(in.model(), prompt, tools, List.of(), false);
@@ -285,18 +294,37 @@ public class StreamChatGptResponseUseCase implements StreamChatGptResponsePort {
     }
 
     /**
+     * Writes the prompt of a question with no agent: the summary of the newest state of every agent of the system.
+     *
+     * @param history  previous messages
+     * @param question question being asked
+     * @return the prompt
+     */
+    private ChatPrompt summaryPrompt(List<ChatMessage> history, String question) {
+        MasOut system = this.findMas.execute();
+        List<StreamChatGptResponseIn.TargetIn> targets = system.agents().stream()
+                .filter(agent -> agent.newestCycle() != null)
+                .limit(MAX_TARGETS)
+                .map(agent -> new StreamChatGptResponseIn.TargetIn(agent.name(), null))
+                .toList();
+        return this.prompts.buildSummary(this.harness.parts(), system.mas(), this.documents(targets, SUMMARY_LAYERS), history,
+                question);
+    }
+
+    /**
      * Reads the state of each agent of the question.
      *
      * @param targets agents and cycles
+     * @param layers  layers of the state, or null for the default ones
      * @return the state of each agent, in the given order
      */
-    private List<AgentDocument> documents(List<StreamChatGptResponseIn.TargetIn> targets) {
+    private List<AgentDocument> documents(List<StreamChatGptResponseIn.TargetIn> targets, Set<String> layers) {
         List<AgentDocument> documents = new ArrayList<>();
         for (StreamChatGptResponseIn.TargetIn target : targets) {
             if (target == null || target.agent() == null || target.agent().isBlank()) {
                 throw new InvalidQueryException("every target needs an agent");
             }
-            ChatContextOut out = this.findContext.execute(new FindChatContextIn(target.agent(), target.cycle(), null, null));
+            ChatContextOut out = this.findContext.execute(new FindChatContextIn(target.agent(), target.cycle(), layers, null));
             if (out.cycle() == null) {
                 throw new InvalidQueryException("no cycle was captured for agent " + target.agent());
             }
