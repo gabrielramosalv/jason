@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { AgentState, IntentionLevel } from '@/features/inspector/types/state.types'
 import { buildMentalStateDocument, collapseStack, triggerShape } from './mental-state'
-import { buildSystemMessage, parseGlossary } from './harness'
+import { buildSystemMessage } from './harness'
 
 const lv = (trigger: string, kind = 'subgoal'): IntentionLevel => ({ intendedMeansId: `im-${trigger}`, kind, trigger })
 
@@ -40,15 +40,10 @@ describe('buildMentalStateDocument', () => {
 })
 
 describe('harness', () => {
-  it('só inclui as seções do glossário que o tema pede', () => {
-    const { system, glossary } = buildSystemMessage('# ESTADO', 'por que a intenção falhou?')
-    expect(glossary).toContain('Intenção')
-    expect(glossary).toContain('Falha e nova tentativa')
-    expect(glossary).not.toContain('Mensagem')
-    expect(system).toContain('Estado do agente ou conceito de Jason')
-  })
-  it('lê as palavras-chave do comentário when', () => {
-    expect(parseGlossary('## A\n<!-- when: x, y -->\ncorpo')[0]).toEqual({ title: 'A', keywords: ['x', 'y'], body: 'corpo' })
+  it('inclui todos os arquivos do harness e o estado, nessa ordem', () => {
+    const { system, parts } = buildSystemMessage('# ESTADO')
+    expect(parts.map((p) => p.label)).toEqual(['01-role.md', '02-state-format.md', '03-jason-reference.md', '04-examples.md'])
+    expect(system).toContain('Fundamente no estado enviado')
+    expect(system.endsWith('# ESTADO')).toBe(true)
   })
 })
-
