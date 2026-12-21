@@ -13,13 +13,17 @@ import jason.mind.api.core.ports.in.chat.FindChatContextPort;
 import jason.mind.api.core.ports.in.chatgpt.ChatGptStream;
 import jason.mind.api.core.ports.in.chatgpt.StreamChatGptResponseIn;
 import jason.mind.api.core.ports.in.chatgpt.StreamChatGptResponsePort;
+import jason.mind.api.core.ports.out.chat.ChatConversationPort;
 import jason.mind.api.core.ports.out.chat.ChatHarnessPort;
 import jason.mind.api.core.ports.out.chatgpt.ChatGptApiPort;
 import lombok.RequiredArgsConstructor;
 
 import javax.json.Json;
 import javax.json.JsonArrayBuilder;
+import javax.json.JsonException;
 import javax.json.JsonObject;
+import javax.json.JsonReader;
+import java.io.StringReader;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -27,8 +31,10 @@ import java.util.Locale;
 /**
  * Use case that answers a question about the mental state of agents with a ChatGPT model and streams the answer. The
  * Mind API writes the whole prompt: it reads the harness and the state of each agent, so the client sends only the
- * question. The request is never stored and always streamed, as the ChatGPT plan route requires. Before the events of
- * the model, the stream carries a {@code mind.context} event with the instructions and the size of each part.
+ * question. The conversation is kept by the Mind API as well: the newest messages go with each question, and the
+ * question and the answer are added to it when the model completes. The request is never stored by OpenAI and always
+ * streamed, as the ChatGPT plan route requires. Before the events of the model, the stream carries a
+ * {@code mind.context} event with the id of the conversation, the instructions and the size of each part.
  *
  * @author Gabriel Lima
  */
@@ -40,6 +46,12 @@ public class StreamChatGptResponseUseCase implements StreamChatGptResponsePort {
 
     /** Most agents of one question. */
     private static final int MAX_TARGETS = 16;
+
+    /** Event of OpenAI that carries a piece of the answer. */
+    private static final String DELTA_EVENT = "response.output_text.delta";
+
+    /** Event of OpenAI that ends a successful answer. */
+    private static final String COMPLETED_EVENT = "response.completed";
 
     /** Most previous messages sent with a question. */
     private static final int MAX_HISTORY = 12;
@@ -59,6 +71,9 @@ public class StreamChatGptResponseUseCase implements StreamChatGptResponsePort {
     /** Writer of the prompt. */
     private final ChatPromptDomainService prompts;
 
+    /** Conversations of the chat. */
+    private final ChatConversationPort conversations;
+
     @Override
     public ChatGptStream execute(StreamChatGptResponseIn in) {
         if (in.model() == null || in.model().isBlank()) {
@@ -73,15 +88,42 @@ public class StreamChatGptResponseUseCase implements StreamChatGptResponsePort {
         if (in.targets().size() > MAX_TARGETS) {
             throw new InvalidQueryException("at most " + MAX_TARGETS + " agents are accepted");
         }
+        String conversation = this.conversations.exists(in.conversationId())
+                ? in.conversationId()
+                : this.conversations.create();
         ChatPrompt prompt = this.prompts.build(this.harness.parts(), this.documents(in.targets()),
-                this.history(in.history()), in.question().strip());
+                this.history(conversation), in.question().strip());
         String body = this.body(in.model(), prompt);
-        String context = this.context(prompt);
+        String context = this.context(conversation, prompt);
+        ChatMessage question = prompt.input().get(prompt.input().size() - 1);
         ChatGptStream stream = this.session.withAccessToken(token -> this.api.openResponse(token, body));
         return sink -> {
             sink.emit(CONTEXT_EVENT, context);
-            stream.run(sink);
+            StringBuilder answer = new StringBuilder();
+            stream.run((event, data) -> {
+                if (DELTA_EVENT.equals(event)) {
+                    answer.append(this.delta(data));
+                } else if (COMPLETED_EVENT.equals(event)) {
+                    this.conversations.append(conversation,
+                            List.of(question, new ChatMessage(ChatRole.ASSISTANT, answer.toString())));
+                }
+                sink.emit(event, data);
+            });
         };
+    }
+
+    /**
+     * Reads the piece of text of a delta event.
+     *
+     * @param data JSON of the event
+     * @return the piece of text, or an empty text when the event has none
+     */
+    private String delta(String data) {
+        try (JsonReader reader = Json.createReader(new StringReader(data))) {
+            return reader.readObject().getString("delta", "");
+        } catch (JsonException | IllegalStateException | ClassCastException e) {
+            return "";
+        }
     }
 
     /**
@@ -106,39 +148,14 @@ public class StreamChatGptResponseUseCase implements StreamChatGptResponsePort {
     }
 
     /**
-     * Keeps the newest valid messages of the conversation.
+     * Reads the newest messages of a conversation.
      *
-     * @param turns messages given by the client
+     * @param conversation id of the conversation
      * @return at most {@link #MAX_HISTORY} messages, oldest first
      */
-    private List<ChatMessage> history(List<StreamChatGptResponseIn.TurnIn> turns) {
-        if (turns == null) {
-            return List.of();
-        }
-        List<ChatMessage> messages = new ArrayList<>();
-        for (StreamChatGptResponseIn.TurnIn turn : turns) {
-            if (turn == null || turn.content() == null || turn.content().isBlank()) {
-                continue;
-            }
-            messages.add(new ChatMessage(this.role(turn.role()), turn.content()));
-        }
+    private List<ChatMessage> history(String conversation) {
+        List<ChatMessage> messages = this.conversations.messages(conversation);
         return messages.subList(Math.max(0, messages.size() - MAX_HISTORY), messages.size());
-    }
-
-    /**
-     * Reads the author of a previous message.
-     *
-     * @param role {@code user} or {@code assistant}
-     * @return the author
-     */
-    private ChatRole role(String role) {
-        if ("user".equals(role)) {
-            return ChatRole.USER;
-        }
-        if ("assistant".equals(role)) {
-            return ChatRole.ASSISTANT;
-        }
-        throw new InvalidQueryException("role must be user or assistant");
     }
 
     /**
@@ -167,10 +184,11 @@ public class StreamChatGptResponseUseCase implements StreamChatGptResponsePort {
     /**
      * Builds the data of the event that describes the prompt.
      *
-     * @param prompt instructions, parts and agents
+     * @param conversation id of the conversation
+     * @param prompt       instructions, parts and agents
      * @return JSON of the event
      */
-    private String context(ChatPrompt prompt) {
+    private String context(String conversation, ChatPrompt prompt) {
         JsonArrayBuilder parts = Json.createArrayBuilder();
         for (PromptPart part : prompt.parts()) {
             parts.add(Json.createObjectBuilder()
@@ -181,6 +199,7 @@ public class StreamChatGptResponseUseCase implements StreamChatGptResponsePort {
         JsonArrayBuilder agents = Json.createArrayBuilder();
         prompt.agents().forEach(agents::add);
         JsonObject context = Json.createObjectBuilder()
+                .add("conversationId", conversation)
                 .add("agents", agents)
                 .add("instructions", prompt.instructions())
                 .add("parts", parts)

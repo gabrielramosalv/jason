@@ -5,7 +5,6 @@ import { chatGptService } from '@/features/chat/services/chatgpt.service'
 import type { ChatGptStatus } from '@/features/chat/services/chatgpt.service'
 
 const KEY = 'mind-ui.chat'
-const HISTORY_LIMIT = 12
 
 export interface ChatTurn {
   role: 'user' | 'assistant'
@@ -65,6 +64,8 @@ export const useChatStore = defineStore('chat', () => {
   const agents = ref<string[] | null>(null)
   /** Uma conversa só, mesmo com vários agentes. */
   const turns = reactive<ChatTurn[]>([])
+  /** Id da conversa guardada no Mind API; nulo até a primeira resposta ou depois de limpar. */
+  const conversationId = ref<string | null>(null)
   const context = ref<ChatContext | null>(null)
   const busy = ref(false)
   const showSettings = ref(false)
@@ -145,6 +146,7 @@ export const useChatStore = defineStore('chat', () => {
   function clear() {
     turns.splice(0, turns.length)
     context.value = null
+    conversationId.value = null
   }
 
   function stop() {
@@ -161,12 +163,12 @@ export const useChatStore = defineStore('chat', () => {
     busy.value = true
     controller = new AbortController()
     try {
-      const history = turns.slice(0, -2).filter((t) => !t.error && t.content).slice(-HISTORY_LIMIT)
       answer.agents = targets.map((t) => t.agent)
       answer.stats = await chatGptService.respond(
-        { model: model.value, question: text, history: history.map((t) => ({ role: t.role, content: t.content })), targets },
+        { model: model.value, question: text, conversationId: conversationId.value, targets },
         (t) => (answer.content += t),
         (sent) => {
+          conversationId.value = sent.conversationId
           answer.agents = sent.agents
           context.value = { agents: sent.agents, system: sent.instructions, parts: sent.parts, historyMessages: sent.historyMessages }
         },

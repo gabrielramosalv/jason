@@ -17,15 +17,15 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Reads the body of a question to a ChatGPT model. The prompt is written by the Mind API, so a body that brings its own
- * instructions or tools is refused.
+ * Reads the body of a question to a ChatGPT model. The prompt and the conversation are kept by the Mind API, so a body
+ * that brings its own instructions, tools or messages is refused.
  *
  * @author Gabriel Lima
  */
 final class StreamChatGptRequestMapper {
 
     /** Fields that only the Mind API may write. */
-    private static final Set<String> REFUSED = Set.of("instructions", "tools", "input");
+    private static final Set<String> REFUSED = Set.of("instructions", "tools", "input", "history");
 
     private StreamChatGptRequestMapper() {
     }
@@ -33,7 +33,7 @@ final class StreamChatGptRequestMapper {
     /**
      * Reads the body of the request.
      *
-     * @param body JSON with {@code model}, {@code question}, {@code history} and {@code targets}
+     * @param body JSON with {@code model}, {@code question}, {@code conversationId} and {@code targets}
      * @return input of the use case
      */
     static StreamChatGptResponseIn toIn(String body) {
@@ -49,15 +49,7 @@ final class StreamChatGptRequestMapper {
             }
         }
         return new StreamChatGptResponseIn(string(json.get("model")), string(json.get("question")),
-                history(json.get("history")), targets(json.get("targets")));
-    }
-
-    private static List<StreamChatGptResponseIn.TurnIn> history(JsonValue value) {
-        List<StreamChatGptResponseIn.TurnIn> turns = new ArrayList<>();
-        for (JsonObject turn : objects(value, "history")) {
-            turns.add(new StreamChatGptResponseIn.TurnIn(string(turn.get("role")), string(turn.get("content"))));
-        }
-        return turns;
+                string(json.get("conversationId")), targets(json.get("targets")));
     }
 
     private static List<StreamChatGptResponseIn.TargetIn> targets(JsonValue value) {

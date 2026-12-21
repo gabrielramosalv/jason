@@ -9,6 +9,8 @@ import jason.mind.api.core.application.chatgpt.FindChatGptStatusUseCase;
 import jason.mind.api.core.application.chatgpt.ListChatGptModelsUseCase;
 import jason.mind.api.core.application.chatgpt.StreamChatGptResponseUseCase;
 import jason.mind.api.core.domain.service.chat.ChatPromptDomainService;
+import jason.mind.api.core.ports.out.chat.ChatConversationPort;
+import jason.mind.api.infrastructure.adapters.out.chat.ChatConversationMemoryAdapter;
 import jason.mind.api.infrastructure.adapters.out.chat.ClasspathChatHarnessAdapter;
 import jason.mind.api.core.ports.out.chatgpt.ChatGptApiPort;
 import jason.mind.api.core.ports.out.chatgpt.ChatGptAuthPort;
@@ -168,6 +170,7 @@ public record MindApiModule(List<Object> controllers, JasonCaptureRegistry captu
         FindChatContextUseCase chatContext = new FindChatContextUseCase(new FindAgentStateUseCase(historyQuery, queue),
                 new FindCycleReasoningUseCase(historyQuery, new CandidatesDomainService(), queue, new EffectsDomainService()),
                 new FindEntityLifecycleUseCase(historyQuery, new EffectsDomainService()), new FindPlansUseCase(historyQuery));
+        ChatConversationPort chatConversations = new ChatConversationMemoryAdapter();
         List<Object> controllers = List.of(new MasController(new FindMasUseCase(historyQuery, mas, MIND_VERSION, jasonVersion)),
                 new AgentStateController(new FindAgentStateUseCase(historyQuery, queue)),
                 new ChatContextController(chatContext),
@@ -190,8 +193,8 @@ public record MindApiModule(List<Object> controllers, JasonCaptureRegistry captu
                         new SecretGeneratorAdapter(), new BrowserLauncherAdapter(), clock), chatGptStatus,
                         new ListChatGptModelsUseCase(chatGptSession, chatGptApi),
                         new StreamChatGptResponseUseCase(chatGptSession, chatGptApi, chatContext,
-                                new ClasspathChatHarnessAdapter(), new ChatPromptDomainService()),
-                        new DisconnectChatGptUseCase(chatGptSession, chatGptPending, chatGptStatus),
+                                new ClasspathChatHarnessAdapter(), new ChatPromptDomainService(), chatConversations),
+                        new DisconnectChatGptUseCase(chatGptSession, chatGptPending, chatConversations, chatGptStatus),
                         new CancelChatGptSignInUseCase(chatGptPending, chatGptStatus), serverPort),
                 new ChatGptCallbackController(new CompleteChatGptSignInUseCase(chatGptStore, chatGptAuth, chatGptPending, clock)));
         return new MindApiModule(controllers, captureRegistry);

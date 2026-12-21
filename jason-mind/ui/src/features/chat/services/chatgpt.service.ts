@@ -17,21 +17,18 @@ export interface ChatGptModel {
   displayName: string
 }
 
-export interface ChatGptInputMessage {
-  role: 'user' | 'assistant'
-  content: string
-}
-
-/** Pergunta ao modelo: o Mind API monta o prompt (harness e estado de cada agente) e só recebe o que a pessoa escreveu. */
+/** Pergunta ao modelo: o Mind API guarda a conversa e monta o prompt (harness e estado de cada agente); a UI manda só o que a pessoa escreveu. */
 export interface ChatGptQuestion {
   model: string
   question: string
-  history: ChatGptInputMessage[]
+  /** Conversa que a pergunta continua; nulo começa uma nova. */
+  conversationId: string | null
   targets: { agent: string; cycle: number | null }[]
 }
 
 /** O que o Mind API mandou ao modelo, no evento `mind.context` que abre a resposta. */
 export interface ChatGptSentContext {
+  conversationId: string
   agents: string[]
   instructions: string
   parts: { label: string; kind: 'harness' | 'state' | 'history' | 'question'; chars: number }[]

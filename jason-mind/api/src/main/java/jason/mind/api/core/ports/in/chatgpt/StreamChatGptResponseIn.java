@@ -7,21 +7,11 @@ import java.util.List;
  *
  * @param model    slug of the model
  * @param question question being asked
- * @param history  previous messages of the conversation, oldest first
+ * @param conversationId id of the conversation the question continues, or null to start one
  * @param targets  agents whose state goes with the question
  * @author Gabriel Lima
  */
-public record StreamChatGptResponseIn(String model, String question, List<TurnIn> history, List<TargetIn> targets) {
-
-    /**
-     * One previous message.
-     *
-     * @param role    {@code user} or {@code assistant}
-     * @param content text of the message
-     */
-    public record TurnIn(String role, String content) {
-
-    }
+public record StreamChatGptResponseIn(String model, String question, String conversationId, List<TargetIn> targets) {
 
     /**
      * One agent of the question.

@@ -4,6 +4,7 @@ import jason.mind.api.core.ports.in.chatgpt.ChatGptStatusOut;
 import jason.mind.api.core.ports.in.chatgpt.DisconnectChatGptPort;
 import jason.mind.api.core.ports.in.chatgpt.FindChatGptStatusPort;
 import jason.mind.api.core.ports.out.chatgpt.ChatGptPendingSignInPort;
+import jason.mind.api.core.ports.out.chat.ChatConversationPort;
 import lombok.RequiredArgsConstructor;
 
 /**
@@ -20,6 +21,9 @@ public class DisconnectChatGptUseCase implements DisconnectChatGptPort {
     /** Attempts waiting for the browser, dropped with the sign-out. */
     private final ChatGptPendingSignInPort pending;
 
+    /** Conversations of the chat, dropped with the sign-out. */
+    private final ChatConversationPort conversations;
+
     /** Reads the state after the sign-out. */
     private final FindChatGptStatusPort status;
 
@@ -27,6 +31,7 @@ public class DisconnectChatGptUseCase implements DisconnectChatGptPort {
     public ChatGptStatusOut execute() {
         this.session.signOut();
         this.pending.clear();
+        this.conversations.clear();
         return this.status.execute();
     }
 }
