@@ -1,6 +1,7 @@
 package jason.mind.api.infrastructure.adapters.in.web.chatgpt;
 
 import jason.mind.api.core.application.chatgpt.ChatGptNotConnectedException;
+import jason.mind.api.core.ports.in.chatgpt.CancelChatGptSignInPort;
 import jason.mind.api.core.ports.in.chatgpt.ChatGptStream;
 import jason.mind.api.core.ports.in.chatgpt.ConnectChatGptIn;
 import jason.mind.api.core.ports.in.chatgpt.ConnectChatGptPort;
@@ -52,6 +53,8 @@ public class ChatGptController {
 
     private final DisconnectChatGptPort disconnect;
 
+    private final CancelChatGptSignInPort cancel;
+
     private final IntSupplier serverPort;
 
     @Mapping(value = "/connect", method = HttpMethod.POST)
@@ -86,6 +89,11 @@ public class ChatGptController {
     @Mapping(value = "/disconnect", method = HttpMethod.POST)
     public Response disconnect(Request request) {
         return WebExchange.write("chatgptDisconnect", request, () -> guarded(() -> Responses.ok(this.disconnect.execute())));
+    }
+
+    @Mapping(value = "/cancel", method = HttpMethod.POST)
+    public Response cancel(Request request) {
+        return WebExchange.write("chatgptCancel", request, () -> guarded(() -> Responses.ok(this.cancel.execute())));
     }
 
     static Response guarded(Supplier<Response> route) {

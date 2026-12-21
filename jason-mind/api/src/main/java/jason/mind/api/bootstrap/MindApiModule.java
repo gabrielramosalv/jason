@@ -1,6 +1,7 @@
 package jason.mind.api.bootstrap;
 
 import jason.mind.api.core.application.chatgpt.ChatGptSessionService;
+import jason.mind.api.core.application.chatgpt.CancelChatGptSignInUseCase;
 import jason.mind.api.core.application.chatgpt.CompleteChatGptSignInUseCase;
 import jason.mind.api.core.application.chatgpt.ConnectChatGptUseCase;
 import jason.mind.api.core.application.chatgpt.DisconnectChatGptUseCase;
@@ -186,7 +187,8 @@ public record MindApiModule(List<Object> controllers, JasonCaptureRegistry captu
                         new SecretGeneratorAdapter(), new BrowserLauncherAdapter(), clock), chatGptStatus,
                         new ListChatGptModelsUseCase(chatGptSession, chatGptApi),
                         new StreamChatGptResponseUseCase(chatGptSession, chatGptApi),
-                        new DisconnectChatGptUseCase(chatGptSession, chatGptStatus), serverPort),
+                        new DisconnectChatGptUseCase(chatGptSession, chatGptPending, chatGptStatus),
+                        new CancelChatGptSignInUseCase(chatGptPending, chatGptStatus), serverPort),
                 new ChatGptCallbackController(new CompleteChatGptSignInUseCase(chatGptStore, chatGptAuth, chatGptPending, clock)));
         return new MindApiModule(controllers, captureRegistry);
     }

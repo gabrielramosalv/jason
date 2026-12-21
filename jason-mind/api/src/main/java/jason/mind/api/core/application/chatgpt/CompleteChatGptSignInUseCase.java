@@ -71,6 +71,7 @@ public class CompleteChatGptSignInUseCase implements CompleteChatGptSignInPort {
             this.store.save(new ChatGptCredentials(identity.email(), identity.subject(), clientId, known.hostId(),
                     tokens.idToken(), tokens.accessToken(), tokens.refreshToken(),
                     tokens.scopes() == null ? List.of() : tokens.scopes(), now + tokens.expiresIn() * 1000L, now));
+            this.pending.clear();
             return new CompleteChatGptSignInOut(attempt.uiOrigin(), true, null);
         } catch (ChatGptAuthException e) {
             LOGGER.warning("Mind: ChatGPT sign-in refused: " + e.getMessage());

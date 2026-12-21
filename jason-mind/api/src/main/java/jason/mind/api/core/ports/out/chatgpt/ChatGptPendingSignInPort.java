@@ -34,6 +34,11 @@ public interface ChatGptPendingSignInPort {
     boolean any();
 
     /**
+     * Drops every waiting attempt, for when a sign-in has finished and the older ones are no longer needed.
+     */
+    void clear();
+
+    /**
      * What the callback needs to finish the attempt.
      *
      * @param verifier    PKCE verifier

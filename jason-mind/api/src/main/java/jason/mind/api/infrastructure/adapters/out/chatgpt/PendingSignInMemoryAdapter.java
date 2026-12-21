@@ -46,6 +46,11 @@ public class PendingSignInMemoryAdapter implements ChatGptPendingSignInPort {
         return !this.attempts.isEmpty();
     }
 
+    @Override
+    public void clear() {
+        this.attempts.clear();
+    }
+
     private void expire() {
         long now = this.clock.nowMilliseconds();
         this.attempts.values().removeIf(attempt -> attempt.expiresAt() <= now);
