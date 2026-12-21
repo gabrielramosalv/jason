@@ -25,7 +25,7 @@ public class MindApiManager extends MindInspectorWeb {
     private static final Logger LOGGER = Logger.getLogger("Mind");
 
     /** Wiring of the Mind API components. */
-    private final MindApiModule module = MindApiModule.create(jasonVersion(), MindApiManager::masName);
+    private final MindApiModule module = MindApiModule.create(jasonVersion(), MindApiManager::masName, () -> this.httpServerPort);
 
     /** Running HTTP application, or {@code null} before the server starts. */
     private PeelApp app;

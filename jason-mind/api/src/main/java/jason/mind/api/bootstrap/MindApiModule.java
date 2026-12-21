@@ -1,5 +1,25 @@
 package jason.mind.api.bootstrap;
 
+import jason.mind.api.core.application.chatgpt.ChatGptSessionService;
+import jason.mind.api.core.application.chatgpt.CompleteChatGptSignInUseCase;
+import jason.mind.api.core.application.chatgpt.ConnectChatGptUseCase;
+import jason.mind.api.core.application.chatgpt.DisconnectChatGptUseCase;
+import jason.mind.api.core.application.chatgpt.FindChatGptStatusUseCase;
+import jason.mind.api.core.application.chatgpt.ListChatGptModelsUseCase;
+import jason.mind.api.core.application.chatgpt.StreamChatGptResponseUseCase;
+import jason.mind.api.core.ports.out.chatgpt.ChatGptApiPort;
+import jason.mind.api.core.ports.out.chatgpt.ChatGptAuthPort;
+import jason.mind.api.core.ports.out.chatgpt.ChatGptCredentialStorePort;
+import jason.mind.api.core.ports.out.chatgpt.ChatGptPendingSignInPort;
+import jason.mind.api.infrastructure.adapters.in.web.chatgpt.ChatGptCallbackController;
+import jason.mind.api.infrastructure.adapters.in.web.chatgpt.ChatGptController;
+import jason.mind.api.infrastructure.adapters.out.chatgpt.BrowserLauncherAdapter;
+import jason.mind.api.infrastructure.adapters.out.chatgpt.OpenAiApiAdapter;
+import jason.mind.api.infrastructure.adapters.out.chatgpt.OpenAiAuthAdapter;
+import jason.mind.api.infrastructure.adapters.out.chatgpt.PendingSignInMemoryAdapter;
+import jason.mind.api.infrastructure.adapters.out.chatgpt.ProtectedFileCredentialStoreAdapter;
+import jason.mind.api.infrastructure.adapters.out.chatgpt.SecretGeneratorAdapter;
+import java.util.function.IntSupplier;
 import jason.mind.api.core.application.metrics.FindMetricsUseCase;
 import jason.mind.api.core.application.prune.RequestPruneUseCase;
 import jason.mind.api.core.application.settings.UpdateAgentSettingsUseCase;
@@ -108,9 +128,10 @@ public record MindApiModule(List<Object> controllers, JasonCaptureRegistry captu
      *
      * @param jasonVersion version of Jason reported by the API
      * @param masName      supplier of the name of the running multi-agent system
+     * @param serverPort   supplier of the port the server listens on, used by the ChatGPT sign-in callback
      * @return module with its adapters, use cases and controllers wired
      */
-    public static MindApiModule create(String jasonVersion, Supplier<String> masName) {
+    public static MindApiModule create(String jasonVersion, Supplier<String> masName, IntSupplier serverPort) {
         HistoryMemory memory = new HistoryMemory();
         HistoryRepositoryPort history = new HistoryRepositoryAdapter(memory);
         HistoryQueryRepositoryPort historyQuery = new HistoryQueryRepositoryAdapter(memory);
@@ -135,6 +156,12 @@ public record MindApiModule(List<Object> controllers, JasonCaptureRegistry captu
         JasonCaptureRegistry captureRegistry = new JasonCaptureRegistry(capture, masName);
         memory.onMessagePruned(captureRegistry::forgetMessage);
 
+        ChatGptCredentialStorePort chatGptStore = new ProtectedFileCredentialStoreAdapter();
+        ChatGptAuthPort chatGptAuth = new OpenAiAuthAdapter(clock);
+        ChatGptApiPort chatGptApi = new OpenAiApiAdapter();
+        ChatGptPendingSignInPort chatGptPending = new PendingSignInMemoryAdapter(clock);
+        ChatGptSessionService chatGptSession = new ChatGptSessionService(chatGptStore, chatGptAuth, clock);
+        FindChatGptStatusUseCase chatGptStatus = new FindChatGptStatusUseCase(chatGptStore, chatGptPending, clock);
         List<Object> controllers = List.of(new MasController(new FindMasUseCase(historyQuery, mas, MIND_VERSION, jasonVersion)),
                 new AgentStateController(new FindAgentStateUseCase(historyQuery, queue)),
                 new ChatContextController(new FindChatContextUseCase(new FindAgentStateUseCase(historyQuery, queue),
@@ -154,7 +181,13 @@ public record MindApiModule(List<Object> controllers, JasonCaptureRegistry captu
                         new UpdateSettingsUseCase(settings, historyQuery)),
                 new MetricsController(new FindMetricsUseCase(historyQuery, captureTime, runtimeMemory)),
                 new PruneController(prune), new AgentPruneController(prune),
-                new AgentSettingsController(new UpdateAgentSettingsUseCase(settings, historyQuery)));
+                new AgentSettingsController(new UpdateAgentSettingsUseCase(settings, historyQuery)),
+                new ChatGptController(new ConnectChatGptUseCase(chatGptStore, chatGptAuth, chatGptPending,
+                        new SecretGeneratorAdapter(), new BrowserLauncherAdapter(), clock), chatGptStatus,
+                        new ListChatGptModelsUseCase(chatGptSession, chatGptApi),
+                        new StreamChatGptResponseUseCase(chatGptSession, chatGptApi),
+                        new DisconnectChatGptUseCase(chatGptSession, chatGptStatus), serverPort),
+                new ChatGptCallbackController(new CompleteChatGptSignInUseCase(chatGptStore, chatGptAuth, chatGptPending, clock)));
         return new MindApiModule(controllers, captureRegistry);
     }
 
