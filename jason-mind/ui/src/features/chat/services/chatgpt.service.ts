@@ -1,6 +1,6 @@
 import { API_CONTEXT } from '@/config/api-context'
 import { httpClient } from '@/shared/api'
-import type { ChatStats } from './ollama.service'
+import type { ChatStats } from '../domain/chat-types'
 
 /** Estado da conta ChatGPT desta máquina, como o Mind API informa (sem nenhum token). */
 export interface ChatGptStatus {
@@ -49,6 +49,11 @@ export const chatGptService = {
 
   async disconnect(): Promise<ChatGptStatus | null> {
     return (await httpClient.post<ChatGptStatus>('ai/chatgpt/disconnect', {})).data
+  },
+
+  /** Desiste do login que espera o navegador; o Mind API descarta as tentativas pendentes. */
+  async cancel(): Promise<ChatGptStatus | null> {
+    return (await httpClient.post<ChatGptStatus>('ai/chatgpt/cancel', {})).data
   },
 
   async models(): Promise<ChatGptModel[]> {

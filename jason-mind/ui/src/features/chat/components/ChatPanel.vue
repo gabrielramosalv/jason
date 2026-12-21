@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import { Icon, IconButton, RingButton } from '@/shared/ui'
+import { Button, Icon, IconButton, RingButton } from '@/shared/ui'
 import { agentDot } from '@/features/agents/domain/agent-status'
 import { renderMarkdown } from '../domain/markdown'
 import ThinkingIndicator from './ThinkingIndicator.vue'
 import { useChatStore } from '@/stores/chat.store'
 import { useSessionStore } from '@/stores/session.store'
+import { useLayoutStore } from '@/stores/layout.store'
 
 /**
  * Chat com um ou mais agentes. Cada pergunta leva o estado mental de cada agente escolhido (o ciclo mostrado na UI
@@ -14,6 +15,11 @@ import { useSessionStore } from '@/stores/session.store'
  */
 const chat = useChatStore()
 const session = useSessionStore()
+const layout = useLayoutStore()
+/** Logo oficial do ChatGPT, carregada do site da OpenAI sem alteração (branca no tema escuro, preta no claro); some se não carregar. */
+const SIWC_LOGO = 'https://developers.openai.com/assets/siwc/sign-in-buttons/chatgpt-logo-'
+const logoSrc = computed(() => `${SIWC_LOGO}${layout.theme === 'dark' ? 'white' : 'black'}.svg`)
+const logoFailed = ref(false)
 
 /** Mais agentes que isso estouram o contexto do modelo. */
 const MAX_AGENTS = 6
@@ -22,7 +28,7 @@ const MAX_AGENTS = 6
 const followed = computed(() => (session.allAgents ? session.focused : session.selectedAgent) ?? null)
 /** Os agentes da pergunta: os escolhidos no chat; sem escolha, o da barra lateral ou, se não há, todos (até o limite). */
 const targets = computed(() => {
-  const names = chat.agents ?? (followed.value ? [followed.value] : session.agents.map((a) => a.name).slice(0, MAX_AGENTS))
+  const names = followed.value ? [followed.value] : (chat.agents ?? session.agents.map((a) => a.name).slice(0, MAX_AGENTS))
   return names.filter((n) => session.agents.some((a) => a.name === n))
 })
 const chips = computed(() => targets.value.map((n) => session.agents.find((a) => a.name === n)!))
@@ -65,17 +71,18 @@ const scroller = ref<HTMLElement | null>(null)
 const field = ref<HTMLTextAreaElement | null>(null)
 
 const SINGLE_SUGGESTIONS = [
+  'Sobre o que é esse exemplo e qual é o objetivo do agente?',
   'O que o agente está fazendo agora e por quê?',
-  'Por que este plano foi escolhido neste ciclo?',
-  'Alguma intenção está presa em laço ou repetindo uma falha?',
+  'Algo aqui parece errado, parado ou repetitivo?',
   'De onde veio cada crença importante (percepção, outro agente ou nota própria)?',
-  'Explique o ciclo de raciocínio e diga em qual passo o agente está.',
+  'O que vale investigar em seguida neste agente?',
 ]
 const MULTI_SUGGESTIONS = [
-  'Resuma em uma linha o que cada agente está fazendo agora.',
-  'Quais agentes estão parados e por quê?',
-  'Algum agente está preso em laço ou repetindo uma falha?',
-  'O que cada agente soube por mensagem de outro agente?',
+  'Sobre o que é esse exemplo?',
+  'Como esses agentes colaboram e o que trocam entre si?',
+  'Onde está o gargalo ou o problema neste momento?',
+  'Qual agente está mais ativo e qual está só esperando?',
+  'O que vale investigar em seguida?',
 ]
 const suggestions = computed(() => (targets.value.length > 1 ? MULTI_SUGGESTIONS : SINGLE_SUGGESTIONS))
 
@@ -90,7 +97,10 @@ function toggleAgent(name: string) {
 }
 
 /** Ciclo do estado de cada agente: o mostrado na UI para o agente aberto, o mais novo para os demais. */
-const cycleOf = (name: string) => (!session.allAgents && name === session.selectedAgent ? session.cycle : null)
+const cycleOf = (name: string) => (name === followed.value ? session.cycle : null)
+/** Com um agente selecionado a pergunta é só sobre ele, no ciclo visto na linha do tempo; o chip mostra isso. */
+const scoped = computed(() => (followed.value ? session.agents.find((a) => a.name === followed.value) ?? null : null))
+const scopeLabel = computed(() => (session.cycle === null ? 'latest cycle' : `cycle ${session.cycle}`))
 
 const canSend = computed(() => !!draft.value.trim() && targets.value.length > 0 && !chat.busy)
 
@@ -114,7 +124,6 @@ function grow() {
   el.style.height = 'auto'
   el.style.height = `${Math.min(el.scrollHeight, 180)}px`
 }
-const ctxLabel = (n?: number) => (n ? `${Math.round(n / 1024)}k` : '')
 
 watch(() => [chat.turns.length, chat.turns[chat.turns.length - 1]?.content], async () => {
   await nextTick()
@@ -126,48 +135,61 @@ const manualUrl = ref<string | null>(null)
 async function connectChatGpt() {
   manualUrl.value = await chat.connectChatGpt()
 }
+/** Só depois de o Mind API informar o estado da conta: sem conta conectada o chat mostra apenas o botão de login. */
+/** Há um login aberto no navegador: a UI consulta o estado sozinha a cada 2 s, até conectar, dar erro ou passar 10 min. */
+const waiting = computed(() => !!chat.chatgpt?.pending && !chat.chatgpt.connected && !chat.signInCancelled)
+let pollTimer: number | undefined
+let pollStart = 0
+watch(waiting, (on) => {
+  window.clearInterval(pollTimer)
+  if (!on) return
+  pollStart = Date.now()
+  pollTimer = window.setInterval(() => {
+    if (Date.now() - pollStart > 10 * 60_000) window.clearInterval(pollTimer)
+    else void chat.refreshModels()
+  }, 2000)
+}, { immediate: true })
+onBeforeUnmount(() => window.clearInterval(pollTimer))
+const needsSignIn = computed(() => (chat.chatgpt !== null || chat.chatgptError !== null) && !chat.chatgpt?.connected)
 </script>
 
 <template>
   <div class="mi-chat" aria-label="Chat with the agent" data-tour="chat" @keydown="onEsc">
-    <template v-if="chat.showSettings">
+    <template v-if="chat.showSettings && !needsSignIn">
     <div class="mi-scrim" @click="chat.showSettings = false" />
     <section class="mi-pop mi-chat-settings" aria-label="Chat settings">
-      <div class="mi-chat-provider" role="radiogroup" aria-label="Provider">
-        <button type="button" role="radio" class="mi-btn" :aria-checked="chat.provider === 'ollama'" :class="{ 'is-selected': chat.provider === 'ollama' }" @click="chat.provider = 'ollama'">Ollama</button>
-        <button type="button" role="radio" class="mi-btn" :aria-checked="chat.provider === 'chatgpt'" :class="{ 'is-selected': chat.provider === 'chatgpt' }" @click="chat.provider = 'chatgpt'">ChatGPT</button>
-      </div>
-      <template v-if="chat.provider === 'ollama'">
-        <label>Ollama URL<input v-model.lazy="chat.baseUrl" type="text" autofocus spellcheck="false" @change="chat.refreshModels()" /></label>
-        <label>Context (num_ctx)<input v-model.number="chat.numCtx" type="number" min="2048" step="2048" /></label>
-        <label>Temperature<input v-model.number="chat.temperature" type="number" min="0" max="2" step="0.1" /></label>
+      <template v-if="chat.chatgpt?.connected">
+        <p class="mi-chat-account">Connected as <strong>{{ chat.chatgpt.email ?? 'ChatGPT account' }}</strong></p>
+        <p v-if="!chat.chatgpt.planUsage" class="mi-chat-error">This sign-in did not grant the use of the ChatGPT plan.</p>
+        <label>Context (num_ctx, used only by the meter)<input v-model.number="chat.numCtx" type="number" min="2048" step="2048" /></label>
+        <Button variant="primary" class="mi-chat-signin-btn" @click="chat.disconnectChatGpt()">Disconnect</Button>
       </template>
-      <template v-else>
-        <template v-if="chat.chatgpt?.connected">
-          <p class="mi-chat-account">Connected as <strong>{{ chat.chatgpt.email ?? 'ChatGPT account' }}</strong></p>
-          <p v-if="!chat.chatgpt.planUsage" class="mi-chat-error">This sign-in did not grant the use of the ChatGPT plan.</p>
-          <label>Context (num_ctx, used only by the meter)<input v-model.number="chat.numCtx" type="number" min="2048" step="2048" /></label>
-          <button type="button" class="mi-btn" @click="chat.disconnectChatGpt()">Disconnect</button>
-        </template>
-        <template v-else>
-          <p v-if="chat.chatgpt && !chat.chatgpt.storageAvailable" class="mi-chat-error">This machine cannot protect the credentials, so sign-in is disabled.</p>
-          <button type="button" class="mi-btn" :disabled="!!chat.chatgpt && !chat.chatgpt.storageAvailable" @click="connectChatGpt()">Continue with ChatGPT</button>
-          <p v-if="chat.chatgpt?.pending" class="mi-chat-account">Waiting for the sign-in in the browser… <button type="button" class="mi-btn" @click="chat.refreshModels()">Check again</button></p>
-          <p v-if="manualUrl" class="mi-chat-account">The browser did not open. <a :href="manualUrl" target="_blank" rel="noopener noreferrer">Open the sign-in page</a></p>
-        </template>
-        <p class="mi-chat-account">Uses the plan of your own ChatGPT account. Limits are shared with ChatGPT; see ChatGPT Settings → Usage.</p>
-        <p v-if="chat.chatgptError" class="mi-chat-error">{{ chat.chatgptError }}</p>
-      </template>
+      <p class="mi-chat-account">Uses the plan of your own ChatGPT account. Limits are shared with ChatGPT; see ChatGPT Settings → Usage.</p>
+      <p v-if="chat.chatgptError" class="mi-chat-error">{{ chat.chatgptError }}</p>
       <p v-if="chat.modelsError" class="mi-chat-error">Could not list the models: {{ chat.modelsError }}</p>
     </section>
     </template>
 
     <div ref="scroller" class="mi-chat-list">
-      <div v-if="!chat.turns.length" class="mi-chat-empty">
-        <p>Ask about the mental state of <strong>{{ targets.length ? targets.join(', ') : 'an agent' }}</strong>. Each question carries their beliefs, intentions and events.</p>
-        <button v-for="s in suggestions" :key="s" type="button" class="mi-chat-suggest" :disabled="!targets.length || chat.busy" @click="submit(s)">{{ s }}</button>
+      <div v-if="needsSignIn" class="mi-chat-empty mi-chat-choose">
+        <img v-if="!logoFailed" :src="logoSrc" alt="ChatGPT" width="40" height="40" class="mi-chat-logo" referrerpolicy="no-referrer" @error="logoFailed = true" />
+        <p v-if="chat.chatgpt && !chat.chatgpt.storageAvailable" class="mi-chat-error">This machine cannot protect the credentials, so sign-in is disabled.</p>
+        <Button variant="primary" class="mi-chat-signin-btn" :disabled="waiting || (!!chat.chatgpt && !chat.chatgpt.storageAvailable)" @click="connectChatGpt()">
+          <span v-if="waiting" class="mi-chat-spinner" aria-hidden="true" />{{ waiting ? 'Waiting for the browser…' : 'Continue with ChatGPT' }}
+        </Button>
+        <div v-if="waiting" class="mi-chat-signin-row">
+          <Button class="mi-chat-signin-btn" @click="connectChatGpt()">Open the sign-in page again</Button>
+          <Button class="mi-chat-signin-btn" @click="manualUrl = null; chat.cancelChatGptSignIn()">Cancel</Button>
+        </div>
+        <p v-if="manualUrl" class="mi-chat-account">The browser did not open. <a :href="manualUrl" target="_blank" rel="noopener noreferrer">Open the sign-in page</a></p>
+        <p v-if="chat.chatgptError" class="mi-chat-error">{{ chat.chatgptError }}</p>
+        <p class="mi-chat-account mi-chat-plan-note">Uses the plan of your own ChatGPT account. Limits are shared with ChatGPT; see ChatGPT Settings → Usage.</p>
       </div>
-      <div v-for="(t, i) in chat.turns" :key="i" class="mi-chat-turn" :class="[`mi-chat-${t.role}`, { 'mi-chat-failed': t.error }]">
+      <div v-else-if="!chat.turns.length" class="mi-chat-empty">
+        <p>Ask about the mental state of <strong>{{ targets.length ? targets.join(', ') : 'an agent' }}</strong>. Each question carries their beliefs, intentions and events.</p>
+        <Button v-for="s in suggestions" :key="s" class="mi-chat-suggest" :disabled="!targets.length || chat.busy" @click="submit(s)">{{ s }}</Button>
+      </div>
+      <div v-for="(t, i) in needsSignIn ? [] : chat.turns" :key="i" class="mi-chat-turn" :class="[`mi-chat-${t.role}`, { 'mi-chat-failed': t.error }]">
         <div v-if="t.role === 'assistant' && !t.error && t.content" class="mi-chat-text mi-md" v-html="renderMarkdown(t.content)" />
         <ThinkingIndicator v-else-if="t.role === 'assistant' && !t.content && chat.busy && i === chat.turns.length - 1" :slow="slow" />
         <div v-else class="mi-chat-text">{{ t.content }}</div>
@@ -175,14 +197,19 @@ async function connectChatGpt() {
       </div>
     </div>
 
-    <div class="mi-chat-composer-wrap">
+    <div v-if="chat.chatgpt?.connected" class="mi-chat-composer-wrap">
       <p v-if="notice" class="mi-chat-error">{{ notice }}</p>
       <div class="mi-chat-composer">
-        <textarea ref="field" v-model="draft" rows="2" :disabled="!targets.length" placeholder="Ask about the agents…" @input="grow" @keydown="onKey" />
+        <textarea ref="field" v-model="draft" rows="2" :disabled="!targets.length" :placeholder="scoped ? `Ask about ${scoped.name}…` : 'Ask about the agents…'" @input="grow" @keydown="onKey" />
         <div class="mi-chat-actions">
           <div class="mi-chat-left">
-          <div style="position: relative">
-            <button type="button" class="mi-btn mi-icon" title="Add agents" aria-label="Add agents" aria-haspopup="listbox" :aria-expanded="agentMenu" @click="agentMenu = !agentMenu; modelMenu = false"><Icon name="plus-lg" :size="14" /></button>
+          <div v-if="scoped" class="mi-chat-chips">
+            <span class="mi-btn mi-chat-chip mi-chat-scope" :title="`The question goes with the state of ${scoped.name}, ${scopeLabel}`" style="cursor: default">
+              <span class="mi-dot" :style="{ background: agentDot(scoped) }" />{{ scoped.name }} · {{ scopeLabel }}
+            </span>
+          </div>
+          <div v-else style="position: relative">
+            <Button class="mi-icon" title="Add agents" aria-label="Add agents" aria-haspopup="listbox" :aria-expanded="agentMenu" @click="agentMenu = !agentMenu; modelMenu = false"><Icon name="plus-lg" :size="14" /></Button>
             <template v-if="agentMenu">
               <div class="mi-scrim" @click="agentMenu = false" />
               <div role="listbox" aria-multiselectable="true" aria-label="Agents" class="mi-pop mi-chat-pop" style="left: 0; bottom: 38px; min-width: 210px">
@@ -196,11 +223,11 @@ async function connectChatGpt() {
               </div>
             </template>
           </div>
-          <div v-if="chips.length" class="mi-chat-chips">
-            <button v-for="a in chips" :key="a.name" type="button" class="mi-btn mi-chat-chip" :title="`Remove ${a.name}`" :aria-label="`Remove ${a.name}`" @click="toggleAgent(a.name)">
+          <div v-if="!scoped && chips.length" class="mi-chat-chips">
+            <Button v-for="a in chips" :key="a.name" class="mi-chat-chip" :title="`Remove ${a.name}`" :aria-label="`Remove ${a.name}`" @click="toggleAgent(a.name)">
               <span class="mi-dot" :style="{ background: agentDot(a) }" />{{ a.name }}
               <Icon name="close" :size="10" />
-            </button>
+            </Button>
           </div>
           </div>
           <div class="mi-chat-right">
@@ -222,20 +249,19 @@ async function connectChatGpt() {
                       <li v-if="answerTokens"><i style="background: var(--c-b4b8c2)" /><span class="mi-chat-ctx-name">Answer</span><span>{{ answerTokens.toLocaleString() }}</span></li>
                       <li><i class="mi-chat-ctx-free" /><span class="mi-chat-ctx-name">Free</span><span>{{ freeTokens.toLocaleString() }}</span></li>
                     </ul>
-                    <p class="mi-chat-ctx-note">{{ lastStats ? `Prompt ${lastStats.promptEvalCount.toLocaleString()} + answer ${lastStats.evalCount.toLocaleString()} tokens reported by Ollama; the split by part is estimated from its characters.` : 'Estimated at about 3 characters per token until the first answer.' }}</p>
-                    <p v-if="nearLimit" class="mi-chat-error">Over 80% of num_ctx: Ollama drops the excess without warning. Raise num_ctx in the settings or ask about fewer agents.</p>
+                    <p class="mi-chat-ctx-note">{{ lastStats ? `Prompt ${lastStats.promptEvalCount.toLocaleString()} + answer ${lastStats.evalCount.toLocaleString()} tokens reported by ChatGPT; the split by part is estimated from its characters.` : 'Estimated at about 3 characters per token until the first answer.' }}</p>
+                    <p v-if="nearLimit" class="mi-chat-error">Over 80% of num_ctx: the conversation approaches the context size set for the meter. Raise num_ctx in the settings or ask about fewer agents.</p>
                   </template>
                 </div>
               </template></Teleport>
             </div>
             <div style="position: relative">
-              <button type="button" class="mi-btn mi-chat-model" title="Model" aria-label="Model" aria-haspopup="listbox" :aria-expanded="modelMenu" @click="openAbove($event); modelMenu = !modelMenu; agentMenu = false; meterOpen = false">{{ chat.model }}<Icon name="chevron-down" :size="10" /></button>
+              <Button class="mi-chat-model" title="Model" aria-label="Model" aria-haspopup="listbox" :aria-expanded="modelMenu" @click="openAbove($event); modelMenu = !modelMenu; agentMenu = false; meterOpen = false">{{ chat.model }}<Icon name="chevron-down" :size="10" /></Button>
               <Teleport to=".mi-root"><template v-if="modelMenu">
                 <div class="mi-scrim" @click="modelMenu = false" />
                 <div role="listbox" aria-label="Models" class="mi-pop mi-chat-pop" :style="{ ...popStyle, width: 'max-content', minWidth: '220px', maxWidth: 'calc(100vw - 24px)' }">
                   <button v-for="m in chat.models" :key="m.name" type="button" role="option" :aria-selected="m.name === chat.model" class="mi-row" :style="{ ...(m.name === chat.model ? { background: 'var(--sel-bg)' } : {}), height: '28px', padding: '0 var(--sp-12)', gap: 'var(--sp-8)' }" @click="chat.model = m.name; modelMenu = false">
                     <strong style="font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ m.label ?? m.name }}</strong>
-                    <span style="margin-left: auto; padding-left: var(--sp-16); color: var(--c-8a8f99); font-size: 11.5px; white-space: nowrap">{{ ctxLabel(m.contextLength) }}</span>
                   </button>
                   <p v-if="!chat.models.length" class="mi-empty">{{ chat.modelsError ?? 'No models listed' }}</p>
                 </div>
@@ -259,7 +285,7 @@ async function connectChatGpt() {
 .mi-chat-settings input { font: inherit; color: inherit; background: transparent; border: 1px solid var(--c-e1e3e8, #e1e3e8); border-radius: 6px; padding: var(--sp-4) var(--sp-8); }
 .mi-chat-list { flex: 1 1 0; min-height: 0; overflow-y: auto; padding: var(--sp-12); display: flex; flex-direction: column; gap: var(--sp-12); }
 .mi-chat-empty { display: flex; flex-direction: column; gap: var(--sp-8); color: var(--c-5b5f6b); }
-.mi-chat-suggest { text-align: left; font: inherit; color: inherit; background: transparent; border: 1px solid var(--c-e1e3e8, #e1e3e8); border-radius: 6px; padding: var(--sp-8) var(--sp-12); cursor: pointer; }
+.mi-chat-suggest { height: auto; min-height: 28px; padding: var(--sp-8) var(--sp-12); text-align: left; white-space: normal; justify-content: flex-start; }
 .mi-chat-suggest:hover:not(:disabled) { background: var(--sel-hover); }
 .mi-chat-turn { display: flex; flex-direction: column; gap: var(--sp-4); max-width: 92%; }
 .mi-chat-user { align-self: flex-end; }
@@ -283,8 +309,16 @@ async function connectChatGpt() {
 .mi-chat-left { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-4); flex: 1 1 120px; min-width: 0; }
 .mi-chat-right { display: flex; align-items: center; gap: var(--sp-4); flex-shrink: 0; margin-left: auto; }
 .mi-chat-model { border-color: transparent; color: var(--c-8a8f99); }
-.mi-chat-provider { display: flex; gap: var(--sp-8); }
-.mi-chat-provider .is-selected { background: var(--sel-bg); }
+.mi-chat-logo { width: 40px; height: 40px; margin-bottom: var(--sp-4); }
+.mi-chat-signin-row { display: flex; align-items: center; gap: var(--sp-8); }
+.mi-chat-plan-note { max-width: 280px; font-size: 11px; line-height: 1.45; text-align: center; }
+.mi-chat-spinner { width: 10px; height: 10px; border: 1.5px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: mi-chat-spin 0.9s linear infinite; }
+@keyframes mi-chat-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .mi-chat-spinner { animation: none; } }
+.mi-chat-signin-btn { width: fit-content; align-self: flex-start; }
+.mi-chat-choose { flex: 1; align-items: center; justify-content: center; text-align: center; }
+.mi-chat-choose .mi-chat-signin-btn { align-self: center; }
+.mi-chat-waiting { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-8); }
 .mi-chat-account { margin: 0; color: var(--c-8a8f99); font-size: 12px; }
 .mi-md :deep(p) { margin: 0 0 var(--sp-8); }
 .mi-md :deep(p:last-child), .mi-md :deep(ul:last-child), .mi-md :deep(ol:last-child) { margin-bottom: 0; }

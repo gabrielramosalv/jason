@@ -1,14 +1,10 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { buildSystemMessage } from '@/features/chat/domain/harness'
-import { ollamaService } from '@/features/chat/services/ollama.service'
-import type { ChatMessage, OllamaModel } from '@/features/chat/services/ollama.service'
+import type { ChatMessage, ChatModel } from '@/features/chat/domain/chat-types'
 import { chatContextService } from '@/features/chat/services/chat-context.service'
 import { chatGptService } from '@/features/chat/services/chatgpt.service'
 import type { ChatGptStatus } from '@/features/chat/services/chatgpt.service'
-
-/** Quem responde: o Ollama configurado ou a conta ChatGPT conectada no Mind API. */
-export type ChatProvider = 'ollama' | 'chatgpt'
 
 const KEY = 'mind-ui.chat'
 const HISTORY_LIMIT = 12
@@ -31,11 +27,10 @@ export interface ContextPart {
 
 export interface ChatContext {
   agents: string[]
-  glossary: string[]
   system: string
   parts: ContextPart[]
   historyMessages: number
-  /** Medidas reais do Ollama para esta chamada, quando ela termina. */
+  /** Medidas reais do ChatGPT para esta chamada, quando ela termina. */
   stats?: { totalMs: number; evalCount: number; promptEvalCount: number }
 }
 
@@ -45,10 +40,11 @@ export interface ChatTarget {
   cycle: number | null
 }
 
-function load(): { baseUrl: string; model: string; numCtx: number; temperature: number; provider: ChatProvider; chatgptModel: string } {
-  const fallback = { baseUrl: 'http://127.0.0.1:11434', model: 'ministral-3:8b', numCtx: 16384, temperature: 0, provider: 'ollama' as ChatProvider, chatgptModel: '' }
+function load(): { chatgptModel: string; numCtx: number } {
+  const fallback = { chatgptModel: '', numCtx: 16384 }
   try {
-    return { ...fallback, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }
+    const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}')
+    return { chatgptModel: saved.chatgptModel ?? fallback.chatgptModel, numCtx: saved.numCtx ?? fallback.numCtx }
   } catch {
     return fallback
   }
@@ -63,25 +59,15 @@ function summaryLine(doc: string): string {
 
 export const useChatStore = defineStore('chat', () => {
   const saved = load()
-  const baseUrl = ref(saved.baseUrl)
-  const provider = ref<ChatProvider>(saved.provider)
-  const ollamaModel = ref(saved.model)
-  const chatgptModel = ref(saved.chatgptModel)
+  /** O modelo escolhido e a lista que a conta ChatGPT conectada oferece. */
+  const model = ref(saved.chatgptModel)
   const chatgpt = ref<ChatGptStatus | null>(null)
   const chatgptError = ref<string | null>(null)
-  const ollamaModels = ref<OllamaModel[]>([])
-  const chatgptModels = ref<OllamaModel[]>([])
-  /** O modelo e a lista do provedor ativo; o Ollama e o ChatGPT guardam cada um a sua escolha. */
-  const model = computed({
-    get: () => (provider.value === 'chatgpt' ? chatgptModel.value : ollamaModel.value),
-    set: (value: string) => {
-      if (provider.value === 'chatgpt') chatgptModel.value = value
-      else ollamaModel.value = value
-    },
-  })
-  const models = computed(() => (provider.value === 'chatgpt' ? chatgptModels.value : ollamaModels.value))
+  /** Verdadeiro depois de um Cancel, até um novo login: a espera some da tela mesmo que o Mind API ainda guarde a tentativa. */
+  const signInCancelled = ref(false)
+  const models = ref<ChatModel[]>([])
+  /** Tamanho de contexto que o medidor usa como 100%; o ChatGPT não o recebe. */
   const numCtx = ref(saved.numCtx)
-  const temperature = ref(saved.temperature)
   const modelsError = ref<string | null>(null)
   /** Agentes escolhidos no "+" do chat; nulo acompanha o agente em foco da UI. */
   const agents = ref<string[] | null>(null)
@@ -92,24 +78,16 @@ export const useChatStore = defineStore('chat', () => {
   const showSettings = ref(false)
   let controller: AbortController | null = null
 
-  watch([baseUrl, ollamaModel, chatgptModel, provider, numCtx, temperature], () =>
-    localStorage.setItem(KEY, JSON.stringify({ baseUrl: baseUrl.value, model: ollamaModel.value, chatgptModel: chatgptModel.value, provider: provider.value, numCtx: numCtx.value, temperature: temperature.value })),
-  )
-  watch(provider, () => void refreshModels())
+  watch([model, numCtx], () => localStorage.setItem(KEY, JSON.stringify({ chatgptModel: model.value, numCtx: numCtx.value })))
 
   async function refreshModels() {
     try {
-      if (provider.value === 'chatgpt') {
-        await refreshChatGpt()
-        chatgptModels.value = chatgpt.value?.connected ? (await chatGptService.models()).map((m) => ({ name: m.slug, label: m.displayName })) : []
-      } else {
-        ollamaModels.value = await ollamaService.models(baseUrl.value)
-      }
+      await refreshChatGpt()
+      models.value = chatgpt.value?.connected ? (await chatGptService.models()).map((m) => ({ name: m.slug, label: m.displayName })) : []
       modelsError.value = null
       if (models.value.length && !models.value.some((m) => m.name === model.value)) model.value = models.value[0]!.name
     } catch (cause) {
-      if (provider.value === 'chatgpt') chatgptModels.value = []
-      else ollamaModels.value = []
+      models.value = []
       modelsError.value = cause instanceof Error ? cause.message : 'Falha ao listar os modelos.'
     }
   }
@@ -126,6 +104,7 @@ export const useChatStore = defineStore('chat', () => {
 
   /** Abre o login da OpenAI no navegador; a volta chega pela URL da UI (`?chatgpt=connected`). */
   async function connectChatGpt(): Promise<string | null> {
+    signInCancelled.value = false
     try {
       const out = await chatGptService.connect()
       chatgptError.value = null
@@ -136,10 +115,23 @@ export const useChatStore = defineStore('chat', () => {
     }
   }
 
+  /** Desiste do login que espera o navegador e volta ao estado sem conta. */
+  async function cancelChatGptSignIn() {
+    signInCancelled.value = true
+    chatgptError.value = null
+    try {
+      chatgpt.value = await chatGptService.cancel()
+    } catch {
+      /* o Mind API pode não ter a rota (versão antiga): a UI volta ao início do mesmo jeito */
+    }
+  }
+
   async function disconnectChatGpt() {
     try {
       chatgpt.value = await chatGptService.disconnect()
-      chatgptModels.value = []
+      models.value = []
+      showSettings.value = false
+      clear()
     } catch (cause) {
       chatgptError.value = cause instanceof Error ? cause.message : 'Falha ao desconectar.'
     }
@@ -150,8 +142,7 @@ export const useChatStore = defineStore('chat', () => {
     const url = new URL(window.location.href)
     const result = url.searchParams.get('chatgpt')
     if (!result) return
-    if (result === 'connected') provider.value = 'chatgpt'
-    else chatgptError.value = `O login no ChatGPT não terminou (${url.searchParams.get('reason') ?? 'motivo desconhecido'}).`
+    if (result !== 'connected') chatgptError.value = `O login no ChatGPT não terminou (${url.searchParams.get('reason') ?? 'motivo desconhecido'}).`
     url.searchParams.delete('chatgpt')
     url.searchParams.delete('reason')
     window.history.replaceState(window.history.state, '', url.toString())
@@ -191,13 +182,12 @@ export const useChatStore = defineStore('chat', () => {
         documents.length > 1
           ? `Esta pergunta traz o estado de ${documents.length} agentes: ${documents.map((d) => `${d.agent} (ciclo ${d.cycle})`).join(', ')}. Há um bloco "ESTADO MENTAL" por agente, separados por "=====".\n\nÍndice dos agentes:\n${index}\n\n=====\n\n${documents.map((d) => d.text).join('\n\n=====\n\n')}`
           : documents[0]!.text
-      const userText = names.length > 1 ? `${text}\n\n(Agentes selecionados: ${names.join(', ')}. Se a pergunta não nomear um agente, responda para cada um, com uma seção por agente.)` : text
+      const userText = names.length > 1 ? `${text}\n\n(Agentes selecionados: ${names.join(', ')}.)` : text
       const history = turns.slice(0, -2).filter((t) => !t.error && t.content).slice(-HISTORY_LIMIT)
-      const harness = buildSystemMessage(document, [...history.map((t) => t.content), text].join('\n'))
+      const harness = buildSystemMessage(document)
       const messages: ChatMessage[] = [{ role: 'system', content: harness.system }, ...history.map((t) => ({ role: t.role, content: t.content })), { role: 'user', content: userText }]
       context.value = {
         agents: targets.map((t) => t.agent),
-        glossary: harness.glossary,
         system: harness.system,
         parts: [
           ...harness.parts.map((p) => ({ label: p.label, chars: p.text.length, kind: 'harness' as const })),
@@ -208,14 +198,11 @@ export const useChatStore = defineStore('chat', () => {
         historyMessages: history.length,
       }
       answer.agents = targets.map((t) => t.agent)
-      answer.stats =
-        provider.value === 'chatgpt'
-          ? await chatGptService.respond(
-              { model: model.value, instructions: harness.system, input: messages.filter((m) => m.role !== 'system').map((m) => ({ role: m.role as 'user' | 'assistant', content: m.content })) },
-              (t) => (answer.content += t),
-              controller.signal,
-            )
-          : await ollamaService.chat(baseUrl.value, { model: model.value, messages, numCtx: numCtx.value, temperature: temperature.value }, (t) => (answer.content += t), controller.signal)
+      answer.stats = await chatGptService.respond(
+        { model: model.value, instructions: harness.system, input: messages.filter((m) => m.role !== 'system').map((m) => ({ role: m.role as 'user' | 'assistant', content: m.content })) },
+        (t) => (answer.content += t),
+        controller.signal,
+      )
       if (context.value) context.value.stats = answer.stats
     } catch (cause) {
       if (cause instanceof DOMException && cause.name === 'AbortError') {
@@ -231,7 +218,7 @@ export const useChatStore = defineStore('chat', () => {
   }
 
   return {
-    baseUrl, provider, model, numCtx, temperature, models, modelsError, agents, turns, context, busy, showSettings,
-    chatgpt, chatgptError, refreshModels, refreshChatGpt, connectChatGpt, disconnectChatGpt, consumeSignInResult, clear, stop, send,
+    model, numCtx, models, modelsError, agents, turns, context, busy, showSettings,
+    chatgpt, chatgptError, signInCancelled, refreshModels, refreshChatGpt, connectChatGpt, cancelChatGptSignIn, disconnectChatGpt, consumeSignInResult, clear, stop, send,
   }
 })
