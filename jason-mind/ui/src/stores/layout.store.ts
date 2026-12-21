@@ -21,6 +21,7 @@ import type { DockNode, DropSide, Leaf, PanelKey } from '@/features/layout/domai
 export type ViewMode = 'cycle' | 'timeline'
 export type Theme = 'light' | 'dark'
 
+const CHAT_FLOAT_KEY = 'mind-ui.chat-floating'
 const LAYOUT_KEY = 'mind-inspector:agent-layout:v10'
 const THEME_KEY = 'mind-inspector:theme'
 const MOTION_KEY = 'mind-inspector:reduce-motion'
@@ -82,6 +83,10 @@ export const useLayoutStore = defineStore('layout', () => {
   /** Coluna do chat na Timeline e no "All agents" (na visão do agente o chat é uma folha da árvore). */
   const chatSide = ref(false)
   const chatWidth = ref(saved.chatWidth)
+  /** O chat como janela flutuante (em qualquer visão) em vez de ancorado; a escolha fica salva. */
+  const chatFloating = ref(localStorage.getItem(CHAT_FLOAT_KEY) === 'true')
+  const chatFloatOpen = ref(false)
+  watch(chatFloating, (value) => localStorage.setItem(CHAT_FLOAT_KEY, String(value)))
   const view = ref<ViewMode>('cycle')
   /** Sobe a cada reset: quem guarda posições locais (as janelas flutuantes) descarta as suas. */
   const resetCount = ref(0)
@@ -103,10 +108,16 @@ export const useLayoutStore = defineStore('layout', () => {
   /** Painéis à vista na visão atual: os ancorados (ciclo) ou as janelas flutuantes (Timeline). */
   const visible = computed(() => {
     const on = new Set(timeline.value ? [...floating.value.flatMap((l) => l.t ?? [l.k]), ...leavesOf(timelineTree.value), ...(chatSide.value ? ['chat' as PanelKey] : [])] : leavesOf(tree.value))
+    if (chatFloating.value) on.delete('chat')
+    if (chatFloating.value && chatFloatOpen.value) on.add('chat')
     return Object.fromEntries(PANEL_KEYS.map((k) => [k, on.has(k)])) as Record<PanelKey, boolean>
   })
 
   function show(key: PanelKey) {
+    if (key === 'chat' && chatFloating.value) {
+      chatFloatOpen.value = true
+      return
+    }
     if (visible.value[key]) return
     if (timeline.value) {
       if (key === 'chat') {
@@ -126,6 +137,10 @@ export const useLayoutStore = defineStore('layout', () => {
   }
 
   function hide(key: PanelKey) {
+    if (key === 'chat' && chatFloating.value) {
+      chatFloatOpen.value = false
+      return
+    }
     if (key === 'chat' && timeline.value) {
       chatSide.value = false
       return
@@ -143,6 +158,30 @@ export const useLayoutStore = defineStore('layout', () => {
       if (!t.length) return []
       return [t.length === 1 ? { k: t[0]! } : { k: t.includes(l.k) ? l.k : t[0]!, t }]
     })
+  }
+
+  /** O chat está à vista, ancorado (coluna ou folha) ou flutuante. */
+  const chatOpen = computed(() => (chatFloating.value ? chatFloatOpen.value : chatSide.value))
+  /** Mostra ou esconde o chat onde ele estiver: na janela flutuante ou na coluna (Timeline e All agents). */
+  function toggleChat() {
+    if (chatFloating.value) chatFloatOpen.value = !chatFloatOpen.value
+    else chatSide.value = !chatSide.value
+  }
+
+  /** Solta o chat numa janela flutuante, ou o devolve ao lugar ancorado. */
+  function setChatFloating(on: boolean) {
+    if (on === chatFloating.value) return
+    if (on) {
+      chatSide.value = false
+      if (tree.value && leavesOf(tree.value).includes('chat')) tree.value = removeLeaf(tree.value, 'chat')
+      chatFloating.value = true
+      chatFloatOpen.value = true
+      return
+    }
+    chatFloating.value = false
+    chatFloatOpen.value = false
+    chatSide.value = true
+    if (!timeline.value) show('chat')
   }
 
   function toggle(key: PanelKey) {
@@ -186,6 +225,8 @@ export const useLayoutStore = defineStore('layout', () => {
     varsWidth.value = fresh.varsWidth
     chatWidth.value = fresh.chatWidth
     chatSide.value = false
+    chatFloating.value = false
+    chatFloatOpen.value = false
     resetCount.value++
   }
 
@@ -193,5 +234,5 @@ export const useLayoutStore = defineStore('layout', () => {
     theme.value = theme.value === 'dark' ? 'light' : 'dark'
   }
 
-  return { tree, floating, timelineTree, timelineHeight, agentsOpen, agentsWidth, varsWidth, chatSide, chatWidth, view, resetCount, theme, reduceMotion, toggleReduceMotion, resetWindows, visible, show, hide, toggle, activate, move, moveBetweenPanels, resize, reset, toggleTheme }
+  return { tree, floating, timelineTree, timelineHeight, agentsOpen, agentsWidth, varsWidth, chatSide, chatWidth, chatFloating, chatFloatOpen, chatOpen, toggleChat, setChatFloating, view, resetCount, theme, reduceMotion, toggleReduceMotion, resetWindows, visible, show, hide, toggle, activate, move, moveBetweenPanels, resize, reset, toggleTheme }
 })

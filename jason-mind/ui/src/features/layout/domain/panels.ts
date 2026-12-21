@@ -23,4 +23,4 @@ export const PANELS: Record<PanelKey, PanelMeta> = {
 }
 
 /** Ordem dos botões na barra lateral direita. */
-export const RAIL_ORDER: PanelKey[] = ['code', 'bel', 'int', 'ev', 'reason', 'msgs', 'console', 'chat']
+export const RAIL_ORDER: PanelKey[] = ['chat', 'code', 'bel', 'int', 'ev', 'reason', 'msgs', 'console']

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ChatFloatingWindow from '@/features/chat/components/ChatFloatingWindow.vue'
 import { computed, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import AgentSidebar from '@/features/agents/components/AgentSidebar.vue'
@@ -91,6 +92,7 @@ usePolling(() => session.refreshMas(), 1000)
     </div>
     <LegendModal v-if="ui.legend" />
     <LifecycleWindows />
+    <ChatFloatingWindow />
     <GuidedTour v-if="ui.tour !== null" />
   </div>
 </template>

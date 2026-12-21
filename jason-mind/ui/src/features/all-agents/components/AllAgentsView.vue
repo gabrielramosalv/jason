@@ -1421,8 +1421,8 @@ onBeforeUnmount(() => {
     </div>
     <ChatSideColumn v-if="layout.chatSide" />
     <aside class="mi-rail mi-rail-r" aria-label="Sidebar">
+      <IconButton icon="sparkle" :label="PANELS.chat.rail" :selected="layout.chatOpen" :pressed="layout.chatOpen" @click="layout.toggleChat()" />
       <IconButton v-for="key in DOCK_KEYS" :key="key" :icon="PANELS[key].icon" :label="key === 'console' ? 'Console (all agents)' : PANELS[key].title" :selected="!dock.hidden.includes(key)" :pressed="!dock.hidden.includes(key)" @click="dock.toggle(key)" />
-      <IconButton icon="sparkle" :label="PANELS.chat.rail" :selected="layout.chatSide" :pressed="layout.chatSide" @click="layout.chatSide = !layout.chatSide" />
       <div v-if="selected" style="width: 20px; height: 1px; background: var(--c-e6e8ec, #e6e8ec); margin: var(--sp-2) 0" />
       <IconButton v-for="key in selected ? RAIL_ORDER.filter((k) => k !== 'chat') : []" :key="key" :icon="key === 'code' ? 'rail-code' : key === 'reason' ? 'rail-reasoning' : PANELS[key].icon" :label="PANELS[key].rail" :selected="isOpen(key)" :pressed="isOpen(key)" @click="togglePanel(key)" />
       <IconButton icon="reset-layout" label="Reset layout" style="margin-top: auto" @click="resetLayout" />

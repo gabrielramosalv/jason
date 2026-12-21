@@ -6,7 +6,7 @@ export interface IconDef {
 }
 
 export const ICONS = {
-  'sparkle': { viewBox: '0 0 14 14', width: 14, body: `<g stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M5.5 1.5C5.9 4.4 6.6 5.1 9.5 5.5C6.6 5.9 5.9 6.6 5.5 9.5C5.1 6.6 4.4 5.9 1.5 5.5C4.4 5.1 5.1 4.4 5.5 1.5Z"/><path d="M10.6 8.6C10.8 10.2 11.1 10.5 12.7 10.7C11.1 10.9 10.8 11.2 10.6 12.8C10.4 11.2 10.1 10.9 8.5 10.7C10.1 10.5 10.4 10.2 10.6 8.6Z"/></g>` },
+  'sparkle': { viewBox: '0 0 14 14', width: 14, body: `<g stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M7 1.2C7.5 5 9 6.5 12.8 7C9 7.5 7.5 9 7 12.8C6.5 9 5 7.5 1.2 7C5 6.5 6.5 5 7 1.2Z"/></g>` },
   'send-plane': { viewBox: '0 0 14 14', width: 14, body: `<g stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M12.5 1.5L1.5 6l4 1.8L7.3 12.5z"/><path d="M12.5 1.5L5.5 7.8"/></g>` },
   'stop-square': { viewBox: '0 0 14 14', width: 14, body: `<rect x="3.5" y="3.5" width="7" height="7" rx="1.2" stroke="currentColor" stroke-width="1.4" fill="currentColor" fill-opacity="0.25"/>` },
   'arrow-up': { viewBox: '0 0 14 14', width: 14, body: `<g stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M7 11.5V2.5"/><path d="M3 6.5L7 2.5l4 4"/></g>` },
@@ -52,6 +52,8 @@ export const ICONS = {
   'tab-close': { viewBox: '0 0 14 14', width: 10, body: `<path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path>` },
   'grip': { viewBox: '0 0 12 14', width: 12, body: `<g fill="currentColor"><circle cx="4" cy="3" r="1.1"></circle><circle cx="8" cy="3" r="1.1"></circle><circle cx="4" cy="7" r="1.1"></circle><circle cx="8" cy="7" r="1.1"></circle><circle cx="4" cy="11" r="1.1"></circle><circle cx="8" cy="11" r="1.1"></circle></g>` },
   'hide': { viewBox: '0 0 14 14', width: 14, body: `<path d="M3 7h8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"></path>` },
+  'float-window': { viewBox: '0 0 14 14', width: 14, body: `<g stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" fill="none"><rect x="1.8" y="1.8" width="6.4" height="6.4" rx="1.2"/><path d="M5.8 11.4h5.4a1.2 1.2 0 0 0 1.2-1.2V4.8"/></g>` },
+  'dock-right': { viewBox: '0 0 14 14', width: 14, body: `<g stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" fill="none"><rect x="1.8" y="2" width="10.4" height="10" rx="1.4"/><path d="M8.6 2v10"/></g>` },
   'zoom-in': { viewBox: '0 0 14 14', width: 14, body: `<g stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h8M7 3v8"></path></g>` },
   'eye': { viewBox: '0 0 14 14', width: 14, body: `<g stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M1 7s2.2-4 6-4 6 4 6 4-2.2 4-6 4-6-4-6-4Z"></path><circle cx="7" cy="7" r="1.6"></circle></g>` },
   'eye-off': { viewBox: '0 0 14 14', width: 14, body: `<g stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M1 7s2.2-4 6-4 6 4 6 4-2.2 4-6 4-6-4-6-4Z"></path><path d="M2 12L12 2"></path></g>` },
