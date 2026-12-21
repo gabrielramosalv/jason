@@ -25,7 +25,7 @@ repositories {
 dependencies {
     api project(':jason-interpreter')
 
-    implementation 'com.github.gabrielramosalv.peel-web:peel-web-core:v1.2.0'
+    implementation 'com.github.gabrielramosalv.peel-web:peel-web-core:v1.3.0'
 
     compileOnly 'org.projectlombok:lombok:1.18.36'
     annotationProcessor 'org.projectlombok:lombok:1.18.36'
