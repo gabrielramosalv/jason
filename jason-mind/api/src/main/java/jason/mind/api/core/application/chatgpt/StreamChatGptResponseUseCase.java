@@ -15,14 +15,23 @@ import jason.mind.api.core.ports.in.chatgpt.StreamChatGptResponseIn;
 import jason.mind.api.core.ports.in.chatgpt.StreamChatGptResponsePort;
 import jason.mind.api.core.ports.out.chat.ChatConversationPort;
 import jason.mind.api.core.ports.out.chat.ChatHarnessPort;
+import jason.mind.api.core.ports.out.chat.ChatToolsPort;
+import jason.mind.api.core.ports.out.chatgpt.ChatGptApiException;
+import jason.mind.api.core.ports.in.chatgpt.ChatGptEventSink;
+import jason.mind.api.core.domain.model.chat.ToolCatalog;
+import jason.mind.api.core.domain.model.chat.ToolDefinition;
 import jason.mind.api.core.ports.out.chatgpt.ChatGptApiPort;
 import lombok.RequiredArgsConstructor;
 
 import javax.json.Json;
+import javax.json.JsonArray;
 import javax.json.JsonArrayBuilder;
+import javax.json.JsonObjectBuilder;
+import javax.json.JsonValue;
 import javax.json.JsonException;
 import javax.json.JsonObject;
 import javax.json.JsonReader;
+import java.io.IOException;
 import java.io.StringReader;
 import java.util.ArrayList;
 import java.util.List;
@@ -34,7 +43,9 @@ import java.util.Locale;
  * question. The conversation is kept by the Mind API as well: the newest messages go with each question, and the
  * question and the answer are added to it when the model completes. The request is never stored by OpenAI and always
  * streamed, as the ChatGPT plan route requires. Before the events of the model, the stream carries a
- * {@code mind.context} event with the id of the conversation, the instructions and the size of each part.
+ * {@code mind.context} event with the id of the conversation, the instructions and the size of each part. The model
+ * may call the read-only tools of the harness; each call is announced in a {@code mind.tool} event and answered by the
+ * Mind API, which opens a new response with the results.
  *
  * @author Gabriel Lima
  */
@@ -52,6 +63,12 @@ public class StreamChatGptResponseUseCase implements StreamChatGptResponsePort {
 
     /** Event of OpenAI that ends a successful answer. */
     private static final String COMPLETED_EVENT = "response.completed";
+
+    /** Event of the Mind API that tells which tool the model called. */
+    public static final String TOOL_EVENT = "mind.tool";
+
+    /** Most rounds of tool calls of one question. */
+    private static final int MAX_TOOL_ROUNDS = 5;
 
     /** Most previous messages sent with a question. */
     private static final int MAX_HISTORY = 12;
@@ -74,6 +91,9 @@ public class StreamChatGptResponseUseCase implements StreamChatGptResponsePort {
     /** Conversations of the chat. */
     private final ChatConversationPort conversations;
 
+    /** Runner of the tools called by the model. */
+    private final ChatToolsPort toolsPort;
+
     @Override
     public ChatGptStream execute(StreamChatGptResponseIn in) {
         if (in.model() == null || in.model().isBlank()) {
@@ -93,23 +113,161 @@ public class StreamChatGptResponseUseCase implements StreamChatGptResponsePort {
                 : this.conversations.create();
         ChatPrompt prompt = this.prompts.build(this.harness.parts(), this.documents(in.targets()),
                 this.history(conversation), in.question().strip());
-        String body = this.body(in.model(), prompt);
-        String context = this.context(conversation, prompt);
-        ChatMessage question = prompt.input().get(prompt.input().size() - 1);
-        ChatGptStream stream = this.session.withAccessToken(token -> this.api.openResponse(token, body));
+        ToolCatalog catalog = this.harness.tools();
+        JsonArray tools = this.tools(catalog);
+        String body = this.body(in.model(), prompt, tools, List.of(), false);
+        String context = this.context(conversation, prompt, tools);
+        ChatGptStream first = this.session.withAccessToken(token -> this.api.openResponse(token, body));
         return sink -> {
             sink.emit(CONTEXT_EVENT, context);
-            StringBuilder answer = new StringBuilder();
+            this.run(sink, first, in.model(), prompt, tools, catalog.namespace(), conversation);
+        };
+    }
+
+    /**
+     * Forwards the answer of the model and runs the tools it calls, opening a new response with their results, until
+     * the model answers without calling a tool. The last allowed round forbids tools. The question and the answer are
+     * kept in the conversation when the model completes.
+     *
+     * @param sink         receiver of the events
+     * @param first        response already opened for the question
+     * @param model        slug of the model
+     * @param prompt       instructions and messages
+     * @param tools        tools offered to the model
+     * @param namespace    namespace of the tools
+     * @param conversation id of the conversation
+     * @throws IOException when the client or the connection to OpenAI is gone
+     */
+    private void run(ChatGptEventSink sink, ChatGptStream first, String model, ChatPrompt prompt, JsonArray tools,
+                     String namespace, String conversation) throws IOException {
+        StringBuilder answer = new StringBuilder();
+        List<JsonValue> extra = new ArrayList<>();
+        ChatGptStream stream = first;
+        for (int round = 1; ; round++) {
+            List<JsonObject> calls = new ArrayList<>();
+            boolean[] completed = {false};
             stream.run((event, data) -> {
                 if (DELTA_EVENT.equals(event)) {
                     answer.append(this.delta(data));
                 } else if (COMPLETED_EVENT.equals(event)) {
-                    this.conversations.append(conversation,
-                            List.of(question, new ChatMessage(ChatRole.ASSISTANT, answer.toString())));
+                    completed[0] = true;
+                    calls.addAll(this.calls(data));
                 }
                 sink.emit(event, data);
             });
-        };
+            if (!completed[0]) {
+                return;
+            }
+            if (calls.isEmpty()) {
+                this.conversations.append(conversation, List.of(prompt.input().get(prompt.input().size() - 1),
+                        new ChatMessage(ChatRole.ASSISTANT, answer.toString())));
+                return;
+            }
+            for (JsonObject call : calls) {
+                String name = this.toolName(call.getString("name", ""), namespace);
+                String arguments = call.getString("arguments", "{}");
+                sink.emit(TOOL_EVENT, Json.createObjectBuilder().add("name", name).add("arguments", arguments)
+                        .build().toString());
+                extra.add(this.withoutId(call));
+                extra.add(Json.createObjectBuilder()
+                        .add("type", "function_call_output")
+                        .add("call_id", call.getString("call_id", ""))
+                        .add("output", this.toolsPort.call(name, arguments))
+                        .build());
+            }
+            String next = this.body(model, prompt, tools, extra, round >= MAX_TOOL_ROUNDS);
+            try {
+                stream = this.session.withAccessToken(token -> this.api.openResponse(token, next));
+            } catch (RuntimeException e) {
+                String code = e instanceof ChatGptApiException api && api.code() != null ? api.code() : "mind_error";
+                sink.emit("error", Json.createObjectBuilder().add("code", code)
+                        .add("message", e.getMessage() == null ? code : e.getMessage()).build().toString());
+                return;
+            }
+        }
+    }
+
+    /**
+     * Reads the tool calls of a completed response.
+     *
+     * @param data JSON of the {@code response.completed} event
+     * @return the items of type {@code function_call}
+     */
+    private List<JsonObject> calls(String data) {
+        List<JsonObject> calls = new ArrayList<>();
+        try (JsonReader reader = Json.createReader(new StringReader(data))) {
+            JsonObject response = reader.readObject().getJsonObject("response");
+            JsonArray output = response == null ? null : response.getJsonArray("output");
+            if (output == null) {
+                return calls;
+            }
+            for (JsonValue item : output) {
+                if (item instanceof JsonObject object && "function_call".equals(object.getString("type", ""))) {
+                    calls.add(object);
+                }
+            }
+        } catch (JsonException | IllegalStateException | ClassCastException e) {
+            return calls;
+        }
+        return calls;
+    }
+
+    /**
+     * Removes the namespace from the name of a called tool, when the model returns it joined to the name.
+     *
+     * @param name      name as returned by the model
+     * @param namespace namespace of the tools
+     * @return name of the tool
+     */
+    private String toolName(String name, String namespace) {
+        for (String separator : List.of(".", "__", "/")) {
+            if (name.startsWith(namespace + separator)) {
+                return name.substring(namespace.length() + separator.length());
+            }
+        }
+        return name;
+    }
+
+    /**
+     * Copies a tool call without the fields that refer to a stored response, which this route does not keep.
+     *
+     * @param call item of the response
+     * @return the item to send back
+     */
+    private JsonObject withoutId(JsonObject call) {
+        JsonObjectBuilder out = Json.createObjectBuilder();
+        call.forEach((key, value) -> {
+            if (!key.equals("id") && !key.equals("status")) {
+                out.add(key, value);
+            }
+        });
+        return out.build();
+    }
+
+    /**
+     * Builds the tools field: one namespace with the functions of the harness.
+     *
+     * @param catalog tools of the harness
+     * @return JSON of the tools field
+     */
+    private JsonArray tools(ToolCatalog catalog) {
+        JsonArrayBuilder functions = Json.createArrayBuilder();
+        for (ToolDefinition tool : catalog.tools()) {
+            JsonObject parameters;
+            try (JsonReader reader = Json.createReader(new StringReader(tool.parameters()))) {
+                parameters = reader.readObject();
+            }
+            functions.add(Json.createObjectBuilder()
+                    .add("type", "function")
+                    .add("name", tool.name())
+                    .add("description", tool.description())
+                    .add("parameters", parameters));
+        }
+        return Json.createArrayBuilder().add(Json.createObjectBuilder()
+                .add("type", "namespace")
+                .add("name", catalog.namespace())
+                .add("description", catalog.description())
+                .add("tools", functions)).build();
     }
 
     /**
@@ -161,20 +319,26 @@ public class StreamChatGptResponseUseCase implements StreamChatGptResponsePort {
     /**
      * Builds the body sent to OpenAI.
      *
-     * @param model  slug of the model
-     * @param prompt instructions and messages
+     * @param model   slug of the model
+     * @param prompt  instructions and messages
+     * @param tools   tools offered to the model
+     * @param extra   tool calls and results of the earlier rounds
+     * @param noTools whether the model must answer without calling a tool
      * @return JSON for OpenAI
      */
-    private String body(String model, ChatPrompt prompt) {
+    private String body(String model, ChatPrompt prompt, JsonArray tools, List<JsonValue> extra, boolean noTools) {
         JsonArrayBuilder input = Json.createArrayBuilder();
         for (ChatMessage message : prompt.input()) {
             input.add(Json.createObjectBuilder()
                     .add("role", message.role().name().toLowerCase(Locale.ROOT))
                     .add("content", message.content()));
         }
+        extra.forEach(input::add);
         return Json.createObjectBuilder()
                 .add("model", model)
                 .add("instructions", prompt.instructions())
+                .add("tools", tools)
+                .add("tool_choice", noTools ? "none" : "auto")
                 .add("input", input)
                 .add("store", false)
                 .add("stream", true)
@@ -186,10 +350,15 @@ public class StreamChatGptResponseUseCase implements StreamChatGptResponsePort {
      *
      * @param conversation id of the conversation
      * @param prompt       instructions, parts and agents
+     * @param tools        tools offered to the model
      * @return JSON of the event
      */
-    private String context(String conversation, ChatPrompt prompt) {
+    private String context(String conversation, ChatPrompt prompt, JsonArray tools) {
         JsonArrayBuilder parts = Json.createArrayBuilder();
+        parts.add(Json.createObjectBuilder()
+                .add("label", "tools.json")
+                .add("kind", "harness")
+                .add("chars", tools.toString().length()));
         for (PromptPart part : prompt.parts()) {
             parts.add(Json.createObjectBuilder()
                     .add("label", part.label())

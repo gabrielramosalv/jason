@@ -102,6 +102,15 @@ const cycleOf = (name: string) => (name === followed.value ? session.cycle : nul
 const scoped = computed(() => (followed.value ? session.agents.find((a) => a.name === followed.value) ?? null : null))
 const scopeLabel = computed(() => (session.cycle === null ? 'latest cycle' : `cycle ${session.cycle}`))
 
+function toolLabel(call: { name: string; arguments: string }): string {
+  try {
+    const args = Object.entries(JSON.parse(call.arguments) as Record<string, unknown>).map(([k, v]) => `${k} ${Array.isArray(v) ? v.join('/') : String(v)}`)
+    return args.length ? `${call.name} · ${args.join(', ')}` : call.name
+  } catch {
+    return call.name
+  }
+}
+
 const canSend = computed(() => !!draft.value.trim() && targets.value.length > 0 && !chat.busy)
 
 async function submit(text = draft.value) {
@@ -190,6 +199,7 @@ const needsSignIn = computed(() => (chat.chatgpt !== null || chat.chatgptError !
         <Button v-for="s in suggestions" :key="s" class="mi-chat-suggest" :disabled="!targets.length || chat.busy" @click="submit(s)">{{ s }}</Button>
       </div>
       <div v-for="(t, i) in needsSignIn ? [] : chat.turns" :key="i" class="mi-chat-turn" :class="[`mi-chat-${t.role}`, { 'mi-chat-failed': t.error }]">
+        <div v-for="(c, k) in t.tools ?? []" :key="`tool-${k}`" class="mi-chat-tool">Queried {{ toolLabel(c) }}</div>
         <div v-if="t.role === 'assistant' && !t.error && t.content" class="mi-chat-text mi-md" v-html="renderMarkdown(t.content)" />
         <ThinkingIndicator v-else-if="t.role === 'assistant' && !t.content && chat.busy && i === chat.turns.length - 1" :slow="slow" />
         <div v-else class="mi-chat-text">{{ t.content }}</div>
@@ -294,6 +304,7 @@ const needsSignIn = computed(() => (chat.chatgpt !== null || chat.chatgptError !
 .mi-chat-failed .mi-chat-text { border: 1px solid #d9534f; }
 .mi-chat-text { white-space: pre-wrap; word-break: break-word; line-height: 1.45; padding: var(--sp-8) var(--sp-12); border-radius: 8px; }
 .mi-chat-meta { font-size: 10.5px; color: var(--c-8a8f99); padding: 0 var(--sp-4); }
+.mi-chat-tool { font-size: 11px; color: var(--c-8a8f99); padding: 0 var(--sp-4); }
 .mi-chat-caret { opacity: 0.6; }
 .mi-chat-error { color: #d9534f; font-size: 11px; margin: 0 0 var(--sp-4); }
 .mi-chat-composer-wrap { padding: 0 var(--sp-12) var(--sp-8); }

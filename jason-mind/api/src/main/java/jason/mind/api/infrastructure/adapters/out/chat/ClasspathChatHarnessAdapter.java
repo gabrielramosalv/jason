@@ -1,10 +1,17 @@
 package jason.mind.api.infrastructure.adapters.out.chat;
 
 import jason.mind.api.core.domain.model.chat.HarnessPart;
+import jason.mind.api.core.domain.model.chat.ToolCatalog;
+import jason.mind.api.core.domain.model.chat.ToolDefinition;
 import jason.mind.api.core.ports.out.chat.ChatHarnessPort;
 
+import javax.json.Json;
+import javax.json.JsonException;
+import javax.json.JsonObject;
+import javax.json.JsonReader;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.StringReader;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -12,7 +19,8 @@ import java.util.List;
 
 /**
  * Adapter that reads the harness from the resources of the Mind API. The file {@code files} lists the Markdown files
- * in the order they enter the prompt. The files are read once.
+ * in the order they enter the prompt, and {@code tools.json} describes the tools offered to the model. The files are
+ * read once.
  *
  * @author Gabriel Lima
  */
@@ -23,6 +31,39 @@ public class ClasspathChatHarnessAdapter implements ChatHarnessPort {
 
     /** Files of the harness, read on the first use. */
     private volatile List<HarnessPart> parts;
+
+    /** Tools of the harness, read on the first use. */
+    private volatile ToolCatalog tools;
+
+    @Override
+    public ToolCatalog tools() {
+        ToolCatalog read = this.tools;
+        if (read == null) {
+            read = this.readTools();
+            this.tools = read;
+        }
+        return read;
+    }
+
+    /**
+     * Reads the description of the tools.
+     *
+     * @return the tools and their namespace
+     */
+    private ToolCatalog readTools() {
+        JsonObject json;
+        try (JsonReader reader = Json.createReader(new StringReader(this.resource("tools.json")))) {
+            json = reader.readObject();
+        } catch (JsonException | IllegalStateException e) {
+            throw new IllegalStateException("The harness file tools.json is not a JSON object", e);
+        }
+        List<ToolDefinition> tools = new ArrayList<>();
+        for (JsonObject tool : json.getJsonArray("tools").getValuesAs(JsonObject.class)) {
+            tools.add(new ToolDefinition(tool.getString("name"), tool.getString("description"),
+                    tool.getJsonObject("parameters").toString()));
+        }
+        return new ToolCatalog(json.getString("namespace"), json.getString("description"), tools);
+    }
 
     @Override
     public List<HarnessPart> parts() {

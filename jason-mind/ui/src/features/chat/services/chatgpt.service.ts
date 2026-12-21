@@ -26,6 +26,12 @@ export interface ChatGptQuestion {
   targets: { agent: string; cycle: number | null }[]
 }
 
+/** Consulta ao Mind API que o modelo pediu, no evento `mind.tool`. */
+export interface ChatGptToolCall {
+  name: string
+  arguments: string
+}
+
 /** O que o Mind API mandou ao modelo, no evento `mind.context` que abre a resposta. */
 export interface ChatGptSentContext {
   conversationId: string
@@ -78,6 +84,7 @@ export const chatGptService = {
     body: ChatGptQuestion,
     onToken: (text: string) => void,
     onContext: (context: ChatGptSentContext) => void,
+    onTool: (call: ChatGptToolCall) => void,
     signal?: AbortSignal,
   ): Promise<ChatStats> {
     const started = performance.now()
@@ -100,6 +107,10 @@ export const chatGptService = {
         onContext(JSON.parse(data) as ChatGptSentContext)
         return
       }
+      if (event === 'mind.tool') {
+        onTool(JSON.parse(data) as ChatGptToolCall)
+        return
+      }
       const json = JSON.parse(data) as {
         delta?: string
         response?: { usage?: { input_tokens?: number; output_tokens?: number }; error?: { code?: string; message?: string }; incomplete_details?: { reason?: string } }
@@ -109,7 +120,12 @@ export const chatGptService = {
       }
       if (event === 'response.output_text.delta' && json.delta) onToken(json.delta)
       else if (event === 'response.completed') {
-        stats = { totalMs: Math.round(performance.now() - started), evalCount: json.response?.usage?.output_tokens ?? 0, promptEvalCount: json.response?.usage?.input_tokens ?? 0 }
+        const previous: ChatStats | null = stats
+        stats = {
+          totalMs: Math.round(performance.now() - started),
+          evalCount: (previous?.evalCount ?? 0) + (json.response?.usage?.output_tokens ?? 0),
+          promptEvalCount: (previous?.promptEvalCount ?? 0) + (json.response?.usage?.input_tokens ?? 0),
+        }
       } else if (event === 'response.failed') {
         const e = json.response?.error
         throw new Error(explain(e?.code, e?.message, 200))

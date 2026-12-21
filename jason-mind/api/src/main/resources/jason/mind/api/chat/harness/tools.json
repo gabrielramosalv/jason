@@ -1,0 +1,209 @@
+{
+  "namespace": "mind",
+  "description": "Consulta o histórico de execução do SMA Jason inspecionado pelo Mind Inspector: agentes, ciclos, estado mental, raciocínio, mensagens, console, planos e código. Só leitura.",
+  "tools": [
+    {
+      "name": "list_agents",
+      "description": "Lista o SMA e seus agentes, com o ciclo mais recente de cada um. Use para saber quais agentes existem antes de consultar um deles.",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_agent_state",
+      "description": "Estado mental completo de um agente num ciclo, no mesmo formato do estado enviado nas instruções: crenças com origem, intenções com a pilha e o plano do topo, eventos pendentes e o porquê do ciclo (passos do raciocínio, candidatos e termo do contexto que falhou). Use para detalhar um ciclo, comparar ciclos ou ver um agente que não veio nas instruções. Sem cycle, devolve o ciclo mais recente.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "agent": {
+            "type": "string",
+            "description": "Nome do agente."
+          },
+          "cycle": {
+            "type": "integer",
+            "description": "Número do ciclo. Omita para o mais recente."
+          }
+        },
+        "required": ["agent"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_cycles",
+      "description": "Lista os ciclos guardados de um agente, com um resumo de cada um. Use para achar a janela de ciclos disponível ou ciclos com atividade num intervalo.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "agent": {
+            "type": "string",
+            "description": "Nome do agente."
+          },
+          "from": {
+            "type": "integer",
+            "description": "Primeiro ciclo do intervalo."
+          },
+          "to": {
+            "type": "integer",
+            "description": "Último ciclo do intervalo."
+          }
+        },
+        "required": ["agent"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_cycle_reasoning",
+      "description": "Passos do raciocínio de um agente num ciclo, em ordem: perceber o ambiente, ler mensagens, selecionar evento, selecionar plano (com os candidatos e o veredito de cada termo do contexto), selecionar intenção, executar e limpar. Use para explicar por que um plano foi ou não escolhido.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "agent": {
+            "type": "string",
+            "description": "Nome do agente."
+          },
+          "cycle": {
+            "type": "integer",
+            "description": "Número do ciclo."
+          }
+        },
+        "required": ["agent", "cycle"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "search_history",
+      "description": "Procura no histórico de um agente as crenças, intenções, eventos, mensagens e ações cujo texto contém o termo, com o ciclo em que cada um apareceu e o id da entidade. Use quando a pergunta disser 'quando', 'desde quando' ou 'em que ciclo'.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "agent": {
+            "type": "string",
+            "description": "Nome do agente."
+          },
+          "text": {
+            "type": "string",
+            "description": "Termo procurado, por exemplo gold(12,7) ou !handle."
+          },
+          "types": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["belief", "intention", "event", "message", "action"]
+            },
+            "description": "Tipos de entidade a manter. Omita para todos."
+          },
+          "from": {
+            "type": "integer",
+            "description": "Primeiro ciclo do intervalo."
+          },
+          "to": {
+            "type": "integer",
+            "description": "Último ciclo do intervalo."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Máximo de resultados."
+          }
+        },
+        "required": ["agent", "text"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_entity_lifecycle",
+      "description": "Ciclo de vida de uma entidade (crença, intenção, evento ou ação) pelo id: quando foi criada, o que a mudou e quando acabou, com a causa de cada passo. Use para 'por que essa crença sumiu' ou 'o que aconteceu com essa intenção'. O id vem do estado ou de search_history.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "agent": {
+            "type": "string",
+            "description": "Nome do agente."
+          },
+          "id": {
+            "type": "string",
+            "description": "Id da entidade, por exemplo i488 ou e12."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Máximo de passos."
+          },
+          "order": {
+            "type": "string",
+            "enum": ["asc", "desc"],
+            "description": "asc do mais antigo, desc do mais novo."
+          }
+        },
+        "required": ["agent", "id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_plans",
+      "description": "Biblioteca de planos de um agente, com gatilho, contexto e corpo de cada plano. Use para ver planos que não aparecem no estado ou sugerir uma mudança no código.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "agent": {
+            "type": "string",
+            "description": "Nome do agente."
+          }
+        },
+        "required": ["agent"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_source",
+      "description": "Código-fonte AgentSpeak (.asl) de um agente. Use para citar ou corrigir o programa.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "agent": {
+            "type": "string",
+            "description": "Nome do agente."
+          }
+        },
+        "required": ["agent"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_messages",
+      "description": "Mensagens trocadas entre agentes, das mais recentes, com remetente, destinatário, performativa e conteúdo. Use para perguntas de comunicação.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "agent": {
+            "type": "string",
+            "description": "Mantém só as mensagens que envolvem este agente. Omita para todas."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Máximo de mensagens."
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_console",
+      "description": "Linhas do console do SMA (saída de .print e erros), das mais recentes. Use para ver o que os agentes imprimiram ou erros de execução.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "agent": {
+            "type": "string",
+            "description": "Mantém só as linhas deste agente. Omita para todas."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Máximo de linhas."
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  ]
+}

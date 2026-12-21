@@ -12,6 +12,8 @@ export interface ChatTurn {
   /** Só nas respostas: os agentes cujo estado foi junto e as medidas da chamada. */
   agents?: string[]
   stats?: { totalMs: number; evalCount: number; promptEvalCount: number }
+  /** Consultas ao Mind API que o modelo fez para responder, na ordem. */
+  tools?: { name: string; arguments: string }[]
   error?: boolean
 }
 
@@ -172,6 +174,7 @@ export const useChatStore = defineStore('chat', () => {
           answer.agents = sent.agents
           context.value = { agents: sent.agents, system: sent.instructions, parts: sent.parts, historyMessages: sent.historyMessages }
         },
+        (call) => (answer.tools = [...(answer.tools ?? []), call]),
         controller.signal,
       )
       if (context.value) context.value.stats = answer.stats
