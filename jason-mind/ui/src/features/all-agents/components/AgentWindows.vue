@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ChatPanel from '@/features/chat/components/ChatPanel.vue'
+import ChatActions from '@/features/chat/components/ChatActions.vue'
 import { computed, reactive } from 'vue'
 import ConsoleActions from '@/features/console/components/ConsoleActions.vue'
 import ConsolePanel from '@/features/console/components/ConsolePanel.vue'
@@ -40,6 +42,7 @@ const events = computed(() => inspector.state?.events?.length ?? null)
     <template #actions-code><SourceActions /></template>
     <template #actions-console><ConsoleActions /></template>
     <template #actions-msgs><MessagesActions /></template>
+    <template #actions-chat><ChatActions /></template>
     <template #body-code><SourcePanel /></template>
     <template #body-int><IntentionsPanel /></template>
     <template #body-ev><EventsPanel /></template>
@@ -47,6 +50,7 @@ const events = computed(() => inspector.state?.events?.length ?? null)
     <template #body-console><ConsolePanel /></template>
     <template #body-msgs><MessagesPanel /></template>
     <template #body-reason><ReasoningPanel /></template>
+    <template #body-chat><ChatPanel /></template>
   </FloatingHost>
 </template>
 

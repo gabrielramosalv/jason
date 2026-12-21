@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import ChatPanel from '@/features/chat/components/ChatPanel.vue'
+import ChatActions from '@/features/chat/components/ChatActions.vue'
+import ChatSideColumn from '@/features/chat/components/ChatSideColumn.vue'
 import { computed, reactive, ref } from 'vue'
 import AllAgentsView from '@/features/all-agents/components/AllAgentsView.vue'
 import ConsoleActions from'@/features/console/components/ConsoleActions.vue'
@@ -94,6 +97,7 @@ function resizeDock(e: PointerEvent) {
             <template #actions-code><SourceActions /></template>
             <template #actions-console><ConsoleActions /></template>
             <template #actions-msgs><MessagesActions /></template>
+            <template #actions-chat><ChatActions /></template>
             <template #body-code><SourcePanel /></template>
             <template #body-int><IntentionsPanel /></template>
             <template #body-ev><EventsPanel /></template>
@@ -101,6 +105,7 @@ function resizeDock(e: PointerEvent) {
             <template #body-console><ConsolePanel /></template>
             <template #body-msgs><MessagesPanel /></template>
             <template #body-reason><ReasoningPanel /></template>
+            <template #body-chat><ChatPanel /></template>
           </FloatingHost>
         </div>
         <template v-if="layout.timelineTree">
@@ -113,6 +118,7 @@ function resizeDock(e: PointerEvent) {
               <template #actions-code><SourceActions /></template>
               <template #actions-console><ConsoleActions /></template>
               <template #actions-msgs><MessagesActions /></template>
+              <template #actions-chat><ChatActions /></template>
               <template #body-code><SourcePanel /></template>
               <template #body-int><IntentionsPanel /></template>
               <template #body-ev><EventsPanel /></template>
@@ -120,6 +126,7 @@ function resizeDock(e: PointerEvent) {
               <template #body-console><ConsolePanel /></template>
               <template #body-msgs><MessagesPanel /></template>
               <template #body-reason><ReasoningPanel /></template>
+              <template #body-chat><ChatPanel /></template>
             </DockHost>
           </div>
         </template>
@@ -131,6 +138,7 @@ function resizeDock(e: PointerEvent) {
         <template #actions-code><SourceActions /></template>
         <template #actions-console><ConsoleActions /></template>
         <template #actions-msgs><MessagesActions /></template>
+        <template #actions-chat><ChatActions /></template>
         <template #body-code><SourcePanel /></template>
         <template #body-int><IntentionsPanel /></template>
         <template #body-ev><EventsPanel /></template>
@@ -138,9 +146,11 @@ function resizeDock(e: PointerEvent) {
         <template #body-console><ConsolePanel /></template>
         <template #body-msgs><MessagesPanel /></template>
         <template #body-reason><ReasoningPanel /></template>
+        <template #body-chat><ChatPanel /></template>
       </DockHost>
     </template>
   </div>
+  <ChatSideColumn v-if="timeline && layout.chatSide && !session.overview && !session.allAgents" />
 </template>
 
 <style scoped>

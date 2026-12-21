@@ -48,6 +48,7 @@ const SIZE: Record<PanelKey, { w: number; h: number }> = {
   msgs: { w: 560, h: 260 },
   reason: { w: 700, h: 260 },
   activity: { w: 300, h: 420 },
+  chat: { w: 420, h: 460 },
 }
 const EDGE = 4
 

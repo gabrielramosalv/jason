@@ -17,9 +17,10 @@ export const PANELS: Record<PanelKey, PanelMeta> = {
   reason: { title: 'Reasoning', icon: 'reasoning', rail: 'Reasoning' },
   msgs: { title: 'Messages', icon: 'panel-messages', rail: 'Messages' },
   console: { title: 'Console', icon: 'console', rail: 'Console' },
+  chat: { title: 'Chat', icon: 'sparkle', rail: 'Chat with the agent' },
   /** Só existe no "All agents"; não entra no dock nem na barra da visão do agente. */
   activity: { title: 'Activity', icon: 'activity', rail: 'Activity' },
 }
 
 /** Ordem dos botões na barra lateral direita. */
-export const RAIL_ORDER: PanelKey[] = ['code', 'bel', 'int', 'ev', 'reason', 'msgs', 'console']
+export const RAIL_ORDER: PanelKey[] = ['code', 'bel', 'int', 'ev', 'reason', 'msgs', 'console', 'chat']

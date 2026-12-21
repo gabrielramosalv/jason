@@ -2,7 +2,7 @@
  * Árvore de divisões do layout (como nos editores modernos). Uma folha é um painel ou um grupo de abas;
  * um nó interno divide o espaço em linha (`h`) ou em coluna (`v`), com pesos relativos.
  */
-export type PanelKey = 'code' | 'int' | 'ev' | 'bel' | 'console' | 'msgs' | 'reason' | 'activity'
+export type PanelKey = 'code' | 'int' | 'ev' | 'bel' | 'console' | 'msgs' | 'reason' | 'activity' | 'chat'
 
 export interface Leaf {
   /** Painel ativo da folha. */
@@ -21,7 +21,7 @@ export type DockNode = Leaf | Split
 
 export const isLeaf = (n: DockNode): n is Leaf => 'k' in n
 
-export const PANEL_KEYS: PanelKey[] = ['code', 'int', 'ev', 'bel', 'console', 'msgs', 'reason']
+export const PANEL_KEYS: PanelKey[] = ['code', 'int', 'ev', 'bel', 'console', 'msgs', 'reason', 'chat']
 
 /** Disposição inicial: código, intenções (com Events em aba) e crenças em cima; Reasoning (a aba inicial), Console e Messages em abas embaixo. */
 export function defaultTree(): DockNode {
@@ -46,7 +46,7 @@ export const bottomPanels = (): DockNode => ({ k: 'console', t: ['console', 'rea
 export const DEFAULT_HIDDEN: PanelKey[] = []
 
 /** Onde um painel reaparece quando é mostrado de novo: ao lado de um irmão, em aba, ou na borda. */
-export const DEFAULT_PLACE: Record<PanelKey, { sib?: PanelKey; side?: 'tab' | 'left' | 'right'; root?: 'bottom' }> = {
+export const DEFAULT_PLACE: Record<PanelKey, { sib?: PanelKey; side?: 'tab' | 'left' | 'right'; root?: 'bottom' | 'right' }> = {
   reason: { sib: 'console', side: 'tab' },
   msgs: { sib: 'console', side: 'tab' },
   bel: { sib: 'int', side: 'right' },
@@ -55,6 +55,7 @@ export const DEFAULT_PLACE: Record<PanelKey, { sib?: PanelKey; side?: 'tab' | 'l
   code: { sib: 'int', side: 'left' },
   console: { root: 'bottom' },
   activity: { root: 'bottom' },
+  chat: { root: 'right' },
 }
 
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T

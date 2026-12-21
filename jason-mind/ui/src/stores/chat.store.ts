@@ -1,0 +1,154 @@
+import { reactive, ref, watch } from 'vue'
+import { defineStore } from 'pinia'
+import { buildSystemMessage } from '@/features/chat/domain/harness'
+import { ollamaService } from '@/features/chat/services/ollama.service'
+import type { ChatMessage, OllamaModel } from '@/features/chat/services/ollama.service'
+import { chatContextService } from '@/features/chat/services/chat-context.service'
+
+const KEY = 'mind-ui.chat'
+const HISTORY_LIMIT = 12
+
+export interface ChatTurn {
+  role: 'user' | 'assistant'
+  content: string
+  /** Só nas respostas: os agentes cujo estado foi junto e as medidas da chamada. */
+  agents?: string[]
+  stats?: { totalMs: number; evalCount: number; promptEvalCount: number }
+  error?: boolean
+}
+
+export interface ContextPart {
+  label: string
+  chars: number
+  /** Agrupa as partes na janela de contexto: harness, estado de um agente, conversa ou pergunta. */
+  kind: 'harness' | 'state' | 'history' | 'question'
+}
+
+export interface ChatContext {
+  agents: string[]
+  glossary: string[]
+  system: string
+  parts: ContextPart[]
+  historyMessages: number
+  /** Medidas reais do Ollama para esta chamada, quando ela termina. */
+  stats?: { totalMs: number; evalCount: number; promptEvalCount: number }
+}
+
+/** Um agente da pergunta e o ciclo do estado dele (nulo = o mais novo). */
+export interface ChatTarget {
+  agent: string
+  cycle: number | null
+}
+
+function load(): { baseUrl: string; model: string; numCtx: number; temperature: number } {
+  const fallback = { baseUrl: 'http://127.0.0.1:11434', model: 'ministral-3:8b', numCtx: 16384, temperature: 0 }
+  try {
+    return { ...fallback, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }
+  } catch {
+    return fallback
+  }
+}
+
+/** Chat com o LLM sobre o estado mental de um ou mais agentes: a cada pergunta vai o estado de cada um, no formato Mind State v1. */
+/** A linha do "Resumo" do bloco de um agente que descreve a intenção ativa, para o índice dos agentes. */
+function summaryLine(doc: string): string {
+  const line = doc.split('\n').find((l) => l.startsWith('- Intenção `') || l.startsWith('- Intenções'))
+  return line ? line.replace(/^- /, '') : 'sem intenção ativa'
+}
+
+export const useChatStore = defineStore('chat', () => {
+  const saved = load()
+  const baseUrl = ref(saved.baseUrl)
+  const model = ref(saved.model)
+  const numCtx = ref(saved.numCtx)
+  const temperature = ref(saved.temperature)
+  const models = ref<OllamaModel[]>([])
+  const modelsError = ref<string | null>(null)
+  /** Agentes escolhidos no "+" do chat; nulo acompanha o agente em foco da UI. */
+  const agents = ref<string[] | null>(null)
+  /** Uma conversa só, mesmo com vários agentes. */
+  const turns = reactive<ChatTurn[]>([])
+  const context = ref<ChatContext | null>(null)
+  const busy = ref(false)
+  const showSettings = ref(false)
+  let controller: AbortController | null = null
+
+  watch([baseUrl, model, numCtx, temperature], () => localStorage.setItem(KEY, JSON.stringify({ baseUrl: baseUrl.value, model: model.value, numCtx: numCtx.value, temperature: temperature.value })))
+
+  async function refreshModels() {
+    try {
+      models.value = await ollamaService.models(baseUrl.value)
+      modelsError.value = null
+      if (models.value.length && !models.value.some((m) => m.name === model.value)) model.value = models.value[0]!.name
+    } catch (cause) {
+      models.value = []
+      modelsError.value = cause instanceof Error ? cause.message : 'Falha ao listar os modelos.'
+    }
+  }
+
+  function clear() {
+    turns.splice(0, turns.length)
+    context.value = null
+  }
+
+  function stop() {
+    controller?.abort()
+  }
+
+  /** Envia a pergunta com o estado de cada agente de `targets`, cada um no ciclo pedido. */
+  async function send(targets: ChatTarget[], question: string) {
+    const text = question.trim()
+    if (!text || !targets.length || busy.value) return
+    turns.push({ role: 'user', content: text, agents: targets.map((t) => t.agent) })
+    const answer: ChatTurn = reactive({ role: 'assistant', content: '' })
+    turns.push(answer)
+    busy.value = true
+    controller = new AbortController()
+    try {
+      const documents = await Promise.all(
+        targets.map(async ({ agent, cycle }) => {
+          const res = await chatContextService.find(agent, cycle)
+          if (!res.data || res.data.cycle === null) throw new Error(`O Mind API não devolveu o contexto de ${agent}.`)
+          return { agent, cycle: res.data.cycle, text: res.data.text }
+        }),
+      )
+      const names = documents.map((d) => d.agent)
+      const index = documents.map((d) => `- ${d.agent} (ciclo ${d.cycle}): ${summaryLine(d.text)}`).join('\n')
+      const document =
+        documents.length > 1
+          ? `Esta pergunta traz o estado de ${documents.length} agentes: ${documents.map((d) => `${d.agent} (ciclo ${d.cycle})`).join(', ')}. Há um bloco "ESTADO MENTAL" por agente, separados por "=====".\n\nÍndice dos agentes:\n${index}\n\n=====\n\n${documents.map((d) => d.text).join('\n\n=====\n\n')}`
+          : documents[0]!.text
+      const userText = names.length > 1 ? `${text}\n\n(Agentes selecionados: ${names.join(', ')}. Se a pergunta não nomear um agente, responda para cada um, com uma seção por agente.)` : text
+      const history = turns.slice(0, -2).filter((t) => !t.error && t.content).slice(-HISTORY_LIMIT)
+      const harness = buildSystemMessage(document, [...history.map((t) => t.content), text].join('\n'))
+      const messages: ChatMessage[] = [{ role: 'system', content: harness.system }, ...history.map((t) => ({ role: t.role, content: t.content })), { role: 'user', content: userText }]
+      context.value = {
+        agents: targets.map((t) => t.agent),
+        glossary: harness.glossary,
+        system: harness.system,
+        parts: [
+          ...harness.parts.map((p) => ({ label: p.label, chars: p.text.length, kind: 'harness' as const })),
+          ...documents.map((d) => ({ label: `${d.agent} · ciclo ${d.cycle}`, chars: d.text.length, kind: 'state' as const })),
+          { label: `Conversa (${history.length} mensagens)`, chars: history.reduce((n, t) => n + t.content.length, 0), kind: 'history' as const },
+          { label: 'Pergunta', chars: userText.length, kind: 'question' as const },
+        ],
+        historyMessages: history.length,
+      }
+      answer.agents = targets.map((t) => t.agent)
+      answer.stats = await ollamaService.chat(baseUrl.value, { model: model.value, messages, numCtx: numCtx.value, temperature: temperature.value }, (t) => (answer.content += t), controller.signal)
+      if (context.value) context.value.stats = answer.stats
+    } catch (cause) {
+      if (cause instanceof DOMException && cause.name === 'AbortError') {
+        if (!answer.content) answer.content = '(interrompido)'
+      } else {
+        answer.error = true
+        answer.content = `${answer.content}${answer.content ? '\n\n' : ''}Falha: ${cause instanceof Error ? cause.message : 'erro desconhecido'}`
+      }
+    } finally {
+      busy.value = false
+      controller = null
+    }
+  }
+
+  return { baseUrl, model, numCtx, temperature, models, modelsError, agents, turns, context, busy, showSettings, refreshModels, clear, stop, send }
+})

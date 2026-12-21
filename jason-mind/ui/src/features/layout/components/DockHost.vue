@@ -64,7 +64,7 @@ const tabsOf = (leaf: { k: PanelKey; t?: PanelKey[] }) => leaf.t ?? [leaf.k]
       v-for="{ leaf, rect } in arrangement.leaves"
       :key="tabsOf(leaf).join('+')"
       class="mi-panel mi-card"
-      :class="leaf.k === 'console' || leaf.k === 'msgs' || leaf.k === 'reason' ? 'mi-dock' : ''"
+      :class="leaf.k === 'console' || leaf.k === 'msgs' || leaf.k === 'reason' || leaf.k === 'chat' ? 'mi-dock' : ''"
       :data-k="leaf.k"
       :aria-label="PANELS[leaf.k].title"
       :style="leafStyle(rect)"

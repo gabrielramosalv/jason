@@ -6,6 +6,10 @@ export interface IconDef {
 }
 
 export const ICONS = {
+  'sparkle': { viewBox: '0 0 14 14', width: 14, body: `<g stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M5.5 1.5C5.9 4.4 6.6 5.1 9.5 5.5C6.6 5.9 5.9 6.6 5.5 9.5C5.1 6.6 4.4 5.9 1.5 5.5C4.4 5.1 5.1 4.4 5.5 1.5Z"/><path d="M10.6 8.6C10.8 10.2 11.1 10.5 12.7 10.7C11.1 10.9 10.8 11.2 10.6 12.8C10.4 11.2 10.1 10.9 8.5 10.7C10.1 10.5 10.4 10.2 10.6 8.6Z"/></g>` },
+  'send-plane': { viewBox: '0 0 14 14', width: 14, body: `<g stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M12.5 1.5L1.5 6l4 1.8L7.3 12.5z"/><path d="M12.5 1.5L5.5 7.8"/></g>` },
+  'stop-square': { viewBox: '0 0 14 14', width: 14, body: `<rect x="3.5" y="3.5" width="7" height="7" rx="1.2" stroke="currentColor" stroke-width="1.4" fill="currentColor" fill-opacity="0.25"/>` },
+  'arrow-up': { viewBox: '0 0 14 14', width: 14, body: `<g stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M7 11.5V2.5"/><path d="M3 6.5L7 2.5l4 4"/></g>` },
   'agents': { viewBox: '0 0 14 14', width: 14, body: `<g stroke="currentColor" stroke-width="1.3" fill="none"><circle cx="7" cy="7" r="5.5"></circle><ellipse cx="9.1" cy="5.5" rx="1.6" ry="2.2" transform="rotate(-35 9.1 5.5)" fill="currentColor" stroke="none"></ellipse></g>` },
   'cycle': { viewBox: '0 0 14 14', width: 11, body: `<g stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7a5 5 0 0 1-8.6 3.5M2 7a5 5 0 0 1 8.6-3.5"></path><path d="M11.2 1.8v2.6H8.6M2.8 12.2V9.6h2.6"></path></g>` },
   'chevron-down': { viewBox: '0 0 14 14', width: 14, body: `<path d="M3.5 5.5L7 9l3.5-3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"></path>` },
@@ -61,6 +65,7 @@ export const ICONS = {
   'play': { viewBox: '0 0 14 14', width: 12, body: `<path d="M4.6 3.3v7.4l6.2-3.7z" fill="currentColor" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"></path>` },
   'pause': { viewBox: '0 0 14 14', width: 12, body: `<g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4.5 2.5v9M9.5 2.5v9"></path></g>` },
   'goal-link': { viewBox: '0 0 14 14', width: 12, body: `<g stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 1.5V8a2 2 0 0 0 2 2h6"></path></g>` },
+  'trash-simple': { viewBox: '0 0 14 14', width: 14, body: `<g stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M1.8 3.8h10.4M5.2 3.8V1.8h3.6v2M3 3.8l.7 8.4h6.6l.7-8.4"/></g>` },
   'trash': { viewBox: '0 0 14 14', width: 12, body: `<g stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M2.5 3.5h9M5.5 3.5V2h3v1.5M3.5 3.5l.6 8.5h5.8l.6-8.5M5.8 6v3.5M8.2 6v3.5"/></g>` },
   'feedback': { viewBox: '0 0 14 14', width: 15, body: `<g stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M2 5.2h2.6L10 2.4v8.4L4.6 8H2z"/><path d="M3.4 8l.8 3.6h1.6L5.2 8.3"/><path d="M11.8 5.2a2 2 0 0 1 0 2.8"/></g>` },
   'info': { viewBox: '0 0 14 14', width: 12, body: `<g stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" fill="none"><circle cx="7" cy="7" r="5.2"/><path d="M7 6.4v3.4M7 4.3v.1"/></g>` },

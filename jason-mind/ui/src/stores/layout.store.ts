@@ -21,7 +21,7 @@ import type { DockNode, DropSide, Leaf, PanelKey } from '@/features/layout/domai
 export type ViewMode = 'cycle' | 'timeline'
 export type Theme = 'light' | 'dark'
 
-const LAYOUT_KEY = 'mind-inspector:agent-layout:v8'
+const LAYOUT_KEY = 'mind-inspector:agent-layout:v10'
 const THEME_KEY = 'mind-inspector:theme'
 const MOTION_KEY = 'mind-inspector:reduce-motion'
 
@@ -40,6 +40,7 @@ interface Persisted {
   agentsOpen: boolean
   agentsWidth: number
   varsWidth: number
+  chatWidth: number
 }
 
 const onlyFloating = (leaves: Leaf[]): Leaf[] =>
@@ -52,7 +53,7 @@ const onlyFloating = (leaves: Leaf[]): Leaf[] =>
 function initial(): Persisted {
   let tree = defaultTree()
   for (const key of DEFAULT_HIDDEN) tree = removeLeaf(tree, key) ?? tree
-  return { tree, floating: floatingPanels(), bottomTree: bottomPanels(), timelineHeight: 260, agentsOpen: true, agentsWidth: 200, varsWidth: 200 }
+  return { tree, floating: floatingPanels(), bottomTree: bottomPanels(), timelineHeight: 260, agentsOpen: true, agentsWidth: 200, varsWidth: 200, chatWidth: 380 }
 }
 
 function load(): Persisted {
@@ -78,12 +79,15 @@ export const useLayoutStore = defineStore('layout', () => {
   const agentsOpen = ref(saved.agentsOpen)
   const agentsWidth = ref(saved.agentsWidth)
   const varsWidth = ref(saved.varsWidth)
+  /** Coluna do chat na Timeline e no "All agents" (na visão do agente o chat é uma folha da árvore). */
+  const chatSide = ref(false)
+  const chatWidth = ref(saved.chatWidth)
   const view = ref<ViewMode>('cycle')
   /** Sobe a cada reset: quem guarda posições locais (as janelas flutuantes) descarta as suas. */
   const resetCount = ref(0)
   const theme = ref<Theme>((localStorage.getItem(THEME_KEY) as Theme | null) ?? 'dark')
 
-  watch([tree, floating, timelineTree, timelineHeight, agentsOpen, agentsWidth, varsWidth], () => localStorage.setItem(LAYOUT_KEY, JSON.stringify({ tree: tree.value, floating: floating.value, bottomTree: timelineTree.value, timelineHeight: timelineHeight.value, agentsOpen: agentsOpen.value, agentsWidth: agentsWidth.value, varsWidth: varsWidth.value })), { deep: true })
+  watch([tree, floating, timelineTree, timelineHeight, agentsOpen, agentsWidth, varsWidth, chatWidth], () => localStorage.setItem(LAYOUT_KEY, JSON.stringify({ chatWidth: chatWidth.value, tree: tree.value, floating: floating.value, bottomTree: timelineTree.value, timelineHeight: timelineHeight.value, agentsOpen: agentsOpen.value, agentsWidth: agentsWidth.value, varsWidth: varsWidth.value })), { deep: true })
   watch(theme, (value) => localStorage.setItem(THEME_KEY, value))
   const reduceMotion = ref(loadReduceMotion())
   function toggleReduceMotion() {
@@ -98,13 +102,17 @@ export const useLayoutStore = defineStore('layout', () => {
 
   /** Painéis à vista na visão atual: os ancorados (ciclo) ou as janelas flutuantes (Timeline). */
   const visible = computed(() => {
-    const on = new Set(timeline.value ? [...floating.value.flatMap((l) => l.t ?? [l.k]), ...leavesOf(timelineTree.value)] : leavesOf(tree.value))
+    const on = new Set(timeline.value ? [...floating.value.flatMap((l) => l.t ?? [l.k]), ...leavesOf(timelineTree.value), ...(chatSide.value ? ['chat' as PanelKey] : [])] : leavesOf(tree.value))
     return Object.fromEntries(PANEL_KEYS.map((k) => [k, on.has(k)])) as Record<PanelKey, boolean>
   })
 
   function show(key: PanelKey) {
     if (visible.value[key]) return
     if (timeline.value) {
+      if (key === 'chat') {
+        chatSide.value = true
+        return
+      }
       if (FLOATING_KEYS.includes(key)) {
         floating.value = [...floating.value, { k: key }]
         return
@@ -118,6 +126,10 @@ export const useLayoutStore = defineStore('layout', () => {
   }
 
   function hide(key: PanelKey) {
+    if (key === 'chat' && timeline.value) {
+      chatSide.value = false
+      return
+    }
     if (!timeline.value) {
       tree.value = removeLeaf(tree.value, key)
       return
@@ -172,6 +184,8 @@ export const useLayoutStore = defineStore('layout', () => {
     timelineHeight.value = fresh.timelineHeight
     agentsWidth.value = fresh.agentsWidth
     varsWidth.value = fresh.varsWidth
+    chatWidth.value = fresh.chatWidth
+    chatSide.value = false
     resetCount.value++
   }
 
@@ -179,5 +193,5 @@ export const useLayoutStore = defineStore('layout', () => {
     theme.value = theme.value === 'dark' ? 'light' : 'dark'
   }
 
-  return { tree, floating, timelineTree, timelineHeight, agentsOpen, agentsWidth, varsWidth, view, resetCount, theme, reduceMotion, toggleReduceMotion, resetWindows, visible, show, hide, toggle, activate, move, moveBetweenPanels, resize, reset, toggleTheme }
+  return { tree, floating, timelineTree, timelineHeight, agentsOpen, agentsWidth, varsWidth, chatSide, chatWidth, view, resetCount, theme, reduceMotion, toggleReduceMotion, resetWindows, visible, show, hide, toggle, activate, move, moveBetweenPanels, resize, reset, toggleTheme }
 })

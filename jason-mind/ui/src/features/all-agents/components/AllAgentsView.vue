@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ChatSideColumn from '@/features/chat/components/ChatSideColumn.vue'
 import { nextTick, computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue'
 import type { StepChip } from '../domain/step-chip'
 import AgentSwitcher from '@/features/agents/components/AgentSwitcher.vue'
@@ -1402,6 +1403,7 @@ onBeforeUnmount(() => {
           <template #actions-console><ConsoleActions /></template>
           <template #actions-code><SourceActions /></template>
           <template #actions-msgs><MessagesActions /></template>
+          <template #actions-chat><ChatActions /></template>
           <template #body-code><SourcePanel /></template>
           <template #body-msgs><MessagesPanel /></template>
           <template #body-reason><ReasoningPanel /></template>
@@ -1417,10 +1419,12 @@ onBeforeUnmount(() => {
       </div>
     </template>
     </div>
+    <ChatSideColumn v-if="layout.chatSide" />
     <aside class="mi-rail mi-rail-r" aria-label="Sidebar">
       <IconButton v-for="key in DOCK_KEYS" :key="key" :icon="PANELS[key].icon" :label="key === 'console' ? 'Console (all agents)' : PANELS[key].title" :selected="!dock.hidden.includes(key)" :pressed="!dock.hidden.includes(key)" @click="dock.toggle(key)" />
+      <IconButton icon="sparkle" :label="PANELS.chat.rail" :selected="layout.chatSide" :pressed="layout.chatSide" @click="layout.chatSide = !layout.chatSide" />
       <div v-if="selected" style="width: 20px; height: 1px; background: var(--c-e6e8ec, #e6e8ec); margin: var(--sp-2) 0" />
-      <IconButton v-for="key in selected ? RAIL_ORDER : []" :key="key" :icon="key === 'code' ? 'rail-code' : key === 'reason' ? 'rail-reasoning' : PANELS[key].icon" :label="PANELS[key].rail" :selected="isOpen(key)" :pressed="isOpen(key)" @click="togglePanel(key)" />
+      <IconButton v-for="key in selected ? RAIL_ORDER.filter((k) => k !== 'chat') : []" :key="key" :icon="key === 'code' ? 'rail-code' : key === 'reason' ? 'rail-reasoning' : PANELS[key].icon" :label="PANELS[key].rail" :selected="isOpen(key)" :pressed="isOpen(key)" @click="togglePanel(key)" />
       <IconButton icon="reset-layout" label="Reset layout" style="margin-top: auto" @click="resetLayout" />
     </aside>
   </div>
