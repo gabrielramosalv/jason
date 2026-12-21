@@ -8,6 +8,8 @@ import jason.mind.api.core.application.chatgpt.DisconnectChatGptUseCase;
 import jason.mind.api.core.application.chatgpt.FindChatGptStatusUseCase;
 import jason.mind.api.core.application.chatgpt.ListChatGptModelsUseCase;
 import jason.mind.api.core.application.chatgpt.StreamChatGptResponseUseCase;
+import jason.mind.api.core.domain.service.chat.ChatPromptDomainService;
+import jason.mind.api.infrastructure.adapters.out.chat.ClasspathChatHarnessAdapter;
 import jason.mind.api.core.ports.out.chatgpt.ChatGptApiPort;
 import jason.mind.api.core.ports.out.chatgpt.ChatGptAuthPort;
 import jason.mind.api.core.ports.out.chatgpt.ChatGptCredentialStorePort;
@@ -163,11 +165,12 @@ public record MindApiModule(List<Object> controllers, JasonCaptureRegistry captu
         ChatGptPendingSignInPort chatGptPending = new PendingSignInMemoryAdapter(clock);
         ChatGptSessionService chatGptSession = new ChatGptSessionService(chatGptStore, chatGptAuth, clock);
         FindChatGptStatusUseCase chatGptStatus = new FindChatGptStatusUseCase(chatGptStore, chatGptPending, clock);
+        FindChatContextUseCase chatContext = new FindChatContextUseCase(new FindAgentStateUseCase(historyQuery, queue),
+                new FindCycleReasoningUseCase(historyQuery, new CandidatesDomainService(), queue, new EffectsDomainService()),
+                new FindEntityLifecycleUseCase(historyQuery, new EffectsDomainService()), new FindPlansUseCase(historyQuery));
         List<Object> controllers = List.of(new MasController(new FindMasUseCase(historyQuery, mas, MIND_VERSION, jasonVersion)),
                 new AgentStateController(new FindAgentStateUseCase(historyQuery, queue)),
-                new ChatContextController(new FindChatContextUseCase(new FindAgentStateUseCase(historyQuery, queue),
-                        new FindCycleReasoningUseCase(historyQuery, new CandidatesDomainService(), queue, new EffectsDomainService()),
-                        new FindEntityLifecycleUseCase(historyQuery, new EffectsDomainService()), new FindPlansUseCase(historyQuery))),
+                new ChatContextController(chatContext),
                 new CycleController(new ListCyclesUseCase(historyQuery),
                         new FindCycleReasoningUseCase(historyQuery, new CandidatesDomainService(), queue, new EffectsDomainService())),
                 new LifecycleController(new FindEntityLifecycleUseCase(historyQuery, new EffectsDomainService())),
@@ -186,7 +189,8 @@ public record MindApiModule(List<Object> controllers, JasonCaptureRegistry captu
                 new ChatGptController(new ConnectChatGptUseCase(chatGptStore, chatGptAuth, chatGptPending,
                         new SecretGeneratorAdapter(), new BrowserLauncherAdapter(), clock), chatGptStatus,
                         new ListChatGptModelsUseCase(chatGptSession, chatGptApi),
-                        new StreamChatGptResponseUseCase(chatGptSession, chatGptApi),
+                        new StreamChatGptResponseUseCase(chatGptSession, chatGptApi, chatContext,
+                                new ClasspathChatHarnessAdapter(), new ChatPromptDomainService()),
                         new DisconnectChatGptUseCase(chatGptSession, chatGptPending, chatGptStatus),
                         new CancelChatGptSignInUseCase(chatGptPending, chatGptStatus), serverPort),
                 new ChatGptCallbackController(new CompleteChatGptSignInUseCase(chatGptStore, chatGptAuth, chatGptPending, clock)));

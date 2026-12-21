@@ -1,38 +1,48 @@
 package jason.mind.api.core.application.chatgpt;
 
 import jason.mind.api.core.application.history.InvalidQueryException;
+import jason.mind.api.core.domain.model.chat.AgentDocument;
+import jason.mind.api.core.domain.model.chat.ChatMessage;
+import jason.mind.api.core.domain.model.chat.ChatPrompt;
+import jason.mind.api.core.domain.model.chat.ChatRole;
+import jason.mind.api.core.domain.model.chat.PromptPart;
+import jason.mind.api.core.domain.service.chat.ChatPromptDomainService;
+import jason.mind.api.core.ports.in.chat.ChatContextOut;
+import jason.mind.api.core.ports.in.chat.FindChatContextIn;
+import jason.mind.api.core.ports.in.chat.FindChatContextPort;
 import jason.mind.api.core.ports.in.chatgpt.ChatGptStream;
 import jason.mind.api.core.ports.in.chatgpt.StreamChatGptResponseIn;
 import jason.mind.api.core.ports.in.chatgpt.StreamChatGptResponsePort;
+import jason.mind.api.core.ports.out.chat.ChatHarnessPort;
 import jason.mind.api.core.ports.out.chatgpt.ChatGptApiPort;
 import lombok.RequiredArgsConstructor;
 
 import javax.json.Json;
-import javax.json.JsonException;
+import javax.json.JsonArrayBuilder;
 import javax.json.JsonObject;
-import javax.json.JsonObjectBuilder;
-import javax.json.JsonReader;
-import javax.json.JsonValue;
-import java.io.StringReader;
-import java.util.Map;
-import java.util.Set;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 
 /**
- * Use case that asks a model for a response and streams it. The request is cleaned to what the ChatGPT plan route
- * accepts: it is never stored and always streamed, and the fields the route does not support are dropped.
+ * Use case that answers a question about the mental state of agents with a ChatGPT model and streams the answer. The
+ * Mind API writes the whole prompt: it reads the harness and the state of each agent, so the client sends only the
+ * question. The request is never stored and always streamed, as the ChatGPT plan route requires. Before the events of
+ * the model, the stream carries a {@code mind.context} event with the instructions and the size of each part.
  *
  * @author Gabriel Lima
  */
 @RequiredArgsConstructor
 public class StreamChatGptResponseUseCase implements StreamChatGptResponsePort {
 
-    /** Fields the route accepts. */
-    private static final Set<String> ALLOWED = Set.of("model", "input", "instructions", "tools", "tool_choice",
-            "parallel_tool_calls", "reasoning", "text", "include", "service_tier");
+    /** Name of the event that describes the prompt. */
+    public static final String CONTEXT_EVENT = "mind.context";
 
-    /** Tool types the route does not support. */
-    private static final Set<String> UNSUPPORTED_TOOLS = Set.of("image_generation", "file_search", "code_interpreter",
-            "computer_use_preview", "computer", "mcp", "tool_search");
+    /** Most agents of one question. */
+    private static final int MAX_TARGETS = 16;
+
+    /** Most previous messages sent with a question. */
+    private static final int MAX_HISTORY = 12;
 
     /** Session of the account. */
     private final ChatGptSessionService session;
@@ -40,46 +50,142 @@ public class StreamChatGptResponseUseCase implements StreamChatGptResponsePort {
     /** OpenAI API. */
     private final ChatGptApiPort api;
 
+    /** Port that builds the text of the state of an agent. */
+    private final FindChatContextPort findContext;
+
+    /** Files of the harness. */
+    private final ChatHarnessPort harness;
+
+    /** Writer of the prompt. */
+    private final ChatPromptDomainService prompts;
+
     @Override
     public ChatGptStream execute(StreamChatGptResponseIn in) {
-        String body = this.clean(in.body());
-        return this.session.withAccessToken(token -> this.api.openResponse(token, body));
+        if (in.model() == null || in.model().isBlank()) {
+            throw new InvalidQueryException("model is required");
+        }
+        if (in.question() == null || in.question().isBlank()) {
+            throw new InvalidQueryException("question is required");
+        }
+        if (in.targets() == null || in.targets().isEmpty()) {
+            throw new InvalidQueryException("at least one agent is required");
+        }
+        if (in.targets().size() > MAX_TARGETS) {
+            throw new InvalidQueryException("at most " + MAX_TARGETS + " agents are accepted");
+        }
+        ChatPrompt prompt = this.prompts.build(this.harness.parts(), this.documents(in.targets()),
+                this.history(in.history()), in.question().strip());
+        String body = this.body(in.model(), prompt);
+        String context = this.context(prompt);
+        ChatGptStream stream = this.session.withAccessToken(token -> this.api.openResponse(token, body));
+        return sink -> {
+            sink.emit(CONTEXT_EVENT, context);
+            stream.run(sink);
+        };
     }
 
     /**
-     * Validates the request and builds the body sent to OpenAI.
+     * Reads the state of each agent of the question.
      *
-     * @param raw JSON given by the client
+     * @param targets agents and cycles
+     * @return the state of each agent, in the given order
+     */
+    private List<AgentDocument> documents(List<StreamChatGptResponseIn.TargetIn> targets) {
+        List<AgentDocument> documents = new ArrayList<>();
+        for (StreamChatGptResponseIn.TargetIn target : targets) {
+            if (target == null || target.agent() == null || target.agent().isBlank()) {
+                throw new InvalidQueryException("every target needs an agent");
+            }
+            ChatContextOut out = this.findContext.execute(new FindChatContextIn(target.agent(), target.cycle(), null, null));
+            if (out.cycle() == null) {
+                throw new InvalidQueryException("no cycle was captured for agent " + target.agent());
+            }
+            documents.add(new AgentDocument(out.agent(), out.cycle(), out.text()));
+        }
+        return documents;
+    }
+
+    /**
+     * Keeps the newest valid messages of the conversation.
+     *
+     * @param turns messages given by the client
+     * @return at most {@link #MAX_HISTORY} messages, oldest first
+     */
+    private List<ChatMessage> history(List<StreamChatGptResponseIn.TurnIn> turns) {
+        if (turns == null) {
+            return List.of();
+        }
+        List<ChatMessage> messages = new ArrayList<>();
+        for (StreamChatGptResponseIn.TurnIn turn : turns) {
+            if (turn == null || turn.content() == null || turn.content().isBlank()) {
+                continue;
+            }
+            messages.add(new ChatMessage(this.role(turn.role()), turn.content()));
+        }
+        return messages.subList(Math.max(0, messages.size() - MAX_HISTORY), messages.size());
+    }
+
+    /**
+     * Reads the author of a previous message.
+     *
+     * @param role {@code user} or {@code assistant}
+     * @return the author
+     */
+    private ChatRole role(String role) {
+        if ("user".equals(role)) {
+            return ChatRole.USER;
+        }
+        if ("assistant".equals(role)) {
+            return ChatRole.ASSISTANT;
+        }
+        throw new InvalidQueryException("role must be user or assistant");
+    }
+
+    /**
+     * Builds the body sent to OpenAI.
+     *
+     * @param model  slug of the model
+     * @param prompt instructions and messages
      * @return JSON for OpenAI
      */
-    private String clean(String raw) {
-        JsonObject request;
-        try (JsonReader reader = Json.createReader(new StringReader(raw == null ? "" : raw))) {
-            request = reader.readObject();
-        } catch (JsonException | IllegalStateException e) {
-            throw new InvalidQueryException("the body must be a JSON object");
+    private String body(String model, ChatPrompt prompt) {
+        JsonArrayBuilder input = Json.createArrayBuilder();
+        for (ChatMessage message : prompt.input()) {
+            input.add(Json.createObjectBuilder()
+                    .add("role", message.role().name().toLowerCase(Locale.ROOT))
+                    .add("content", message.content()));
         }
-        if (request.getString("model", "").isBlank()) {
-            throw new InvalidQueryException("model is required");
+        return Json.createObjectBuilder()
+                .add("model", model)
+                .add("instructions", prompt.instructions())
+                .add("input", input)
+                .add("store", false)
+                .add("stream", true)
+                .build().toString();
+    }
+
+    /**
+     * Builds the data of the event that describes the prompt.
+     *
+     * @param prompt instructions, parts and agents
+     * @return JSON of the event
+     */
+    private String context(ChatPrompt prompt) {
+        JsonArrayBuilder parts = Json.createArrayBuilder();
+        for (PromptPart part : prompt.parts()) {
+            parts.add(Json.createObjectBuilder()
+                    .add("label", part.label())
+                    .add("kind", part.kind().name().toLowerCase(Locale.ROOT))
+                    .add("chars", part.chars()));
         }
-        if (!request.containsKey("input") || request.isNull("input")) {
-            throw new InvalidQueryException("input is required");
-        }
-        JsonObjectBuilder out = Json.createObjectBuilder();
-        for (Map.Entry<String, JsonValue> field : request.entrySet()) {
-            if (ALLOWED.contains(field.getKey()) && field.getValue().getValueType() != JsonValue.ValueType.NULL) {
-                out.add(field.getKey(), field.getValue());
-            }
-        }
-        if (request.containsKey("tools") && request.get("tools").getValueType() == JsonValue.ValueType.ARRAY) {
-            for (JsonValue tool : request.getJsonArray("tools")) {
-                if (tool instanceof JsonObject object && UNSUPPORTED_TOOLS.contains(object.getString("type", ""))) {
-                    throw new InvalidQueryException("tool type not supported with the ChatGPT plan: " + object.getString("type"));
-                }
-            }
-        }
-        out.add("store", false);
-        out.add("stream", true);
-        return out.build().toString();
+        JsonArrayBuilder agents = Json.createArrayBuilder();
+        prompt.agents().forEach(agents::add);
+        JsonObject context = Json.createObjectBuilder()
+                .add("agents", agents)
+                .add("instructions", prompt.instructions())
+                .add("parts", parts)
+                .add("historyMessages", prompt.input().size() - 1)
+                .build();
+        return context.toString();
     }
 }

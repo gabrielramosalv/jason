@@ -1,8 +1,6 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
-import { buildSystemMessage } from '@/features/chat/domain/harness'
-import type { ChatMessage, ChatModel } from '@/features/chat/domain/chat-types'
-import { chatContextService } from '@/features/chat/services/chat-context.service'
+import type { ChatModel } from '@/features/chat/domain/chat-types'
 import { chatGptService } from '@/features/chat/services/chatgpt.service'
 import type { ChatGptStatus } from '@/features/chat/services/chatgpt.service'
 
@@ -50,13 +48,7 @@ function load(): { chatgptModel: string; numCtx: number } {
   }
 }
 
-/** Chat com o LLM sobre o estado mental de um ou mais agentes: a cada pergunta vai o estado de cada um, no formato Mind State v1. */
-/** A linha do "Resumo" do bloco de um agente que descreve a intenção ativa, para o índice dos agentes. */
-function summaryLine(doc: string): string {
-  const line = doc.split('\n').find((l) => l.startsWith('- Intenção `') || l.startsWith('- Intenções'))
-  return line ? line.replace(/^- /, '') : 'sem intenção ativa'
-}
-
+/** Chat com o LLM sobre o estado mental de um ou mais agentes: o Mind API monta o prompt com o harness e o estado de cada um. */
 export const useChatStore = defineStore('chat', () => {
   const saved = load()
   /** O modelo escolhido e a lista que a conta ChatGPT conectada oferece. */
@@ -169,38 +161,15 @@ export const useChatStore = defineStore('chat', () => {
     busy.value = true
     controller = new AbortController()
     try {
-      const documents = await Promise.all(
-        targets.map(async ({ agent, cycle }) => {
-          const res = await chatContextService.find(agent, cycle)
-          if (!res.data || res.data.cycle === null) throw new Error(`O Mind API não devolveu o contexto de ${agent}.`)
-          return { agent, cycle: res.data.cycle, text: res.data.text }
-        }),
-      )
-      const names = documents.map((d) => d.agent)
-      const index = documents.map((d) => `- ${d.agent} (ciclo ${d.cycle}): ${summaryLine(d.text)}`).join('\n')
-      const document =
-        documents.length > 1
-          ? `Esta pergunta traz o estado de ${documents.length} agentes: ${documents.map((d) => `${d.agent} (ciclo ${d.cycle})`).join(', ')}. Há um bloco "ESTADO MENTAL" por agente, separados por "=====".\n\nÍndice dos agentes:\n${index}\n\n=====\n\n${documents.map((d) => d.text).join('\n\n=====\n\n')}`
-          : documents[0]!.text
-      const userText = names.length > 1 ? `${text}\n\n(Agentes selecionados: ${names.join(', ')}.)` : text
       const history = turns.slice(0, -2).filter((t) => !t.error && t.content).slice(-HISTORY_LIMIT)
-      const harness = buildSystemMessage(document)
-      const messages: ChatMessage[] = [{ role: 'system', content: harness.system }, ...history.map((t) => ({ role: t.role, content: t.content })), { role: 'user', content: userText }]
-      context.value = {
-        agents: targets.map((t) => t.agent),
-        system: harness.system,
-        parts: [
-          ...harness.parts.map((p) => ({ label: p.label, chars: p.text.length, kind: 'harness' as const })),
-          ...documents.map((d) => ({ label: `${d.agent} · ciclo ${d.cycle}`, chars: d.text.length, kind: 'state' as const })),
-          { label: `Conversa (${history.length} mensagens)`, chars: history.reduce((n, t) => n + t.content.length, 0), kind: 'history' as const },
-          { label: 'Pergunta', chars: userText.length, kind: 'question' as const },
-        ],
-        historyMessages: history.length,
-      }
       answer.agents = targets.map((t) => t.agent)
       answer.stats = await chatGptService.respond(
-        { model: model.value, instructions: harness.system, input: messages.filter((m) => m.role !== 'system').map((m) => ({ role: m.role as 'user' | 'assistant', content: m.content })) },
+        { model: model.value, question: text, history: history.map((t) => ({ role: t.role, content: t.content })), targets },
         (t) => (answer.content += t),
+        (sent) => {
+          answer.agents = sent.agents
+          context.value = { agents: sent.agents, system: sent.instructions, parts: sent.parts, historyMessages: sent.historyMessages }
+        },
         controller.signal,
       )
       if (context.value) context.value.stats = answer.stats

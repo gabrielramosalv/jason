@@ -22,6 +22,22 @@ export interface ChatGptInputMessage {
   content: string
 }
 
+/** Pergunta ao modelo: o Mind API monta o prompt (harness e estado de cada agente) e só recebe o que a pessoa escreveu. */
+export interface ChatGptQuestion {
+  model: string
+  question: string
+  history: ChatGptInputMessage[]
+  targets: { agent: string; cycle: number | null }[]
+}
+
+/** O que o Mind API mandou ao modelo, no evento `mind.context` que abre a resposta. */
+export interface ChatGptSentContext {
+  agents: string[]
+  instructions: string
+  parts: { label: string; kind: 'harness' | 'state' | 'history' | 'question'; chars: number }[]
+  historyMessages: number
+}
+
 /** Erros da OpenAI que pedem uma explicação ao usuário, não uma nova tentativa. */
 const KNOWN_ERRORS: Record<string, string> = {
   not_connected: 'A conta ChatGPT não está conectada.',
@@ -60,10 +76,11 @@ export const chatGptService = {
     return (await httpClient.get<{ models: ChatGptModel[] }>('ai/chatgpt/models')).data?.models ?? []
   },
 
-  /** Resposta com streaming: chama `onToken` a cada trecho e só termina com sucesso no `response.completed`. */
+  /** Resposta com streaming: recebe primeiro o contexto enviado, chama `onToken` a cada trecho e só termina com sucesso no `response.completed`. */
   async respond(
-    body: { model: string; instructions: string; input: ChatGptInputMessage[] },
+    body: ChatGptQuestion,
     onToken: (text: string) => void,
+    onContext: (context: ChatGptSentContext) => void,
     signal?: AbortSignal,
   ): Promise<ChatStats> {
     const started = performance.now()
@@ -82,6 +99,10 @@ export const chatGptService = {
     let buffer = ''
     let stats: ChatStats | null = null
     const handle = (event: string, data: string) => {
+      if (event === 'mind.context') {
+        onContext(JSON.parse(data) as ChatGptSentContext)
+        return
+      }
       const json = JSON.parse(data) as {
         delta?: string
         response?: { usage?: { input_tokens?: number; output_tokens?: number }; error?: { code?: string; message?: string }; incomplete_details?: { reason?: string } }

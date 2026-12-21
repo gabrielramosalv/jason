@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AgentState, IntentionLevel } from '@/features/inspector/types/state.types'
 import { buildMentalStateDocument, collapseStack, triggerShape } from './mental-state'
-import { buildSystemMessage } from './harness'
 
 const lv = (trigger: string, kind = 'subgoal'): IntentionLevel => ({ intendedMeansId: `im-${trigger}`, kind, trigger })
 
@@ -36,14 +35,5 @@ describe('buildMentalStateDocument', () => {
     expect(doc).not.toContain('kqml::x')
     expect(doc).toContain('Está dentro do evento')
     expect(doc).toContain('o evento ainda está na fila de eventos pendentes')
-  })
-})
-
-describe('harness', () => {
-  it('inclui todos os arquivos do harness e o estado, nessa ordem', () => {
-    const { system, parts } = buildSystemMessage('# ESTADO')
-    expect(parts.map((p) => p.label)).toEqual(['01-role.md', '02-state-format.md', '03-jason-reference.md', '04-examples.md'])
-    expect(system).toContain('Fundamente no estado enviado')
-    expect(system.endsWith('# ESTADO')).toBe(true)
   })
 })

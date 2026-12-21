@@ -8,7 +8,6 @@ import jason.mind.api.core.ports.in.chatgpt.ConnectChatGptPort;
 import jason.mind.api.core.ports.in.chatgpt.DisconnectChatGptPort;
 import jason.mind.api.core.ports.in.chatgpt.FindChatGptStatusPort;
 import jason.mind.api.core.ports.in.chatgpt.ListChatGptModelsPort;
-import jason.mind.api.core.ports.in.chatgpt.StreamChatGptResponseIn;
 import jason.mind.api.core.ports.in.chatgpt.StreamChatGptResponsePort;
 import jason.mind.api.core.ports.out.chatgpt.ChatGptApiException;
 import jason.mind.api.core.ports.out.chatgpt.ChatGptAuthException;
@@ -81,7 +80,7 @@ public class ChatGptController {
     @Mapping(value = "/responses", method = HttpMethod.POST)
     public Response responses(Request request) {
         return WebExchange.write("chatgptResponses", request, () -> guarded(() -> {
-            ChatGptStream stream = this.responses.execute(new StreamChatGptResponseIn(request.getBody()));
+            ChatGptStream stream = this.responses.execute(StreamChatGptRequestMapper.toIn(request.getBody()));
             return Responses.stream(events -> stream.run(events::send)).header("Cache-Control", "no-store");
         }));
     }
