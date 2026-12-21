@@ -2,6 +2,8 @@
 
 export interface OllamaModel {
   name: string
+  /** Nome para exibir, quando difere do identificador. */
+  label?: string
   capabilities?: string[]
   contextLength?: number
 }

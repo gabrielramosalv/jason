@@ -120,7 +120,12 @@ watch(() => [chat.turns.length, chat.turns[chat.turns.length - 1]?.content], asy
   await nextTick()
   scroller.value?.scrollTo({ top: scroller.value.scrollHeight })
 })
+chat.consumeSignInResult()
 if (chat.models.length === 0) void chat.refreshModels()
+const manualUrl = ref<string | null>(null)
+async function connectChatGpt() {
+  manualUrl.value = await chat.connectChatGpt()
+}
 </script>
 
 <template>
@@ -128,9 +133,31 @@ if (chat.models.length === 0) void chat.refreshModels()
     <template v-if="chat.showSettings">
     <div class="mi-scrim" @click="chat.showSettings = false" />
     <section class="mi-pop mi-chat-settings" aria-label="Chat settings">
-      <label>Ollama URL<input v-model.lazy="chat.baseUrl" type="text" autofocus spellcheck="false" @change="chat.refreshModels()" /></label>
-      <label>Context (num_ctx)<input v-model.number="chat.numCtx" type="number" min="2048" step="2048" /></label>
-      <label>Temperature<input v-model.number="chat.temperature" type="number" min="0" max="2" step="0.1" /></label>
+      <div class="mi-chat-provider" role="radiogroup" aria-label="Provider">
+        <button type="button" role="radio" class="mi-btn" :aria-checked="chat.provider === 'ollama'" :class="{ 'is-selected': chat.provider === 'ollama' }" @click="chat.provider = 'ollama'">Ollama</button>
+        <button type="button" role="radio" class="mi-btn" :aria-checked="chat.provider === 'chatgpt'" :class="{ 'is-selected': chat.provider === 'chatgpt' }" @click="chat.provider = 'chatgpt'">ChatGPT</button>
+      </div>
+      <template v-if="chat.provider === 'ollama'">
+        <label>Ollama URL<input v-model.lazy="chat.baseUrl" type="text" autofocus spellcheck="false" @change="chat.refreshModels()" /></label>
+        <label>Context (num_ctx)<input v-model.number="chat.numCtx" type="number" min="2048" step="2048" /></label>
+        <label>Temperature<input v-model.number="chat.temperature" type="number" min="0" max="2" step="0.1" /></label>
+      </template>
+      <template v-else>
+        <template v-if="chat.chatgpt?.connected">
+          <p class="mi-chat-account">Connected as <strong>{{ chat.chatgpt.email ?? 'ChatGPT account' }}</strong></p>
+          <p v-if="!chat.chatgpt.planUsage" class="mi-chat-error">This sign-in did not grant the use of the ChatGPT plan.</p>
+          <label>Context (num_ctx, used only by the meter)<input v-model.number="chat.numCtx" type="number" min="2048" step="2048" /></label>
+          <button type="button" class="mi-btn" @click="chat.disconnectChatGpt()">Disconnect</button>
+        </template>
+        <template v-else>
+          <p v-if="chat.chatgpt && !chat.chatgpt.storageAvailable" class="mi-chat-error">This machine cannot protect the credentials, so sign-in is disabled.</p>
+          <button type="button" class="mi-btn" :disabled="!!chat.chatgpt && !chat.chatgpt.storageAvailable" @click="connectChatGpt()">Continue with ChatGPT</button>
+          <p v-if="chat.chatgpt?.pending" class="mi-chat-account">Waiting for the sign-in in the browser… <button type="button" class="mi-btn" @click="chat.refreshModels()">Check again</button></p>
+          <p v-if="manualUrl" class="mi-chat-account">The browser did not open. <a :href="manualUrl" target="_blank" rel="noopener noreferrer">Open the sign-in page</a></p>
+        </template>
+        <p class="mi-chat-account">Uses the plan of your own ChatGPT account. Limits are shared with ChatGPT; see ChatGPT Settings → Usage.</p>
+        <p v-if="chat.chatgptError" class="mi-chat-error">{{ chat.chatgptError }}</p>
+      </template>
       <p v-if="chat.modelsError" class="mi-chat-error">Could not list the models: {{ chat.modelsError }}</p>
     </section>
     </template>
@@ -207,7 +234,7 @@ if (chat.models.length === 0) void chat.refreshModels()
                 <div class="mi-scrim" @click="modelMenu = false" />
                 <div role="listbox" aria-label="Models" class="mi-pop mi-chat-pop" :style="{ ...popStyle, width: 'max-content', minWidth: '220px', maxWidth: 'calc(100vw - 24px)' }">
                   <button v-for="m in chat.models" :key="m.name" type="button" role="option" :aria-selected="m.name === chat.model" class="mi-row" :style="{ ...(m.name === chat.model ? { background: 'var(--sel-bg)' } : {}), height: '28px', padding: '0 var(--sp-12)', gap: 'var(--sp-8)' }" @click="chat.model = m.name; modelMenu = false">
-                    <strong style="font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ m.name }}</strong>
+                    <strong style="font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ m.label ?? m.name }}</strong>
                     <span style="margin-left: auto; padding-left: var(--sp-16); color: var(--c-8a8f99); font-size: 11.5px; white-space: nowrap">{{ ctxLabel(m.contextLength) }}</span>
                   </button>
                   <p v-if="!chat.models.length" class="mi-empty">{{ chat.modelsError ?? 'No models listed' }}</p>
@@ -256,6 +283,9 @@ if (chat.models.length === 0) void chat.refreshModels()
 .mi-chat-left { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-4); flex: 1 1 120px; min-width: 0; }
 .mi-chat-right { display: flex; align-items: center; gap: var(--sp-4); flex-shrink: 0; margin-left: auto; }
 .mi-chat-model { border-color: transparent; color: var(--c-8a8f99); }
+.mi-chat-provider { display: flex; gap: var(--sp-8); }
+.mi-chat-provider .is-selected { background: var(--sel-bg); }
+.mi-chat-account { margin: 0; color: var(--c-8a8f99); font-size: 12px; }
 .mi-md :deep(p) { margin: 0 0 var(--sp-8); }
 .mi-md :deep(p:last-child), .mi-md :deep(ul:last-child), .mi-md :deep(ol:last-child) { margin-bottom: 0; }
 .mi-md :deep(ul), .mi-md :deep(ol) { margin: 0 0 var(--sp-8); padding-left: var(--sp-16); }

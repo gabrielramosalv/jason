@@ -1,0 +1,119 @@
+import { API_CONTEXT } from '@/config/api-context'
+import { httpClient } from '@/shared/api'
+import type { ChatStats } from './ollama.service'
+
+/** Estado da conta ChatGPT desta máquina, como o Mind API informa (sem nenhum token). */
+export interface ChatGptStatus {
+  connected: boolean
+  planUsage: boolean
+  email: string | null
+  expiresInSeconds: number | null
+  pending: boolean
+  storageAvailable: boolean
+}
+
+export interface ChatGptModel {
+  slug: string
+  displayName: string
+}
+
+export interface ChatGptInputMessage {
+  role: 'user' | 'assistant'
+  content: string
+}
+
+/** Erros da OpenAI que pedem uma explicação ao usuário, não uma nova tentativa. */
+const KNOWN_ERRORS: Record<string, string> = {
+  not_connected: 'A conta ChatGPT não está conectada.',
+  subscription_sharing_user_not_eligible: 'O plano desta conta ChatGPT não pode ser usado por apps externos.',
+  subscription_sharing_usage_limit_exceeded: 'O limite de uso do plano ChatGPT foi atingido. Veja ChatGPT Settings → Usage.',
+  subscription_sharing_usage_unavailable: 'A OpenAI não conseguiu conferir o uso do plano agora. Tente de novo em instantes.',
+  subscription_sharing_unsupported_capability: 'O modelo ou um recurso pedido não é aceito com o plano ChatGPT.',
+}
+
+function explain(code: string | undefined, message: string | undefined, status: number): string {
+  return (code && KNOWN_ERRORS[code]) ?? message ?? `O Mind API respondeu ${status}`
+}
+
+const base = API_CONTEXT.replace(/\/$/, '')
+
+/** Cliente das rotas do ChatGPT no Mind API: os tokens ficam no servidor e a resposta chega por SSE. */
+export const chatGptService = {
+  async status(): Promise<ChatGptStatus | null> {
+    return (await httpClient.get<ChatGptStatus>('ai/chatgpt/status')).data
+  },
+
+  async connect(): Promise<{ opened: boolean; authorizationUrl: string | null } | null> {
+    return (await httpClient.post<{ opened: boolean; authorizationUrl: string | null }>('ai/chatgpt/connect', { uiOrigin: window.location.origin })).data
+  },
+
+  async disconnect(): Promise<ChatGptStatus | null> {
+    return (await httpClient.post<ChatGptStatus>('ai/chatgpt/disconnect', {})).data
+  },
+
+  async models(): Promise<ChatGptModel[]> {
+    return (await httpClient.get<{ models: ChatGptModel[] }>('ai/chatgpt/models')).data?.models ?? []
+  },
+
+  /** Resposta com streaming: chama `onToken` a cada trecho e só termina com sucesso no `response.completed`. */
+  async respond(
+    body: { model: string; instructions: string; input: ChatGptInputMessage[] },
+    onToken: (text: string) => void,
+    signal?: AbortSignal,
+  ): Promise<ChatStats> {
+    const started = performance.now()
+    const res = await fetch(`${base}/ai/chatgpt/responses`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+      body: JSON.stringify(body),
+      signal,
+    })
+    if (!res.ok || !res.body) {
+      const payload = (await res.json().catch(() => ({}))) as { error?: string; message?: string }
+      throw new Error(explain(payload.error, payload.message, res.status))
+    }
+    const reader = res.body.getReader()
+    const decoder = new TextDecoder()
+    let buffer = ''
+    let stats: ChatStats | null = null
+    const handle = (event: string, data: string) => {
+      const json = JSON.parse(data) as {
+        delta?: string
+        response?: { usage?: { input_tokens?: number; output_tokens?: number }; error?: { code?: string; message?: string }; incomplete_details?: { reason?: string } }
+        error?: { code?: string; message?: string }
+        code?: string
+        message?: string
+      }
+      if (event === 'response.output_text.delta' && json.delta) onToken(json.delta)
+      else if (event === 'response.completed') {
+        stats = { totalMs: Math.round(performance.now() - started), evalCount: json.response?.usage?.output_tokens ?? 0, promptEvalCount: json.response?.usage?.input_tokens ?? 0 }
+      } else if (event === 'response.failed') {
+        const e = json.response?.error
+        throw new Error(explain(e?.code, e?.message, 200))
+      } else if (event === 'response.incomplete') {
+        throw new Error(`Resposta incompleta: ${json.response?.incomplete_details?.reason ?? 'motivo não informado'}`)
+      } else if (event === 'error') {
+        throw new Error(explain(json.error?.code ?? json.code, json.error?.message ?? json.message, 200))
+      }
+    }
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n')
+      let end: number
+      while ((end = buffer.indexOf('\n\n')) >= 0) {
+        const block = buffer.slice(0, end)
+        buffer = buffer.slice(end + 2)
+        let event = 'message'
+        const data: string[] = []
+        for (const line of block.split('\n')) {
+          if (line.startsWith('event:')) event = line.slice(6).trim()
+          else if (line.startsWith('data:')) data.push(line.slice(5).replace(/^ /, ''))
+        }
+        if (data.length) handle(event, data.join('\n'))
+      }
+    }
+    if (!stats) throw new Error('A resposta terminou sem o evento response.completed.')
+    return stats
+  },
+}
