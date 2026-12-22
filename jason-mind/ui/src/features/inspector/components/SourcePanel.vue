@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import EntityChip from '@/shared/components/EntityChip.vue'
 import { numericId } from '@/shared/domain/ids'
 import { planText } from '@/features/reasoning/domain/plan-text'
@@ -7,6 +7,8 @@ import { Icon } from '@/shared/ui'
 import { useInspectorStore } from '@/stores/inspector.store'
 import { useLayoutStore } from '@/stores/layout.store'
 import { useSearchStore } from '@/stores/search.store'
+import { useSessionStore } from '@/stores/session.store'
+import { useWatchpointsStore } from '@/stores/watchpoints.store'
 import { useUiStore } from '@/stores/ui.store'
 import { useProgram } from '../composables/useProgram'
 import { intentionCategory } from '../domain/intention-category'
@@ -17,12 +19,12 @@ import type { IconName } from '@/shared/ui'
 const inspector = useInspectorStore()
 const layout = useLayoutStore()
 const search = useSearchStore()
+const session = useSessionStore()
+const watchpoints = useWatchpointsStore()
 const ui = useUiStore()
 const { files, plans } = useProgram()
 
 const activeFile = ref<string | null>(null)
-const varsOpen = ref(true)
-const deedMenu = ref<{ line: number; items: { plan: string; index: number; content: string }[] } | null>(null)
 const editor = ref<HTMLElement | null>(null)
 
 const intentions = computed(() => inspector.state?.intentions ?? [])
@@ -84,21 +86,63 @@ const ghost = computed(() => (highlight.value?.bindings.length ? '// ' + highlig
 
 const categoryIcon: Record<string, IconName> = { executing: 'cat-executing', environment: 'cat-environment', waiting: 'cat-waiting', queue: 'cat-queue', suspended: 'cat-suspended' }
 
-/** A lupa abre a caixa de busca já com a deed escolhida; uma deed só, sem os filtros de tipo. */
-function onLens(line: number) {
-  ui.searchOpen = true
+/** O menu de uma linha com deed: primeiro as duas ações; a busca com mais de uma deed pede qual delas. */
+const menu = ref<{ line: number; step: 'actions' | 'deeds' } | null>(null)
+function openMenu(line: number) {
+  menu.value = menu.value?.line === line ? null : { line, step: 'actions' }
+}
+function searchLine(line: number) {
   const items = deedsByLine.value.get(line) ?? []
   const [first] = items
   if (items.length === 1 && first) {
-    deedMenu.value = null
+    menu.value = null
+    ui.searchOpen = true
     void search.runDeed(first.plan, first.index, first.content)
-  } else deedMenu.value = { line, items }
+  } else menu.value = { line, step: 'deeds' }
+}
+function watchLine(line: number) {
+  menu.value = null
+  toggleWatch(line)
 }
 function pick(item: { plan: string; index: number; content: string }) {
-  deedMenu.value = null
+  menu.value = null
   ui.searchOpen = true
   void search.runDeed(item.plan, item.index, item.content)
 }
+/** Esc e o clique fora fecham o menu. */
+function onKey(e: KeyboardEvent) {
+  if (e.key === 'Escape') menu.value = null
+}
+function onPointer(e: PointerEvent) {
+  if (!(e.target as Element | null)?.closest('.mi-pop, .mi-linebtn')) menu.value = null
+}
+watch(menu, (open) => {
+  if (open) {
+    window.addEventListener('keydown', onKey)
+    window.addEventListener('pointerdown', onPointer, true)
+  } else {
+    window.removeEventListener('keydown', onKey)
+    window.removeEventListener('pointerdown', onPointer, true)
+  }
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKey)
+  window.removeEventListener('pointerdown', onPointer, true)
+})
+
+/** A linha marcada como ponto de observação do agente aberto (D-174). */
+const watched = (line: number) => !!session.selectedAgent && !!current.value && watchpoints.has(session.selectedAgent, current.value.path, line)
+function toggleWatch(line: number) {
+  const agent = session.selectedAgent
+  const file = current.value
+  if (!agent || !file) return
+  watchpoints.toggle(agent, file.path, line, deedsByLine.value.get(line) ?? [])
+}
+
+/** Há valores a mostrar no ciclo ou objetivo em foco. */
+const hasBindings = computed(() => levels.value.some((l) => l.im?.bindings.length))
+/** Automático: aberto só com valores; uma escolha manual vale dali em diante. */
+const varsOpen = computed(() => layout.varsChoice ?? hasBindings.value)
 
 function startVarsResize(e: PointerEvent) {
   let last = e.clientX
@@ -138,7 +182,7 @@ function startVarsResize(e: PointerEvent) {
     <div ref="editor" class="mi-editor">
       <p v-if="!current" class="mi-empty">No source code loaded</p>
       <div v-for="(text, i) in lines" :key="i" class="mi-eline" :data-ln="i + 1" :data-cur="isCurrent(i + 1)" :style="isCurrent(i + 1) ? { background: 'var(--c-e4d3f7)', boxShadow: 'inset 3px 0 0 var(--c-6d3aa6)' } : undefined">
-        <button v-if="deedsByLine.has(i + 1)" type="button" class="mi-egut" title="Search the cycles where this line was current" aria-label="Search the cycles where this line was current" @click="onLens(i + 1)"><Icon name="search-small" :size="11" /></button>
+        <button v-if="deedsByLine.has(i + 1)" type="button" class="mi-egut mi-linebtn" :class="{ 'mi-watching': watched(i + 1), 'mi-linebtn-open': menu?.line === i + 1 }" :title="watched(i + 1) ? 'Watching this line: more options' : 'Options for this line'" aria-label="Options for this line" aria-haspopup="menu" :aria-expanded="menu?.line === i + 1" @click="openMenu(i + 1)"><Icon :name="watched(i + 1) ? 'eye' : 'more'" :size="11" /></button>
         <span v-else class="mi-egut" />
         <span class="mi-enum" :style="{ color: isCurrent(i + 1) ? 'var(--c-6d3aa6)' : 'var(--c-8a8f99)' }">{{ i + 1 }}</span>
         <span class="mi-ecode"><span v-for="(tk, k) in highlighted[i] ?? []" :key="k" :style="{ color: TOKEN_COLOR[tk.kind] }">{{ tk.text }}</span></span>
@@ -157,7 +201,7 @@ function startVarsResize(e: PointerEvent) {
       <div class="mi-vars" :style="{ flex: `0 0 ${layout.varsWidth}px` }">
         <div class="mi-vhead" style="display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); padding: 0 var(--sp-4) 0 var(--sp-12); margin-bottom: var(--sp-8)">
           <span style="display: inline-flex; align-items: center; gap: var(--sp-4)"><Icon name="variables" />Variables</span>
-          <button type="button" class="mi-btn mi-icon mi-x" title="Minimize variables" aria-label="Minimize variables" @click="varsOpen = false"><Icon name="hide" /></button>
+          <button type="button" class="mi-btn mi-icon mi-x" title="Minimize variables" aria-label="Minimize variables" @click="layout.varsChoice = false"><Icon name="hide" /></button>
         </div>
         <template v-for="(lv, n) in levels" :key="lv.level.intendedMeansId">
           <div v-if="lv.im?.bindings.length" class="mi-vgroup"><EntityChip type="plan" :id="lv.plan?.id ?? lv.level.intendedMeansId" :label="lv.plan ? planText(lv.plan) : lv.level.trigger" icon /></div>
@@ -167,7 +211,7 @@ function startVarsResize(e: PointerEvent) {
       </div>
     </template>
     <div v-else style="position: absolute; z-index: 2; top: 6px; right: 10px; display: inline-flex; padding: var(--sp-2); background: var(--bg-card); border: 1px solid var(--c-e6e8ec); border-radius: 10px">
-      <button type="button" class="mi-btn mi-icon" title="Show variables" aria-label="Show variables" style="border-color: transparent; color: var(--c-5b5f6b)" @click="varsOpen = true"><Icon name="variables-show" /></button>
+      <button type="button" class="mi-btn mi-icon" title="Show variables" aria-label="Show variables" style="border-color: transparent; color: var(--c-5b5f6b)" @click="layout.varsChoice = true"><Icon name="variables-show" /></button>
     </div>
   </div>
 </template>
