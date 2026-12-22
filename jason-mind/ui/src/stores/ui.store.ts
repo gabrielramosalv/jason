@@ -1,5 +1,8 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
+import { ESSENTIAL_KEY } from '@/features/help/domain/tour-steps'
+
+const WELCOME_KEY = 'mind-ui.welcome-seen'
 
 export type PopoverKind = 'feedback' | 'settings' | 'metrics' | null
 
@@ -7,9 +10,13 @@ export type PopoverKind = 'feedback' | 'settings' | 'metrics' | null
 export const useUiStore = defineStore('ui', () => {
   const popover = ref<PopoverKind>(null)
   const legend = ref(false)
-  /** Passo atual do tour; nulo quando fechado. */
-  const tour = ref<number | null>(null)
+  /** Capítulo e passo do tutorial em andamento; nulo quando fechado. */
+  const tour = ref<{ chapter: string; step: number } | null>(null)
+  /** Menu inicial do tutorial, onde se escolhe o tour curto ou um capítulo. */
+  const tourMenu = ref(false)
   const helpMenu = ref(false)
+  /** Tela de boas-vindas aberta: na primeira visita do navegador e quando o item Welcome do Help a pede. */
+  const welcome = ref(localStorage.getItem(WELCOME_KEY) === null)
   /** Caixa flutuante de busca nos ciclos aberta ou minimizada. */
   const searchOpen = ref(false)
   /** "Show only relevant cycles": a Timeline só desenha os ciclos com atividade e o anterior e o próximo do ciclo pulam os sem atividade. */
@@ -26,11 +33,27 @@ export const useUiStore = defineStore('ui', () => {
     popover.value = popover.value === kind ? null : kind
   }
 
-  function startTour() {
-    helpMenu.value = false
-    popover.value = null
-    tour.value = 0
+  function closeWelcome() {
+    welcome.value = false
+    localStorage.setItem(WELCOME_KEY, '1')
   }
 
-  return { popover, settingsTab, openSettings, legend, tour, helpMenu, searchOpen, relevantOnly, toggle, startTour }
+  function openWelcome() {
+    helpMenu.value = false
+    welcome.value = true
+  }
+
+  function startTour(chapter: string = ESSENTIAL_KEY) {
+    helpMenu.value = false
+    tourMenu.value = false
+    popover.value = null
+    tour.value = { chapter, step: 0 }
+  }
+
+  function openTourMenu() {
+    helpMenu.value = false
+    tourMenu.value = true
+  }
+
+  return { popover, settingsTab, openSettings, legend, tour, tourMenu, openTourMenu, helpMenu, welcome, closeWelcome, openWelcome, searchOpen, relevantOnly, toggle, startTour }
 })

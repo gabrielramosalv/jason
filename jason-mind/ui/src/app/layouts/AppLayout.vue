@@ -14,6 +14,8 @@ import SettingsPopover from '@/features/settings/components/SettingsPopover.vue'
 import WatchNotices from '@/features/inspector/components/WatchNotices.vue'
 import { useWatchpointsStore } from '@/stores/watchpoints.store'
 import GuidedTour from '@/features/help/components/GuidedTour.vue'
+import WelcomeScreen from '@/features/help/components/WelcomeScreen.vue'
+import TourMenu from '@/features/help/components/TourMenu.vue'
 import AppHeader from '@/shared/components/AppHeader.vue'
 import { usePolling } from '@/shared/composables/usePolling'
 import { IconButton } from '@/shared/ui'
@@ -99,5 +101,7 @@ usePolling(() => session.refreshMas(), 1000)
     <WatchNotices />
     <ChatFloatingWindow />
     <GuidedTour v-if="ui.tour !== null" />
+    <TourMenu v-if="ui.tourMenu" />
+    <WelcomeScreen v-if="ui.welcome && ui.tour === null" />
   </div>
 </template>

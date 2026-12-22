@@ -162,10 +162,13 @@ const liveOld = computed(() => (s.settings.value?.liveBeyondHorizon ?? []).filte
       </section>
 
 
-      <div v-show="tab === 'about'" class="mi-setsec" style="color: var(--c-8a8f99); font-size: calc(11.5px * var(--font-scale, 1))">
+      <div v-show="tab === 'about'" class="mi-about">
+      <div class="mi-setsec" style="color: var(--c-8a8f99); font-size: calc(11.5px * var(--font-scale, 1))">
         <div style="display: flex; justify-content: space-between"><span>Mind API</span><span>{{ session.mas?.versions.mind ?? '' }}</span></div>
         <div style="display: flex; justify-content: space-between"><span>Mind UI</span><span>{{ uiVersion }}</span></div>
         <div style="display: flex; justify-content: space-between"><span>Jason</span><span>{{ session.mas?.versions.jason ?? '' }}</span></div>
+      </div>
+      <p class="mi-credit">Developed by <a href="https://github.com/gabrielramosalv" target="_blank" rel="noopener noreferrer">Gabriel Lima</a><br>Built on <a href="https://jason-lang.github.io/" target="_blank" rel="noopener noreferrer">Jason</a>, by Jomi F. Hübner and Rafael H. Bordini</p>
       </div>
     </div>
     </div>

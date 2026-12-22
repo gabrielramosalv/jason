@@ -22,7 +22,8 @@ const novelty = useNoveltyStore()
         <template v-if="ui.helpMenu">
           <div style="position: fixed; inset: 0; z-index: 40" @click="ui.helpMenu = false" />
           <div role="menu" aria-label="Help" class="mi-menu" style="top: calc(100% + 6px); right: 0">
-            <button type="button" role="menuitem" class="hd-btn mi-menuitem" @click="ui.startTour()"><Icon name="chosen" /> Tutorial</button>
+            <button type="button" role="menuitem" class="hd-btn mi-menuitem" @click="ui.openWelcome()"><Icon name="sparkle" /> Welcome</button>
+            <button type="button" role="menuitem" class="hd-btn mi-menuitem" @click="ui.openTourMenu()"><Icon name="chosen" /> Tutorial</button>
             <button type="button" role="menuitem" class="hd-btn mi-menuitem" @click="ui.legend = true; ui.helpMenu = false"><Icon name="legend-belief" /> Legend</button>
           </div>
         </template>

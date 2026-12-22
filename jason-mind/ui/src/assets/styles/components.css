@@ -358,3 +358,5 @@ select.mi-numin:hover,select.mi-numin:focus-visible{background-color:var(--sel-h
 .mi-watching:has(>svg){opacity:1;color:var(--accent)}
 .mi-eline .mi-pop{font-family:var(--mi-font-ui);font-size:calc(12.8px * var(--font-scale, 1));font-weight:400;line-height:normal;white-space:normal}
 .mi-lineopt{display:flex;align-items:center;gap:var(--sp-8);height:28px;white-space:nowrap}
+.mi-about{flex:1 1 auto;min-height:260px;display:flex;flex-direction:column}.mi-credit{margin:auto 0 0;font-size:calc(11.5px * var(--font-scale, 1));line-height:1.5;color:var(--c-8a8f99)}.mi-credit a{color:inherit;text-decoration:none}.mi-credit a:hover,.mi-credit a:focus-visible{text-decoration:underline}
+.mi-touring [data-k="code"] .mi-linebtn:has(>svg){opacity:1}
