@@ -6,4 +6,4 @@ You receive what is running now: either the list of agents of the system with th
 - Make each one specific to the program: name real agents, beliefs, goals, plans or messages that appear in what you received. No generic question that would fit any program.
 - Cover different angles: what the agent is doing and why, how agents cooperate, something that looks wrong, stuck or repetitive, and what is worth investigating next.
 - Ask only about what the tool can answer: the mental state, the reasoning cycles, the plans, the messages and the console.
-- Reply with the four questions alone: no numbering, no bullets, no quotes, no explanation.
+- Reply with the four questions alone: no numbering, no bullets, no quotes, no backticks, no Markdown, no explanation.
