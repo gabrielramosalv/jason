@@ -143,8 +143,12 @@ function startVarsResize(e: PointerEvent) {
         <span class="mi-enum" :style="{ color: isCurrent(i + 1) ? 'var(--c-6d3aa6)' : 'var(--c-8a8f99)' }">{{ i + 1 }}</span>
         <span class="mi-ecode"><span v-for="(tk, k) in highlighted[i] ?? []" :key="k" :style="{ color: TOKEN_COLOR[tk.kind] }">{{ tk.text }}</span></span>
         <span v-if="isCurrent(i + 1) && ghost" class="mi-ghost">{{ ghost }}</span>
-        <ul v-if="deedMenu && deedMenu.line === i + 1" class="mi-pop" style="top: 22px; left: 30px; list-style: none; margin: 0">
-          <li v-for="item in deedMenu.items" :key="`${item.plan}-${item.index}`"><button type="button" class="mi-row" style="height: 28px; font-family: 'JetBrains Mono', monospace" @click="pick(item)">{{ item.content }}</button></li>
+        <ul v-if="menu && menu.line === i + 1 && menu.step === 'actions'" class="mi-pop" role="menu" style="top: 22px; left: 30px; list-style: none; margin: 0">
+          <li><button type="button" class="mi-row mi-lineopt" role="menuitem" @click="searchLine(i + 1)"><Icon name="search-small" :size="12" />Search cycles for this line</button></li>
+          <li><button type="button" class="mi-row mi-lineopt" role="menuitem" @click="watchLine(i + 1)"><Icon :name="watched(i + 1) ? 'eye-off' : 'eye'" :size="12" />{{ watched(i + 1) ? 'Stop watching this line' : 'Watch this line' }}</button></li>
+        </ul>
+        <ul v-else-if="menu && menu.line === i + 1 && menu.step === 'deeds'" class="mi-pop" role="menu" style="top: 22px; left: 30px; list-style: none; margin: 0">
+          <li v-for="item in deedsByLine.get(i + 1) ?? []" :key="`${item.plan}-${item.index}`"><button type="button" class="mi-row" role="menuitem" style="height: 28px; font-family: 'JetBrains Mono', monospace; font-size: calc(12px * var(--font-scale, 1))" @click="pick(item)">{{ item.content }}</button></li>
         </ul>
       </div>
     </div>

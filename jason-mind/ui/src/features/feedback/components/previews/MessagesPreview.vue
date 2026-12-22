@@ -18,10 +18,10 @@ const ROWS = [
       </nav>
       <div style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 8px; padding: 4px">
         <div v-for="r in ROWS" :key="r.text" class="mi-bubble" :style="{ alignSelf: r.out ? 'flex-end' : 'flex-start', background: r.out ? 'var(--msg-out-bg)' : 'var(--msg-in-bg)', borderColor: r.out ? 'var(--msg-out-bd)' : 'var(--msg-in-bd)', borderRadius: '12px' }">
-          <span style="color: var(--c-8a8f99); font-size: 11.5px"><b style="color: var(--c-1f2329)">{{ r.from }}</b> {{ r.perf }} <b style="color: var(--c-1f2329)">{{ r.to }}</b></span>
+          <span style="color: var(--c-8a8f99); font-size: calc(11.5px * var(--font-scale, 1))"><b style="color: var(--c-1f2329)">{{ r.from }}</b> {{ r.perf }} <b style="color: var(--c-1f2329)">{{ r.to }}</b></span>
           <div style="display: flex; align-items: center; gap: 14px">
             <EntityChip type="belief" :label="r.text" static />
-            <span style="margin-left: auto; color: var(--c-8a8f99); font-size: 11.5px; display: inline-flex; align-items: center; gap: 4px"><Icon name="cycle" />{{ r.cycle }}</span>
+            <span style="margin-left: auto; color: var(--c-8a8f99); font-size: calc(11.5px * var(--font-scale, 1)); display: inline-flex; align-items: center; gap: 4px"><Icon name="cycle" />{{ r.cycle }}</span>
           </div>
         </div>
       </div>

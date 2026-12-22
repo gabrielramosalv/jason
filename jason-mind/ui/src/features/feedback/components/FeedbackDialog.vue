@@ -118,7 +118,7 @@ watch(
   flex-direction: column;
   gap: var(--sp-16);
   padding: var(--sp-16);
-  font-size: 15px;
+  font-size: calc(15px * var(--font-scale, 1));
   line-height: 1.5;
 }
 .mi-fbhint {
@@ -126,7 +126,7 @@ watch(
 }
 .mi-fbbody .mi-fbinput,
 .mi-fbbody .mi-fbscale button {
-  font-size: 15px;
+  font-size: calc(15px * var(--font-scale, 1));
 }
 .mi-fbbody p {
   margin: 0;
@@ -152,14 +152,14 @@ watch(
 }
 /* o texto de abertura, do tamanho do título de uma funcionalidade */
 .mi-fblead {
-  font-size: 17px;
+  font-size: calc(17px * var(--font-scale, 1));
 }
 /* o código fica no pé da caixa */
 .mi-fbbottom {
   margin-top: auto;
 }
 .mi-fbtitle {
-  font-size: 17px;
+  font-size: calc(17px * var(--font-scale, 1));
   font-weight: 500;
 }
 .mi-fbfield {
@@ -214,7 +214,7 @@ watch(
   display: flex;
   justify-content: space-between;
   margin-top: var(--sp-4);
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale, 1));
   color: var(--c-8a8f99, #8a8f99);
 }
 .mi-fbfoot {

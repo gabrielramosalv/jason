@@ -26,6 +26,27 @@ const LAYOUT_KEY = 'mind-inspector:agent-layout:v10'
 const THEME_KEY = 'mind-inspector:theme'
 const MOTION_KEY = 'mind-inspector:reduce-motion'
 
+const TEXT_SIZE_KEY = 'mind-inspector:text-size'
+const CHAT_AUTO_KEY = 'mind-ui.chat-width-auto'
+
+/** A parte da janela que o chat ocupa por padrão. */
+export const CHAT_WIDTH_SHARE = 0.3
+/** A coluna do chat não fica mais estreita que isto, nem no padrão. */
+export const CHAT_WIDTH_MIN = 260
+
+/** Tamanhos de texto: cada um é o fator que multiplica todos os font-size da UI (`--font-scale`); o layout não ganha zoom. */
+export const TEXT_SIZES = [
+  { key: 'small', label: 'Small', scale: 0.9 },
+  { key: 'default', label: 'Default', scale: 1 },
+  { key: 'large', label: 'Large', scale: 1.15 },
+  { key: 'xlarge', label: 'Extra large', scale: 1.3 },
+] as const
+export type TextSize = (typeof TEXT_SIZES)[number]['key']
+
+function loadTextSize(): TextSize {
+  const saved = localStorage.getItem(TEXT_SIZE_KEY)
+  return TEXT_SIZES.some((t) => t.key === saved) ? (saved as TextSize) : 'default'
+}
 /** Sem escolha salva, segue o pedido do sistema por menos animação. */
 function loadReduceMotion(): boolean {
   const saved = localStorage.getItem(MOTION_KEY)
@@ -116,6 +137,13 @@ export const useLayoutStore = defineStore('layout', () => {
   function show(key: PanelKey) {
     if (key === 'chat' && chatFloating.value) {
       chatFloatOpen.value = true
+  /** Tamanho do texto da UI toda, aplicado na hora em `--font-scale` e lembrado entre as visitas. */
+  const textSize = ref<TextSize>(loadTextSize())
+  watch(textSize, (value) => {
+    localStorage.setItem(TEXT_SIZE_KEY, value)
+    applyTextSize(value)
+  })
+  applyTextSize(textSize.value)
       return
     }
     if (visible.value[key]) return
@@ -236,3 +264,8 @@ export const useLayoutStore = defineStore('layout', () => {
 
   return { tree, floating, timelineTree, timelineHeight, agentsOpen, agentsWidth, varsWidth, chatSide, chatWidth, chatFloating, chatFloatOpen, chatOpen, toggleChat, setChatFloating, view, resetCount, theme, reduceMotion, toggleReduceMotion, resetWindows, visible, show, hide, toggle, activate, move, moveBetweenPanels, resize, reset, toggleTheme }
 })
+  function applyTextSize(size: TextSize) {
+    const scale = TEXT_SIZES.find((t) => t.key === size)?.scale ?? 1
+    document.documentElement.style.setProperty('--font-scale', String(scale))
+  }
+

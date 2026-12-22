@@ -98,20 +98,20 @@ void counts
   <div style="flex: 1 1 0; min-height: 0; display: flex; gap: var(--sp-4); padding: 0 var(--sp-4) var(--sp-4)">
     <nav v-if="!mas" aria-label="Contacts" class="mi-contacts">
       <button type="button" class="mi-row mi-ct" :aria-selected="isAll" :style="{ ...(isAll ? { background: 'var(--sel-code)' } : {}), padding: 'var(--sp-8)', gap: 'var(--sp-4)' }" @click="filters.messages.contact = '*'"><strong style="font-weight: 500; flex: 1 1 auto">All</strong>
-        <span style="display: inline-flex; flex-shrink: 0; gap: var(--sp-4); color: var(--c-8a8f99); font-size: 11px">
+        <span style="display: inline-flex; flex-shrink: 0; gap: var(--sp-4); color: var(--c-8a8f99); font-size: calc(11px * var(--font-scale, 1))">
           <span title="Sent" style="display: inline-flex; align-items: center; gap: var(--sp-4)"><Icon name="sent" />{{ totalSent }}</span>
           <span title="Received" style="display: inline-flex; align-items: center; gap: var(--sp-4)"><Icon name="received" />{{ totalReceived }}</span>
         </span></button>
       <button v-for="p in peers" :key="p" type="button" class="mi-row mi-ct" :aria-selected="filters.messages.contact === p" :style="{ ...(filters.messages.contact === p ? { background: 'var(--sel-code)' } : {}), padding: 'var(--sp-8)', gap: 'var(--sp-4)' }" @click="filters.messages.contact = p">
         <strong style="font-weight: 500; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{ p }}</strong>
-        <span style="display: inline-flex; flex-shrink: 0; gap: var(--sp-4); color: var(--c-8a8f99); font-size: 11px">
+        <span style="display: inline-flex; flex-shrink: 0; gap: var(--sp-4); color: var(--c-8a8f99); font-size: calc(11px * var(--font-scale, 1))">
           <span title="Sent" style="display: inline-flex; align-items: center; gap: var(--sp-4)"><Icon name="sent" />{{ sentTo(p) }}</span>
           <span title="Received" style="display: inline-flex; align-items: center; gap: var(--sp-4)"><Icon name="received" />{{ recvFrom(p) }}</span>
         </span>
       </button>
     </nav>
     <div style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column">
-      <div v-if="!mas" style="display: flex; align-items: center; justify-content: space-between; gap: var(--sp-8); min-height: 31px; margin-top: var(--sp-4); padding: 0 var(--sp-12); flex-wrap: wrap; background: var(--bg-card)"><strong style="font-weight: 500; font-size: 13px">{{ title }}</strong></div>
+      <div v-if="!isMas" style="display: flex; align-items: center; justify-content: space-between; gap: var(--sp-8); min-height: 31px; margin-top: var(--sp-4); padding: 0 var(--sp-12); flex-wrap: wrap; background: var(--bg-card)"><strong style="font-weight: 500; font-size: calc(13px * var(--font-scale, 1))">{{ title }}</strong></div>
       <p v-if="error" class="mi-warnbox">{{ error }}</p>
       <div v-if="mode === 'time'" style="position: relative; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column">
       <div ref="scroller" style="flex: 1 1 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column" @scroll.passive="onScroll">
@@ -121,13 +121,13 @@ void counts
           <template v-for="row in rows" :key="row.kind === 'gap' ? row.id : row.message.id">
             <div v-if="row.kind === 'gap'" class="mi-gap"><span>{{ row.omitted }} messages omitted: the flow outran the screen</span><button type="button" class="mi-btn" @click="fillGap(row)">Load</button></div>
             <div v-else-if="conversation.includes(row.message)" class="mi-bubble" role="button" tabindex="0" :title="`Life cycle of this message`" :style="bubble(row.message)" @click="openLife(row.message, $event)" @keydown.enter.prevent="openLife(row.message, $event)">
-              <span style="color: var(--c-8a8f99); font-size: 11.5px">
+              <span style="color: var(--c-8a8f99); font-size: calc(11.5px * var(--font-scale, 1))">
                 <template v-if="isAll"><span style="color: var(--c-1f2329); font-weight: 500">{{ row.message.sender }}</span> {{ row.message.performative }} <span style="color: var(--c-1f2329); font-weight: 500">{{ row.message.receiver }}</span></template>
                 <template v-else>{{ row.message.performative }}</template>
               </span>
               <div style="display: flex; align-items: flex-end; gap: var(--sp-12)">
                 <span class="mi-bchip" :style="{ background: chipColors(row.message).bg, color: chipColors(row.message).fg, border: 'none' }">{{ row.message.content }}</span>
-                <span style="margin-left: auto; color: var(--c-8a8f99); font-size: 11.5px; white-space: nowrap; display: inline-flex; align-items: center; gap: var(--sp-4)">
+                <span style="margin-left: auto; color: var(--c-8a8f99); font-size: calc(11.5px * var(--font-scale, 1)); white-space: nowrap; display: inline-flex; align-items: center; gap: var(--sp-4)">
                   <span v-if="row.message.sent">{{ formatTime(row.message.sent.timeMilliseconds) }}</span>
                   <button v-if="row.message.sent" type="button" class="mi-cyclink" :title="`Go to cycle ${row.message.sent.cycle} of ${row.message.sender}`" @click.stop="goTo(row.message)"><Icon name="cycle" />{{ row.message.sent.cycle }}</button>
                   <button v-if="row.message.read" type="button" class="mi-cyclink" :title="`Go to cycle ${row.message.read.cycle} of ${row.message.receiver}, where the message was read`" @click.stop="goTo(row.message, 'read')"><Icon name="received" />{{ row.message.read.cycle }}</button>

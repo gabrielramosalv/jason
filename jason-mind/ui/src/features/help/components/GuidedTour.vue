@@ -101,11 +101,11 @@ onBeforeUnmount(() => {
   <div ref="card" data-tut="card" role="dialog" aria-label="Tutorial" class="mi-tutcard" :style="{ left: `${cardPos.left}px`, top: `${cardPos.top}px` }">
     <div class="mi-ph"><h2 style="color: var(--accent)">{{ step.stage }}</h2><button type="button" class="mi-btn mi-icon" title="Close tutorial" aria-label="Close tutorial" style="margin-left: auto; border-color: transparent; color: var(--c-8a8f99)" @click="close"><Icon name="close" /></button></div>
     <div style="display: flex; flex-direction: column; gap: var(--sp-8); padding: 0 var(--sp-12) var(--sp-12)">
-    <div style="font-size: 14px; font-weight: 600">{{ step.title }}</div>
-    <div style="font-size: 12.5px; line-height: 1.55; color: var(--c-5b5f6b)">{{ step.text }}</div>
+    <div style="font-size: calc(14px * var(--font-scale, 1)); font-weight: 600">{{ step.title }}</div>
+    <div style="font-size: calc(12.5px * var(--font-scale, 1)); line-height: 1.55; color: var(--c-5b5f6b)">{{ step.text }}</div>
     <div style="height: 3px; border-radius: 2px; background: var(--ov-08); overflow: hidden; margin-top: var(--sp-4)"><div :style="{ height: '100%', width: `${((index + 1) / TOUR_STEPS.length) * 100}%`, background: 'var(--accent)', transition: 'width .28s ease' }" /></div>
     <div style="display: flex; align-items: center; gap: var(--sp-8)">
-      <span style="flex: 1; font-size: 11.5px; color: var(--c-8a8f99); font-variant-numeric: tabular-nums">{{ index + 1 }} / {{ TOUR_STEPS.length }}</span>
+      <span style="flex: 1; font-size: calc(11.5px * var(--font-scale, 1)); color: var(--c-8a8f99); font-variant-numeric: tabular-nums">{{ index + 1 }} / {{ TOUR_STEPS.length }}</span>
       <button type="button" class="mi-btn" :style="{ opacity: index === 0 ? 0.4 : 1 }" @click="go(index - 1)">Back</button>
       <button type="button" class="mi-btn" style="background: var(--btn-primary-bg); border-color: var(--btn-primary-bg); color: var(--btn-primary-fg)" @click="go(index + 1)">{{ index === TOUR_STEPS.length - 1 ? 'Done' : 'Next' }}</button>
     </div>

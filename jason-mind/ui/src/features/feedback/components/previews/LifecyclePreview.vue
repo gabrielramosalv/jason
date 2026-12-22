@@ -22,7 +22,7 @@ const ENTRIES: { icon: IconName; text: string; by?: string; cycle: number; selec
     <div v-for="e in ENTRIES" :key="e.text" style="display: flex; gap: 14px; padding: 12px" :style="e.selected ? { background: 'var(--sel-code)' } : undefined">
       <span style="color: var(--c-8a8f99)"><Icon :name="e.icon" /></span>
       <div class="mi-lbody">
-        <span style="font-size: 12.8px">{{ e.text }}</span>
+        <span style="font-size: calc(12.8px * var(--font-scale, 1))">{{ e.text }}</span>
         <span v-if="e.by" style="display: inline-flex; align-items: center; gap: 6px; color: var(--c-8a8f99)">by <EntityChip type="intendedMeans" :label="e.by" icon static /></span>
         <span style="color: var(--c-8a8f99); display: inline-flex; align-items: center; gap: 4px">in <Icon name="cycle" />{{ e.cycle }}</span>
       </div>

@@ -9,7 +9,7 @@ import TimelinePreview from './TimelinePreview.vue'
       <Icon name="search-small" />
       <span class="mi-tlq" style="width: 190px">last_dir</span>
       <Icon name="intention" /><Icon name="belief" /><Icon name="message" /><Icon name="event" />
-      <span style="color: var(--c-8a8f99); font-size: 11.5px">1 of 5581</span>
+      <span style="color: var(--c-8a8f99); font-size: calc(11.5px * var(--font-scale, 1))">1 of 5581</span>
       <Icon name="result-previous" /><Icon name="result-next" /><Icon name="close" />
     </div>
     <TimelinePreview />

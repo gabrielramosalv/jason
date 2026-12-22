@@ -62,15 +62,15 @@ const MESSAGES = [
           <circle cx="6" cy="10" r="16" fill="var(--orb-hi)" opacity="0.07" />
           <g :transform="`rotate(${a.gaze}) translate(13 0)`"><ellipse rx="6.5" ry="11" :fill="`hsl(${a.hue} 100% 98%)`" /></g>
           <circle v-if="a.goal" :r="RADIUS + 7" fill="none" stroke-width="2" stroke-dasharray="9 7" style="stroke: var(--c-b0306f)" />
-          <text y="48" text-anchor="middle" style="fill: var(--c-1f2329); font-size: 12.5px">{{ a.name }}</text>
+          <text y="48" text-anchor="middle" style="fill: var(--c-1f2329); font-size: calc(12.5px * var(--font-scale, 1))">{{ a.name }}</text>
           <g v-if="a.goal" style="color: var(--c-b0306f)">
             <Icon name="chip-goal" x="-37" y="-44" />
-            <text x="-41" y="-33" text-anchor="end" style="font-size: 11.5px; fill: currentColor; stroke: var(--bg-main); stroke-width: 4px; paint-order: stroke">{{ a.goal }} ×14</text>
+            <text x="-41" y="-33" text-anchor="end" style="font-size: calc(11.5px * var(--font-scale, 1)); fill: currentColor; stroke: var(--bg-main); stroke-width: 4px; paint-order: stroke">{{ a.goal }} ×14</text>
           </g>
           <!-- as bolhas de log, a mais antiga mais fraca, acima e à direita -->
           <g v-if="a.log" transform="translate(14 -76)">
-            <g opacity="0.45"><rect width="100" height="24" rx="6" style="fill: var(--bg-card); stroke: var(--bd-card)" /><text x="10" y="16" style="fill: var(--c-1f2329); font-size: 12px">in Q2 to 17×2</text></g>
-            <g transform="translate(0 28)"><rect width="100" height="24" rx="6" style="fill: var(--bg-card); stroke: var(--bd-card)" /><text x="10" y="16" style="fill: var(--c-1f2329); font-size: 12px; font-weight: 500">{{ a.log }}</text></g>
+            <g opacity="0.45"><rect width="100" height="24" rx="6" style="fill: var(--bg-card); stroke: var(--bd-card)" /><text x="10" y="16" style="fill: var(--c-1f2329); font-size: calc(12px * var(--font-scale, 1))">in Q2 to 17×2</text></g>
+            <g transform="translate(0 28)"><rect width="100" height="24" rx="6" style="fill: var(--bg-card); stroke: var(--bd-card)" /><text x="10" y="16" style="fill: var(--c-1f2329); font-size: calc(12px * var(--font-scale, 1)); font-weight: 500">{{ a.log }}</text></g>
           </g>
         </g>
       </svg>

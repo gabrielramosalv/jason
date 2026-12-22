@@ -63,7 +63,7 @@ function startDrag(e: PointerEvent) {
     <button v-for="f in FILTERS" :key="f.type" type="button" class="mi-zbtn" :title="f.title" :aria-label="f.title" :aria-pressed="types.includes(f.type)" :style="{ flexShrink: 0, color: types.includes(f.type) ? 'var(--c-1f2329)' : 'var(--c-8a8f99)' }" @click="search.toggleType(f.type)"><Icon :name="f.icon" /></button>
     </template>
     <template v-if="active">
-      <span style="padding: 0 var(--sp-4); font-size: 11.5px; color: var(--c-8a8f99); white-space: nowrap; font-variant-numeric: tabular-nums" aria-live="polite">{{ hits.length ? index + 1 : 0 }} of {{ total }}</span>
+      <span style="padding: 0 var(--sp-4); font-size: calc(11.5px * var(--font-scale, 1)); color: var(--c-8a8f99); white-space: nowrap; font-variant-numeric: tabular-nums" aria-live="polite">{{ hits.length ? index + 1 : 0 }} of {{ total }}</span>
       <button type="button" class="mi-zbtn" title="Previous result" aria-label="Previous result" :disabled="!hits.length" style="flex-shrink: 0" @click="search.go(-1)"><Icon name="result-previous" /></button>
       <button type="button" class="mi-zbtn" title="Next result" aria-label="Next result" :disabled="!hits.length" style="flex-shrink: 0" @click="search.go(1)"><Icon name="result-next" /></button>
       <button type="button" class="mi-zbtn" title="Clear search" aria-label="Clear search" style="flex-shrink: 0" @click="search.clear()"><Icon name="clear" /></button>

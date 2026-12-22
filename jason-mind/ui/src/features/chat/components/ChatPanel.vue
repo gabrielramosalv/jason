@@ -261,7 +261,7 @@ const needsSignIn = computed(() => (chat.chatgpt !== null || chat.chatgptError !
                 <button v-for="a in session.agents" :key="a.name" type="button" role="option" :aria-selected="targets.includes(a.name)" class="mi-row" :style="{ ...(targets.includes(a.name) ? { background: 'var(--sel-bg)' } : {}), height: '28px', padding: '0 var(--sp-12)', gap: 'var(--sp-8)' }" @click="toggleAgent(a.name)">
                   <span class="mi-dot" :style="{ background: agentDot(a) }" />
                   <strong style="font-weight: 500">{{ a.name }}</strong>
-                  <span style="margin-left: auto; padding-left: var(--sp-16); color: var(--c-8a8f99); font-size: 11.5px; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: var(--sp-4)" title="cycles"><Icon name="cycle" :size="11" />{{ a.newestCycle ?? 0 }}</span>
+                  <span style="margin-left: auto; padding-left: var(--sp-16); color: var(--c-8a8f99); font-size: calc(11.5px * var(--font-scale, 1)); font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: var(--sp-4)" title="cycles"><Icon name="cycle" :size="11" />{{ a.newestCycle ?? 0 }}</span>
                   <Icon v-if="targets.includes(a.name)" name="check" :size="12" />
                 </button>
                 <p v-if="!session.agents.length" class="mi-empty">No agents registered yet</p>
@@ -354,15 +354,33 @@ const needsSignIn = computed(() => (chat.chatgpt !== null || chat.chatgptError !
 .mi-chat-plan a { color: inherit; text-decoration: underline; }
 .mi-chat-failed .mi-chat-text { border: 1px solid var(--c-b42318); }
 .mi-chat-text { white-space: pre-wrap; word-break: break-word; line-height: 1.45; padding: var(--sp-8) var(--sp-12); border-radius: 8px; }
-.mi-chat-meta { font-size: 10.5px; color: var(--c-8a8f99); padding: 0 var(--sp-4); }
-.mi-chat-tool { font-size: 11px; color: var(--c-8a8f99); padding: 0 var(--sp-4); }
+.mi-chat-meta { font-size: calc(10.5px * var(--font-scale, 1)); color: var(--c-8a8f99); padding: 0 var(--sp-4); }
+/* Bloco das consultas ao Mind API: fica acima da resposta e permanece depois dela. */
+.mi-chat-tools { border: 1px solid var(--bd-card); border-radius: 8px; background: transparent; display: flex; flex-direction: column; overflow: hidden; }
+.mi-chat-tools ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.mi-chat-tools li { display: flex; flex-direction: column; width: 100%; box-sizing: border-box; font-size: calc(11.5px * var(--font-scale, 1)); color: var(--c-5b5f6b); }
+.mi-chat-tool-row { display: flex; align-items: flex-start; gap: var(--sp-8); width: 100%; box-sizing: border-box; padding: var(--sp-8); border: none; background: transparent; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.mi-chat-tool-row:hover { background: var(--sel-hover); }
+.mi-chat-tool-text { flex: 1; min-width: 0; }
+.mi-chat-tool-chev { flex: none; margin-top: 2px; color: var(--c-8a8f99); transition: transform .12s; }
+.mi-chat-tool-open { transform: rotate(180deg); }
+.mi-chat-tool-detail { padding: 0 var(--sp-8) var(--sp-8); display: flex; flex-direction: column; gap: var(--sp-4); }
+.mi-chat-tool-detail p { margin: 0; font-size: calc(10.5px * var(--font-scale, 1)); color: var(--c-8a8f99); }
+.mi-chat-tool-md { max-height: 220px; overflow: auto; padding: var(--sp-8); border: 1px solid var(--bd-card); border-radius: 6px; font-size: calc(11.5px * var(--font-scale, 1)); color: var(--c-1f2329); }
+.mi-chat-tool-detail pre, .mi-chat-tool-detail :deep(.mi-json) { margin: 0; max-height: 220px; overflow: auto; padding: var(--sp-8); border: 1px solid var(--bd-card); border-radius: 6px; font-family: var(--font-mono, ui-monospace, monospace); font-size: calc(10.5px * var(--font-scale, 1)); line-height: 1.45; white-space: pre-wrap; word-break: break-word; color: var(--c-1f2329); }
+.mi-chat-tools li + li { border-top: 1px solid var(--bd-card); }
+.mi-chat-tool-state { flex: none; display: inline-grid; place-items: center; width: 14px; height: 16px; }
+.mi-chat-tool-state:empty { display: none; }
+.mi-chat-tool-text code { font-family: var(--font-mono, ui-monospace, monospace); font-size: calc(10.5px * var(--font-scale, 1)); background: var(--ov-05); border-radius: 4px; padding: 0 var(--sp-4); color: var(--c-1f2329); }
+.mi-chat-tool-text em { font-style: normal; }
+.mi-chat-tool-failed .mi-chat-tool-state, .mi-chat-tool-failed .mi-chat-tool-text em { color: var(--c-b42318); }
 .mi-chat-caret { opacity: 0.6; }
 .mi-chat-error { color: var(--c-b42318); font-size: calc(11px * var(--font-scale, 1)); margin: 0 0 var(--sp-4); }
 .mi-chat-composer-wrap { padding: 0 var(--sp-12) var(--sp-12); }
 /* Caixa no estilo do Claude: cantos bem arredondados, respiro grande, texto em cima e ações embaixo. */
 .mi-chat-composer { display: flex; flex-direction: column; gap: var(--sp-8); padding: var(--sp-8); border: 1px solid var(--bd-ctl); border-radius: 10px; background: var(--bg-card, #fff); }
 .mi-chat-composer textarea:hover, .mi-chat-composer textarea:focus { background: transparent; box-shadow: none; outline: none; }
-.mi-chat-composer textarea { width: 100%; box-sizing: border-box; min-height: 44px; max-height: 180px; resize: none; border: none; outline: none; background: transparent; font: inherit; font-size: 13.5px; line-height: 1.5; color: inherit; padding: 0; }
+.mi-chat-composer textarea { width: 100%; box-sizing: border-box; min-height: 44px; max-height: 180px; resize: none; border: none; outline: none; background: transparent; font: inherit; font-size: calc(13.5px * var(--font-scale, 1)); line-height: 1.5; color: inherit; padding: var(--sp-4); }
 .mi-chat-chips { display: flex; flex-wrap: wrap; gap: var(--sp-4); }
 .mi-chat-chip { padding: 0 var(--sp-8); background: var(--sel-hover); }
 .mi-chat-chip:hover { background: var(--sel-bg); }
@@ -378,27 +396,41 @@ const needsSignIn = computed(() => (chat.chatgpt !== null || chat.chatgptError !
 .mi-chat-choose { flex: 1; align-items: center; justify-content: center; text-align: center; }
 .mi-chat-choose .mi-chat-signin-btn { align-self: center; }
 .mi-chat-waiting { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-8); }
-.mi-chat-account { margin: 0; color: var(--c-8a8f99); font-size: 12px; }
+.mi-chat-account { margin: 0; color: var(--c-8a8f99); font-size: calc(12px * var(--font-scale, 1)); }
 .mi-md :deep(p) { margin: 0 0 var(--sp-8); }
 .mi-md :deep(p:last-child), .mi-md :deep(ul:last-child), .mi-md :deep(ol:last-child) { margin-bottom: 0; }
 .mi-md :deep(ul), .mi-md :deep(ol) { margin: 0 0 var(--sp-8); padding-left: var(--sp-16); }
-.mi-md :deep(code) { font-family: var(--font-mono, ui-monospace, monospace); font-size: 11.5px; background: var(--bg-code); border-radius: 4px; padding: 0 var(--sp-4); }
-.mi-md :deep(pre) { margin: 0 0 var(--sp-8); padding: var(--sp-8); background: var(--bg-code); border-radius: 6px; overflow-x: auto; font-size: 11.5px; }
+/* Listas aninhadas: um recuo por nível, marcador diferente no 2º e no 3º, e pouco espaço entre itens. */
+.mi-md :deep(li + li) { margin-top: var(--sp-2, 2px); }
+.mi-md :deep(li > ul), .mi-md :deep(li > ol) { margin: var(--sp-2, 2px) 0 0; }
+.mi-md :deep(ul ul) { list-style: circle; }
+.mi-md :deep(ul ul ul) { list-style: square; }
+.mi-md :deep(ol ol) { list-style: lower-alpha; }
+.mi-md :deep(code) { font-family: var(--font-mono, ui-monospace, monospace); font-size: calc(11.5px * var(--font-scale, 1)); background: var(--bg-code); border-radius: 4px; padding: 0 var(--sp-4); }
+.mi-md :deep(pre) { margin: 0 0 var(--sp-8); padding: var(--sp-8); background: var(--bg-code); border-radius: 6px; overflow-x: auto; font-size: calc(11.5px * var(--font-scale, 1)); }
 .mi-md :deep(strong) { font-weight: 600; }
 .mi-chat-assistant .mi-md { white-space: normal; }
 
 /* O botão do modelo usa o padding e o gap padrão do .mi-btn. */
 .mi-chat-ctx { width: 300px; max-width: calc(100vw - 24px); padding: var(--sp-12); gap: var(--sp-8); }
-.mi-chat-ctx-head { display: flex; justify-content: space-between; gap: var(--sp-8); font-size: 11.5px; color: var(--c-8a8f99); }
+.mi-chat-ctx-head { display: flex; justify-content: space-between; gap: var(--sp-8); font-size: calc(11.5px * var(--font-scale, 1)); color: var(--c-8a8f99); }
 .mi-chat-ctx-head strong { color: var(--c-1f2329); font-weight: 600; }
-.mi-chat-ctx-total { margin: 0; font-size: 12px; font-variant-numeric: tabular-nums; }
+.mi-chat-ctx-total { margin: 0; font-size: calc(12px * var(--font-scale, 1)); font-variant-numeric: tabular-nums; }
 .mi-chat-ctx-total em { color: var(--c-8a8f99); font-style: normal; }
 .mi-chat-ctx-bar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--bg-code); }
 .mi-chat-ctx-bar span { min-width: 1px; }
-.mi-chat-ctx-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-4); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.mi-chat-ctx-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-4); font-size: calc(11.5px * var(--font-scale, 1)); font-variant-numeric: tabular-nums; }
 .mi-chat-ctx-list li { display: flex; align-items: center; gap: var(--sp-8); }
 .mi-chat-ctx-list i { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
 .mi-chat-ctx-free { background: var(--bg-code); border: 1px solid var(--c-e1e3e8); box-sizing: border-box; }
 .mi-chat-ctx-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mi-chat-ctx-note { margin: 0; font-size: 10.5px; color: var(--c-8a8f99); }
+.mi-chat-ctx-note { margin: 0; font-size: calc(10.5px * var(--font-scale, 1)); color: var(--c-8a8f99); }
 </style>
+.mi-md :deep(.mi-mind-link) { color: var(--accent); cursor: pointer; text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 2px; }
+.mi-md :deep(.mi-mind-link:hover) { text-decoration-style: solid; }
+.mi-md :deep(.mi-table-wrap) { margin: 0 0 var(--sp-8); overflow-x: auto; border: 1px solid var(--bd-card); border-radius: 8px; }
+.mi-md :deep(table) { width: 100%; border-collapse: collapse; font-size: calc(12px * var(--font-scale, 1)); font-variant-numeric: tabular-nums; }
+.mi-md :deep(th), .mi-md :deep(td) { padding: var(--sp-8); vertical-align: top; }
+.mi-md :deep(th) { font-weight: 700; color: var(--c-1f2329); white-space: nowrap; text-align: left; border-bottom: 1px solid var(--bd-card); }
+.mi-md :deep(tbody tr + tr td) { border-top: 1px solid var(--bd-card); }
+.mi-md :deep(.mi-table-wrap:last-child) { margin-bottom: 0; }

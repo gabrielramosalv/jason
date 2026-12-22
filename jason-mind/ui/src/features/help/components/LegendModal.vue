@@ -65,15 +65,15 @@ const SECTIONS: { title: string; rows: Row[] }[] = [
       <div style="overflow: auto; padding: 0 var(--sp-12) var(--sp-12); display: flex; flex-direction: column; gap: var(--sp-12)">
         <div v-for="it in ITEMS" :key="it.type" style="flex-shrink: 0; display: flex; align-items: center; gap: var(--sp-16); min-height: 28px">
           <span style="width: 230px; flex-shrink: 0; min-width: 0; display: flex; align-items: center"><EntityChip :type="it.type" :label="it.label" :id-badge="it.badge ?? null" icon static /></span>
-          <span style="flex: 1; min-width: 0; font-size: 12.5px; line-height: 1.45; color: var(--c-5b5f6b)" v-html="it.desc" />
+          <span style="flex: 1; min-width: 0; font-size: calc(12.5px * var(--font-scale, 1)); line-height: 1.45; color: var(--c-5b5f6b)" v-html="it.desc" />
         </div>
         <template v-for="sec in SECTIONS" :key="sec.title">
-          <strong style="flex-shrink: 0; margin-top: var(--sp-8); font-size: 12.8px; font-weight: 600">{{ sec.title }}</strong>
+          <strong style="flex-shrink: 0; margin-top: var(--sp-8); font-size: calc(12.8px * var(--font-scale, 1)); font-weight: 600">{{ sec.title }}</strong>
           <div v-for="r in sec.rows" :key="sec.title + r.label" style="flex-shrink: 0; display: flex; align-items: center; gap: var(--sp-16); min-height: 28px">
-            <span style="width: 230px; flex-shrink: 0; min-width: 0; display: flex; align-items: center; gap: var(--sp-8); font-size: 12.5px">
+            <span style="width: 230px; flex-shrink: 0; min-width: 0; display: flex; align-items: center; gap: var(--sp-8); font-size: calc(12.5px * var(--font-scale, 1))">
               <span style="display: inline-grid; place-items: center; width: 20px; height: 20px"><Icon :name="r.icon" /></span>{{ r.label }}
             </span>
-            <span style="flex: 1; min-width: 0; font-size: 12.5px; line-height: 1.45; color: var(--c-5b5f6b)">{{ r.desc }}</span>
+            <span style="flex: 1; min-width: 0; font-size: calc(12.5px * var(--font-scale, 1)); line-height: 1.45; color: var(--c-5b5f6b)">{{ r.desc }}</span>
           </div>
         </template>
       </div>

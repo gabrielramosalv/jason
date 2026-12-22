@@ -40,7 +40,7 @@ function startResize(e: PointerEvent) {
         <span style="display: flex; align-items: center; gap: var(--sp-8)">
           <span class="mi-dot" :style="{ background: agentDot(a) }" />
           <strong style="font-weight: 500; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{ a.name }}</strong>
-          <span style="flex-shrink: 0; margin-left: auto; color: var(--c-8a8f99); font-size: 11.5px; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: var(--sp-4)" title="cycles"><Icon name="cycle" :size="11" />{{ a.newestCycle ?? 0 }}</span>
+          <span style="flex-shrink: 0; margin-left: auto; color: var(--c-8a8f99); font-size: calc(11.5px * var(--font-scale, 1)); font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: var(--sp-4)" title="cycles"><Icon name="cycle" :size="11" />{{ a.newestCycle ?? 0 }}</span>
         </span>
       </button>
       <p v-if="!agents.length" class="mi-empty">No agents registered yet</p>

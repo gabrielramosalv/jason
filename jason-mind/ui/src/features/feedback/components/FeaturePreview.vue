@@ -46,7 +46,7 @@ onBeforeUnmount(() => observer?.disconnect())
         <div style="flex: 1 1 0; min-height: 0; display: flex">
           <div style="display: flex; flex-direction: column; gap: 16px; padding: 10px; border-right: 1px solid var(--bd-card)"><span style="display: inline-grid; place-items: center; margin: -5px; padding: 5px; border-radius: 6px; background: var(--sel-hover)"><Icon name="all-agents" /></span><Icon name="agents" /><Icon name="timeline-off" /><span style="margin-top: auto"><Icon name="feedback" /></span></div>
           <div style="width: 120px; padding: 8px; border-right: 1px solid var(--bd-card); display: flex; flex-direction: column; gap: 10px">
-            <span v-for="a in AGENTS" :key="a.name" style="display: flex; align-items: center; gap: 6px"><span class="mi-dot" :style="{ background: a.name === 'leader' ? 'var(--c-d39b2a)' : 'var(--c-1a9a3c)' }" />{{ a.name }}<span style="margin-left: auto; display: inline-flex; align-items: center; gap: 3px; color: var(--c-8a8f99); font-size: 11.5px"><Icon name="cycle" />{{ a.name === 'leader' ? 923 : 74164 }}</span></span>
+            <span v-for="a in AGENTS" :key="a.name" style="display: flex; align-items: center; gap: 6px"><span class="mi-dot" :style="{ background: a.name === 'leader' ? 'var(--c-d39b2a)' : 'var(--c-1a9a3c)' }" />{{ a.name }}<span style="margin-left: auto; display: inline-flex; align-items: center; gap: 3px; color: var(--c-8a8f99); font-size: calc(11.5px * var(--font-scale, 1))"><Icon name="cycle" />{{ a.name === 'leader' ? 923 : 74164 }}</span></span>
           </div>
           <div style="flex: 1 1 0; min-width: 0; position: relative; overflow: hidden"><div style="width: 134%; height: 134%; transform: scale(0.746); transform-origin: 0 0"><AgentsScene /></div></div>
           <div style="display: flex; flex-direction: column; gap: 16px; padding: 10px; border-left: 1px solid var(--bd-card)"><Icon name="console" /><Icon name="event" /><span style="margin-top: auto"><Icon name="reset-layout" /></span></div>
@@ -91,7 +91,7 @@ onBeforeUnmount(() => observer?.disconnect())
   transform-origin: 0 0;
   pointer-events: none;
   user-select: none;
-  font-size: 12.8px;
+  font-size: calc(12.8px * var(--font-scale, 1));
   line-height: normal;
 }
 .mi-card-frame {

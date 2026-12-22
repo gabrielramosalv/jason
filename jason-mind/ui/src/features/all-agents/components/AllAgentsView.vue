@@ -1347,12 +1347,12 @@ onBeforeUnmount(() => {
             </g>
           </Transition>
           <circle v-if="selected === n.name || hovered === n.name || dragging?.name === n.name" :r="RADIUS + 13" fill="none" style="stroke: var(--c-1f2329)" stroke-width="1.5" stroke-opacity="0.7" />
-          <text text-anchor="middle" :y="RADIUS + 18" style="fill: var(--c-1f2329); font-size: 12.5px">{{ n.name }}</text>
+          <text text-anchor="middle" :y="RADIUS + 18" style="fill: var(--c-1f2329); font-size: calc(12.5px * var(--font-scale, 1))">{{ n.name }}</text>
         </g>
         <g v-for="g in bubbleGroups" :key="`${g.agent}-bubbles`" class="mi-dim" :style="{ opacity: dim(g.agent), pointerEvents: 'none' }">
           <g v-for="(b, i) in g.items" :key="b.id" :opacity="Math.max(0, b.opacity) * (i === 0 ? 1 : i === 1 ? 0.55 : 0.3)" style="pointer-events: all; cursor: pointer" @click.stop="openLog(g.agent, b, $event)">
             <path :d="bubblePath(g.side > 0 ? g.x : g.x - b.w, b.y, b.w, i === 0 ? g.side : 0)" style="fill: var(--bg-card); stroke: var(--bd-card)" />
-            <text :x="(g.side > 0 ? g.x : g.x - b.w) + 11" :y="b.y + 18.5" style="fill: var(--c-1f2329); font-size: 13px">{{ b.text }}</text>
+            <text :x="(g.side > 0 ? g.x : g.x - b.w) + 11" :y="b.y + 18.5" style="fill: var(--c-1f2329); font-size: calc(13px * var(--font-scale, 1))">{{ b.text }}</text>
           </g>
         </g>
         </g>
@@ -1366,7 +1366,7 @@ onBeforeUnmount(() => {
             <span title="cycle" style="display: inline-flex; align-items: center; gap: var(--sp-4)"><Icon name="cycle" :size="11" />{{ logPop.cycle }}</span>
             <button type="button" class="mi-btn mi-icon" title="Close" aria-label="Close" style="margin-left: auto; border-color: transparent; color: var(--c-8a8f99)" @click="closeLog()"><Icon name="close" :size="14" /></button>
           </div>
-          <div style="white-space: pre-wrap; overflow-wrap: anywhere; overflow-y: auto; font-size: 12px; padding: var(--sp-8) 0; color: var(--c-1f2329); user-select: text">{{ logPop.text }}</div>
+          <div style="white-space: pre-wrap; overflow-wrap: anywhere; overflow-y: auto; font-size: calc(12px * var(--font-scale, 1)); padding: var(--sp-8) 0; color: var(--c-1f2329); user-select: text">{{ logPop.text }}</div>
         </div>
       </template>
       <div class="mi-hud">
@@ -1510,7 +1510,7 @@ onBeforeUnmount(() => {
   gap: var(--sp-4);
   flex-wrap: wrap;
   min-height: 24px;
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale, 1));
   color: var(--c-8a8f99);
 }
 .mi-caption.mi-active .mi-who {
@@ -1624,7 +1624,7 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   gap: var(--sp-4);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale, 1));
   font-variant-numeric: tabular-nums;
   color: var(--c-8a8f99);
   white-space: nowrap;

@@ -91,7 +91,7 @@ function start(e: PointerEvent) {
   border: none;
   background: transparent;
   font: inherit;
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1));
   line-height: 16px;
 }
 button.mi-row-name {

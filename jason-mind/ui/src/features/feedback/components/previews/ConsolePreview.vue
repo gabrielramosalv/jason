@@ -15,7 +15,7 @@ const LINES = [
 
 <template>
   <PreviewPanel :tabs="[{ icon: 'console', label: 'Console' }, { icon: 'reasoning', label: 'Reasoning' }, { icon: 'message', label: 'Messages' }]">
-    <div style="font-size: 12.8px; padding: 4px">
+    <div style="font-size: calc(12.8px * var(--font-scale, 1)); padding: 4px">
       <div v-for="l in LINES" :key="l[1]" class="mi-logrow">
         <span class="mi-logtime">{{ l[0] }}</span>
         <span style="color: var(--c-8a8f99); min-width: 56px; display: inline-flex; align-items: center; gap: 4px"><Icon name="cycle" />{{ l[1] }}</span>

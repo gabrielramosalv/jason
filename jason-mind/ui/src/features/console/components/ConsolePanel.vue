@@ -46,7 +46,7 @@ function goTo(agent: string, cycle: number) {
 
 <template>
   <div style="position: relative; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column">
-  <div ref="scroller" class="mi-code" style="flex: 1 1 0; min-height: 0; overflow-y: auto; padding: var(--sp-4); font-size: 12.8px" @scroll.passive="onScroll">
+  <div ref="scroller" class="mi-code" style="flex: 1 1 0; min-height: 0; overflow-y: auto; padding: var(--sp-4); font-size: calc(12.8px * var(--font-scale, 1))" @scroll.passive="onScroll">
     <p v-if="error" class="mi-warnbox">{{ error }}</p>
     <p v-if="behind" class="mi-warnbox">The console is behind the flow; catching up.</p>
     <div v-if="lines.length && hasOlder" style="text-align: center; padding: var(--sp-4)"><button type="button" class="mi-btn" @click="loadOlder">Earlier lines</button></div>
