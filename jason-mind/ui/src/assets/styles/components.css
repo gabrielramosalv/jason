@@ -1,5 +1,5 @@
 /* Estilos dos componentes visuais do Mind Inspector, com o prefixo mi-. */
-body{margin: 0;font-family:"Inter","Segoe UI",sans-serif}
+body{margin: 0;font-family:var(--mi-font-ui)}
 a{color:var(--c-5b5f6b,#5b5f6b)}a:hover{color:var(--c-1f2329,#1f2329)}
 /* escala de espaçamento: 2, 4, 6, 8, 12, 16, 24, 32 */
 .mi-panel{background:var(--bg-card,#eceef2);border:1px solid var(--bd-card);border-radius:10px;overflow:hidden;display:flex;flex-direction:column;min-height:0}
@@ -154,7 +154,7 @@ button:focus-visible{outline:2px solid var(--c-4338ca,#4338ca);outline-offset:2p
 .mi-root *::-webkit-scrollbar-thumb{background:var(--c-b8bcc4,#cdced6);border-radius:999px;border:3px solid transparent;background-clip:content-box}
 .mi-root *::-webkit-scrollbar-thumb:hover{background:var(--c-b4b8c2,#b9bbc6);background-clip:content-box}
 .mi-newdot{position:absolute;top:3px;right:3px;width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--bg-chrome,#ffffff)}
-.mi-root{box-sizing:border-box;width:100%;height:100vh;min-height:620px;background:var(--bg-main,#f3f4f6);display:flex;flex-direction:column;font-family:'Inter','Segoe UI',sans-serif;font-size:12.8px;color:var(--c-1f2329,#1f2329)}
+.mi-root{box-sizing:border-box;width:100%;height:100vh;min-height:620px;background:var(--bg-main,#f3f4f6);display:flex;flex-direction:column;font-family:var(--mi-font-ui);font-size: calc(12.8px * var(--font-scale, 1));color:var(--c-1f2329,#1f2329)}
 .mi-rail{box-sizing:border-box;width:37px;flex-shrink:0;display:flex;flex-direction:column;align-items:center;gap:var(--sp-4);padding:var(--sp-4);background:var(--bg-chrome,#ffffff)}
 .mi-rail-l{border-right:1px solid var(--c-e6e8ec,#e6e8ec)}
 .mi-rail-r{border-left:1px solid var(--c-e6e8ec,#e6e8ec)}
@@ -352,3 +352,9 @@ select.mi-numin:hover,select.mi-numin:focus-visible{background-color:var(--sel-h
 .mi-setnav button[aria-current="page"]{background:var(--sel-code);color:var(--c-1f2329,#1f2329);font-weight:500}
 .mi-settings-lg.mi-settings-nav{width:860px;height:600px}
 .mi-settings-nav .mi-setbody{min-width:0}
+/* Ponto de observação (D-174): o olho da linha fica aceso enquanto ela é vigiada. */
+.mi-linebtn:has(>svg){opacity:0}
+.mi-eline:hover .mi-linebtn:has(>svg),.mi-linebtn:focus-visible:has(>svg),.mi-linebtn-open:has(>svg){opacity:1}
+.mi-watching:has(>svg){opacity:1;color:var(--accent)}
+.mi-eline .mi-pop{font-family:var(--mi-font-ui);font-size:calc(12.8px * var(--font-scale, 1));font-weight:400;line-height:normal;white-space:normal}
+.mi-lineopt{display:flex;align-items:center;gap:var(--sp-8);height:28px;white-space:nowrap}
