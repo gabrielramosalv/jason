@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useLayoutStore } from '@/stores/layout.store'
 import type { Leaf, PanelKey } from '../domain/dock-tree'
 import { PANELS } from '../domain/panels'
@@ -20,7 +20,19 @@ const activate = (key: PanelKey) => (props.source ? props.source.activate(key) :
 const host = ref<HTMLElement | null>(null)
 /** Largura do palco, medida depois de montar: as posições iniciais dependem dela. */
 const width = ref(0)
-onMounted(() => (width.value = host.value?.clientWidth ?? 0))
+let observer: ResizeObserver | null = null
+onMounted(() => {
+  width.value = host.value?.clientWidth ?? 0
+  // a área útil muda com a barra lateral, o chat ancorado e a janela do navegador: as janelas acompanham
+  if (host.value && typeof ResizeObserver !== 'undefined') {
+    observer = new ResizeObserver(() => {
+      width.value = host.value?.clientWidth ?? 0
+      reflow()
+    })
+    observer.observe(host.value)
+  }
+})
+onBeforeUnmount(() => observer?.disconnect())
 
 interface Win {
   x: number
@@ -28,6 +40,14 @@ interface Win {
   w: number
   h: number
   z: number
+  /** Tamanho que a pessoa quer; a janela só encolhe abaixo dele quando a área útil não comporta. */
+  w0: number
+  h0: number
+  /** Borda da área útil a que a janela está ancorada (a mais próxima) e a distância dela. É daqui que x/y são recalculados. */
+  ax: 'l' | 'r'
+  ay: 't' | 'b'
+  mx: number
+  my: number
 }
 const wins = reactive<Partial<Record<PanelKey, Win>>>({})
 let top = 1
@@ -51,6 +71,45 @@ const SIZE: Record<PanelKey, { w: number; h: number }> = {
   chat: { w: 420, h: 460 },
 }
 const EDGE = 4
+const MIN_W = 240
+const MIN_H = 120
+
+/** Fixa a âncora da janela na borda mais próxima, a partir de onde ela está agora. */
+function anchor(w: Win, resized = false) {
+  const stage = host.value
+  if (!stage || !stage.clientWidth) return
+  const W = stage.clientWidth
+  const H = stage.clientHeight
+  if (resized) {
+    w.w0 = w.w
+    w.h0 = w.h
+  }
+  w.ax = w.x + w.w / 2 > W / 2 ? 'r' : 'l'
+  w.ay = w.y + w.h / 2 > H / 2 ? 'b' : 't'
+  w.mx = w.ax === 'l' ? w.x : W - w.x - w.w
+  w.my = w.ay === 't' ? w.y : H - w.y - w.h
+}
+
+/**
+ * Recoloca todas as janelas depois que a área útil mudou: mantêm a distância da borda a que estão ancoradas, encolhem
+ * (até o mínimo) antes de sair da área e nunca ficam fora dela. Como parte sempre das distâncias guardadas, fechar o
+ * chat devolve a posição anterior, sem acumular deslocamento.
+ */
+function reflow() {
+  const stage = host.value
+  if (!stage || !stage.clientWidth) return
+  const W = stage.clientWidth
+  const H = stage.clientHeight
+  for (const w of Object.values(wins)) {
+    if (!w) continue
+    w.w = Math.min(w.w0, Math.max(MIN_W, W - 2 * EDGE))
+    w.h = Math.min(w.h0, Math.max(MIN_H, H - 2 * EDGE))
+    const x = w.ax === 'l' ? w.mx : W - w.mx - w.w
+    const y = w.ay === 't' ? w.my : H - w.my - w.h
+    w.x = Math.max(EDGE, Math.min(x, W - EDGE - w.w))
+    w.y = Math.max(EDGE, Math.min(y, H - EDGE - w.h))
+  }
+}
 
 /** A janela de um grupo tem uma chave estável (a primeira aba), qualquer que seja a aba ativa. */
 const idOf = (leaf: { k: PanelKey; t?: PanelKey[] }): PanelKey => (leaf.t ?? [leaf.k])[0]!
@@ -59,7 +118,7 @@ const idOf = (leaf: { k: PanelKey; t?: PanelKey[] }): PanelKey => (leaf.t ?? [le
  * Posição inicial: as janelas ocupam o canto superior direito, a 4 px da borda e a 4 px uma da outra, a última da lista
  * mais à direita; quando não cabe mais uma, a seguinte vai para a linha de baixo.
  */
-function place(key: PanelKey): Omit<Win, 'z'> {
+function place(key: PanelKey): { x: number; y: number; w: number; h: number } {
   const order = [...leaves.value].map(idOf).reverse()
   let x = width.value - EDGE
   let y = EDGE
@@ -80,7 +139,13 @@ function place(key: PanelKey): Omit<Win, 'z'> {
 }
 
 function win(key: PanelKey): Win {
-  return (wins[key] ??= { ...(props.place?.(key, leaves.value, width.value, host.value?.clientHeight ?? 0) ?? place(key)), z: ++top })
+  if (!wins[key]) {
+    const base = props.place?.(key, leaves.value, width.value, host.value?.clientHeight ?? 0) ?? place(key)
+    const created: Win = { ...base, z: ++top, w0: base.w, h0: base.h, ax: 'l', ay: 't', mx: base.x, my: base.y }
+    wins[key] = created
+    anchor(created)
+  }
+  return wins[key]!
 }
 
 function raise(key: PanelKey) {
@@ -140,6 +205,7 @@ function drag(key: PanelKey, e: PointerEvent, mode: 'move' | 'se' | 'e' | 's') {
   const up = () => {
     window.removeEventListener('pointermove', move)
     window.removeEventListener('pointerup', up)
+    anchor(w, mode !== 'move')
   }
   window.addEventListener('pointermove', move)
   window.addEventListener('pointerup', up)

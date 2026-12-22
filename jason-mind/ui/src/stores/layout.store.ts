@@ -21,11 +21,11 @@ import type { DockNode, DropSide, Leaf, PanelKey } from '@/features/layout/domai
 export type ViewMode = 'cycle' | 'timeline'
 export type Theme = 'light' | 'dark'
 
+const VARS_KEY = 'mind-ui.vars-open'
 const CHAT_FLOAT_KEY = 'mind-ui.chat-floating'
 const LAYOUT_KEY = 'mind-inspector:agent-layout:v10'
 const THEME_KEY = 'mind-inspector:theme'
 const MOTION_KEY = 'mind-inspector:reduce-motion'
-
 const TEXT_SIZE_KEY = 'mind-inspector:text-size'
 const CHAT_AUTO_KEY = 'mind-ui.chat-width-auto'
 
@@ -47,6 +47,7 @@ function loadTextSize(): TextSize {
   const saved = localStorage.getItem(TEXT_SIZE_KEY)
   return TEXT_SIZES.some((t) => t.key === saved) ? (saved as TextSize) : 'default'
 }
+
 /** Sem escolha salva, segue o pedido do sistema por menos animação. */
 function loadReduceMotion(): boolean {
   const saved = localStorage.getItem(MOTION_KEY)
@@ -62,7 +63,8 @@ interface Persisted {
   agentsOpen: boolean
   agentsWidth: number
   varsWidth: number
-  chatWidth: number
+  /** Largura da coluna do chat ajustada à mão; nulo enquanto vale o padrão de 30% da janela. */
+  chatWidth: number | null
 }
 
 const onlyFloating = (leaves: Leaf[]): Leaf[] =>
@@ -75,7 +77,7 @@ const onlyFloating = (leaves: Leaf[]): Leaf[] =>
 function initial(): Persisted {
   let tree = defaultTree()
   for (const key of DEFAULT_HIDDEN) tree = removeLeaf(tree, key) ?? tree
-  return { tree, floating: floatingPanels(), bottomTree: bottomPanels(), timelineHeight: 260, agentsOpen: true, agentsWidth: 200, varsWidth: 200, chatWidth: 380 }
+  return { tree, floating: floatingPanels(), bottomTree: bottomPanels(), timelineHeight: 260, agentsOpen: true, agentsWidth: 200, varsWidth: 200, chatWidth: null }
 }
 
 function load(): Persisted {
@@ -83,6 +85,11 @@ function load(): Persisted {
     const raw = localStorage.getItem(LAYOUT_KEY)
     if (raw) {
       const stored = { ...initial(), ...(JSON.parse(raw) as Partial<Persisted>) }
+      /** Uma vez só: a largura salva antes do padrão de 30% é descartada para o novo padrão aparecer. */
+      if (localStorage.getItem(CHAT_AUTO_KEY) === null) {
+        stored.chatWidth = null
+        localStorage.setItem(CHAT_AUTO_KEY, 'true')
+      }
       return { ...stored, floating: onlyFloating(stored.floating) }
     }
   } catch {
@@ -103,10 +110,24 @@ export const useLayoutStore = defineStore('layout', () => {
   const varsWidth = ref(saved.varsWidth)
   /** Coluna do chat na Timeline e no "All agents" (na visão do agente o chat é uma folha da árvore). */
   const chatSide = ref(false)
-  const chatWidth = ref(saved.chatWidth)
+  const chatWidth = ref<number | null>(saved.chatWidth)
+  /** A largura da janela, para o padrão de 30% acompanhar o redimensionamento. */
+  const windowWidth = ref(window.innerWidth)
+  window.addEventListener('resize', () => (windowWidth.value = window.innerWidth))
+  /** A largura da coluna do chat: a ajustada à mão, ou 30% da janela enquanto ninguém ajustou. */
+  const chatColumnWidth = computed(() => chatWidth.value ?? Math.max(CHAT_WIDTH_MIN, Math.round(windowWidth.value * CHAT_WIDTH_SHARE)))
   /** O chat como janela flutuante (em qualquer visão) em vez de ancorado; a escolha fica salva. */
   const chatFloating = ref(localStorage.getItem(CHAT_FLOAT_KEY) === 'true')
   const chatFloatOpen = ref(false)
+  /**
+   * O painel Variables do Source: `null` é automático (aberto só quando há valores a mostrar); abrir ou fechar na mão
+   * guarda a escolha. Ausente no armazenamento é automático, nunca uma escolha.
+   */
+  const varsChoice = ref<boolean | null>((() => {
+    const raw = localStorage.getItem(VARS_KEY)
+    return raw === 'true' ? true : raw === 'false' ? false : null
+  })())
+  watch(varsChoice, (value) => (value === null ? localStorage.removeItem(VARS_KEY) : localStorage.setItem(VARS_KEY, String(value))))
   watch(chatFloating, (value) => localStorage.setItem(CHAT_FLOAT_KEY, String(value)))
   const view = ref<ViewMode>('cycle')
   /** Sobe a cada reset: quem guarda posições locais (as janelas flutuantes) descarta as suas. */
@@ -137,13 +158,6 @@ export const useLayoutStore = defineStore('layout', () => {
   function show(key: PanelKey) {
     if (key === 'chat' && chatFloating.value) {
       chatFloatOpen.value = true
-  /** Tamanho do texto da UI toda, aplicado na hora em `--font-scale` e lembrado entre as visitas. */
-  const textSize = ref<TextSize>(loadTextSize())
-  watch(textSize, (value) => {
-    localStorage.setItem(TEXT_SIZE_KEY, value)
-    applyTextSize(value)
-  })
-  applyTextSize(textSize.value)
       return
     }
     if (visible.value[key]) return
@@ -258,14 +272,15 @@ export const useLayoutStore = defineStore('layout', () => {
     resetCount.value++
   }
 
-  function toggleTheme() {
-    theme.value = theme.value === 'dark' ? 'light' : 'dark'
-  }
-
-  return { tree, floating, timelineTree, timelineHeight, agentsOpen, agentsWidth, varsWidth, chatSide, chatWidth, chatFloating, chatFloatOpen, chatOpen, toggleChat, setChatFloating, view, resetCount, theme, reduceMotion, toggleReduceMotion, resetWindows, visible, show, hide, toggle, activate, move, moveBetweenPanels, resize, reset, toggleTheme }
-})
+    varsChoice.value = null
   function applyTextSize(size: TextSize) {
     const scale = TEXT_SIZES.find((t) => t.key === size)?.scale ?? 1
     document.documentElement.style.setProperty('--font-scale', String(scale))
   }
 
+  function toggleTheme() {
+    theme.value = theme.value === 'dark' ? 'light' : 'dark'
+  }
+
+  return { tree, floating, timelineTree, timelineHeight, agentsOpen, agentsWidth, varsWidth, varsChoice, chatSide, chatWidth, chatColumnWidth, chatFloating, chatFloatOpen, chatOpen, toggleChat, setChatFloating, view, resetCount, theme, reduceMotion, toggleReduceMotion, textSize, resetWindows, visible, show, hide, toggle, activate, move, moveBetweenPanels, resize, reset, toggleTheme }
+})
