@@ -1,17 +1,18 @@
 <script setup lang="ts">
 import { IconButton } from '@/shared/ui'
-import { useChatStore } from '@/stores/chat.store'
+import { useAiStore } from '@/stores/ai.store'
+import { useUiStore } from '@/stores/ui.store'
 import { useLayoutStore } from '@/stores/layout.store'
 
-/** Ações do cabeçalho do chat: configurações e limpar a conversa. */
-const chat = useChatStore()
+/** Ações do cabeçalho do chat: configurações do ChatGPT (nas settings gerais) e flutuar/encaixar o chat. */
+const ai = useAiStore()
+const ui = useUiStore()
 const layout = useLayoutStore()
 </script>
 
 <template>
-  <template v-if="chat.chatgpt?.connected">
-  <IconButton icon="settings" label="Chat settings" :pressed="chat.showSettings" :selected="chat.showSettings" @click="chat.showSettings = !chat.showSettings" />
-  <IconButton icon="trash-simple" label="Clear the conversation" :muted="!chat.turns.length" @click="chat.clear()" />
+  <template v-if="ai.chatgpt?.connected">
+  <IconButton icon="settings" label="ChatGPT settings" @click="ui.openSettings('chatgpt')" />
   </template>
   <IconButton :icon="layout.chatFloating ? 'dock-right' : 'float-window'" :label="layout.chatFloating ? 'Dock the chat' : 'Float the chat'" @click="layout.setChatFloating(!layout.chatFloating)" />
 </template>

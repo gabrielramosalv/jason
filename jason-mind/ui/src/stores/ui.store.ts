@@ -15,6 +15,13 @@ export const useUiStore = defineStore('ui', () => {
   /** "Show only relevant cycles": a Timeline só desenha os ciclos com atividade e o anterior e o próximo do ciclo pulam os sem atividade. */
   const relevantOnly = ref(false)
 
+  /** Aba pedida ao abrir as settings (por exemplo "chatgpt"); o SettingsPopover a lê ao montar. */
+  const settingsTab = ref<string | null>(null)
+  function openSettings(tab: string | null = null) {
+    settingsTab.value = tab
+    popover.value = 'settings'
+  }
+
   function toggle(kind: Exclude<PopoverKind, null>) {
     popover.value = popover.value === kind ? null : kind
   }
@@ -25,5 +32,5 @@ export const useUiStore = defineStore('ui', () => {
     tour.value = 0
   }
 
-  return { popover, legend, tour, helpMenu, searchOpen, relevantOnly, toggle, startTour }
+  return { popover, settingsTab, openSettings, legend, tour, helpMenu, searchOpen, relevantOnly, toggle, startTour }
 })

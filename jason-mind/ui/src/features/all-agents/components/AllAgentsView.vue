@@ -1246,7 +1246,9 @@ onMounted(() => {
   frame = requestAnimationFrame(tick)
 })
 onBeforeUnmount(() => {
-  session.cycle = null
+  // sair para um ciclo pedido (chat, Life cycle, aviso) mantém o ciclo; sair por conta própria volta ao ao vivo
+  session.cycle = session.arrival?.cycle ?? null
+  session.arrival = null
   session.focused = null
   observer?.disconnect()
   cancelAnimationFrame(frame)

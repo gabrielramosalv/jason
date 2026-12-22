@@ -1,20 +1,33 @@
-import { computed, reactive, ref, watch } from 'vue'
+import { reactive, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
-import type { ChatModel } from '@/features/chat/domain/chat-types'
-import { chatGptService } from '@/features/chat/services/chatgpt.service'
-import type { ChatGptStatus } from '@/features/chat/services/chatgpt.service'
+import type { ChatStats } from '@/features/chat/domain/chat-types'
+import type { ChatConversationOut, ChatConversationSummary } from '@/features/chat/services/chatgpt.service'
+import { useAiStore } from '@/stores/ai.store'
+import { ChatGptError, USAGE_LIMIT_CODE, chatGptService } from '@/features/chat/services/chatgpt.service'
 
-const KEY = 'mind-ui.chat'
+/** Uma consulta do modelo ao Mind API: em andamento, concluída ou com falha. */
+export interface ChatToolUse {
+  id?: string
+  name: string
+  arguments: string
+  status: 'running' | 'done' | 'failed'
+  error?: string
+  output?: string
+}
 
 export interface ChatTurn {
   role: 'user' | 'assistant'
   content: string
   /** Só nas respostas: os agentes cujo estado foi junto e as medidas da chamada. */
   agents?: string[]
-  stats?: { totalMs: number; evalCount: number; promptEvalCount: number }
+  stats?: ChatStats
   /** Consultas ao Mind API que o modelo fez para responder, na ordem. */
-  tools?: { name: string; arguments: string }[]
+  tools?: ChatToolUse[]
+  /** Em que ponto a resposta está enquanto chega: preparando o contexto, esperando o modelo, consultando o Mind API ou escrevendo. */
+  phase?: 'context' | 'thinking' | 'tool' | 'writing'
   error?: boolean
+  /** A falha foi o limite de uso do plano: a tela oferece "Manage usage". */
+  limit?: boolean
 }
 
 export interface ContextPart {
@@ -26,13 +39,11 @@ export interface ContextPart {
 
 export interface ChatContext {
   agents: string[]
-  /** A falha foi o limite de uso do plano: a tela oferece "Manage usage". */
-  limit?: boolean
   system: string
   parts: ContextPart[]
   historyMessages: number
   /** Medidas reais do ChatGPT para esta chamada, quando ela termina. */
-  stats?: { totalMs: number; evalCount: number; promptEvalCount: number }
+  stats?: ChatStats
 }
 
 /** Um agente da pergunta e o ciclo do estado dele (nulo = o mais novo). */
@@ -41,116 +52,124 @@ export interface ChatTarget {
   cycle: number | null
 }
 
-function load(): { chatgptModel: string; numCtx: number } {
-  const fallback = { chatgptModel: '', numCtx: 16384 }
-  try {
-    const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}')
-    return { chatgptModel: saved.chatgptModel ?? fallback.chatgptModel, numCtx: saved.numCtx ?? fallback.numCtx }
-  } catch {
-    return fallback
+/** Converte um turno guardado pelo Mind API no turno que a UI mostra. */
+function toTurn(turn: ChatConversationOut['turns'][number]): ChatTurn {
+  if (turn.role === 'USER') return { role: 'user', content: turn.text, agents: turn.targets.map((t) => t.agent) }
+  return {
+    role: 'assistant',
+    content: turn.text || (turn.failed ? '(interrompido)' : ''),
+    agents: turn.targets.map((t) => t.agent),
+    error: turn.failed && !turn.text ? true : undefined,
+    tools: turn.tools.map((t) => ({ name: t.name, arguments: t.arguments, status: t.failed ? 'failed' : 'done', error: t.error ?? undefined, output: t.output ?? undefined })),
+    stats: turn.stats
+      ? { totalMs: turn.stats.totalMs, promptEvalCount: turn.stats.promptTokens, evalCount: turn.stats.answerTokens, lastPromptCount: turn.stats.lastPrompt, lastEvalCount: turn.stats.lastAnswer }
+      : undefined,
   }
 }
 
 /** Chat com o LLM sobre o estado mental de um ou mais agentes: o Mind API monta o prompt com o harness e o estado de cada um. */
 export const useChatStore = defineStore('chat', () => {
-  const saved = load()
-  /** O modelo escolhido e a lista que a conta ChatGPT conectada oferece. */
-  const model = ref(saved.chatgptModel)
-  const chatgpt = ref<ChatGptStatus | null>(null)
-  const chatgptError = ref<string | null>(null)
-  /** Verdadeiro depois de um Cancel, até um novo login: a espera some da tela mesmo que o Mind API ainda guarde a tentativa. */
-  const signInCancelled = ref(false)
-  const models = ref<ChatModel[]>([])
-  /** Tamanho de contexto que o medidor usa como 100%; o ChatGPT não o recebe. */
-  const numCtx = ref(saved.numCtx)
-  const modelsError = ref<string | null>(null)
-  /** Agentes escolhidos no "+" do chat; nulo acompanha o agente em foco da UI. */
+  const ai = useAiStore()
+  /** Agentes escolhidos no "+" do chat; nulo = todos os agentes (o padrão), a menos que a pessoa selecione um na barra lateral. */
   const agents = ref<string[] | null>(null)
   /** Uma conversa só, mesmo com vários agentes. */
   const turns = reactive<ChatTurn[]>([])
   /** Id da conversa guardada no Mind API; nulo até a primeira resposta ou depois de limpar. */
   const conversationId = ref<string | null>(null)
+  /** A tela do chat: a lista das conversas, ou uma conversa aberta. Fica enquanto a página está aberta; ao recarregar abre na lista. */
+  const view = ref<'list' | 'conversation'>('list')
+  /** Nome da conversa aberta, dado pelo modelo a partir da primeira pergunta; vazio até chegar. */
+  const title = ref('')
   const context = ref<ChatContext | null>(null)
   const busy = ref(false)
-  const showSettings = ref(false)
+  /** Conversas abertas no Mind API (o histórico do chat), a mais recente primeiro, e o limite que ele guarda. */
+  const conversations = ref<ChatConversationSummary[]>([])
+  const conversationLimit = ref(0)
+  /** Perguntas sugeridas pelo modelo para o escopo atual (o sistema ou um agente); vazio enquanto não chegam ou se falharem. */
+  const suggestions = ref<string[]>([])
+  const suggestionsLoading = ref(false)
+  const suggestionCache = new Map<string, string[]>()
+  let suggestionRun = 0
   let controller: AbortController | null = null
 
-  watch([model, numCtx], () => localStorage.setItem(KEY, JSON.stringify({ chatgptModel: model.value, numCtx: numCtx.value })))
-
-  async function refreshModels() {
-    try {
-      await refreshChatGpt()
-      models.value = chatgpt.value?.connected ? (await chatGptService.models()).map((m) => ({ name: m.slug, label: m.displayName })) : []
-      modelsError.value = null
-      if (models.value.length && !models.value.some((m) => m.name === model.value)) model.value = models.value[0]!.name
-    } catch (cause) {
-      models.value = []
-      modelsError.value = cause instanceof Error ? cause.message : 'Falha ao listar os modelos.'
-    }
-  }
-
-  async function refreshChatGpt() {
-    try {
-      chatgpt.value = await chatGptService.status()
-      chatgptError.value = null
-    } catch (cause) {
-      chatgpt.value = null
-      chatgptError.value = cause instanceof Error ? cause.message : 'O Mind API não respondeu.'
-    }
-  }
-
-  /** Abre o login da OpenAI no navegador; a volta chega pela URL da UI (`?chatgpt=connected`). */
-  async function connectChatGpt(): Promise<string | null> {
-    signInCancelled.value = false
-    try {
-      const out = await chatGptService.connect()
-      chatgptError.value = null
-      return out && !out.opened ? out.authorizationUrl : null
-    } catch (cause) {
-      chatgptError.value = cause instanceof Error ? cause.message : 'Falha ao iniciar o login.'
-      return null
-    }
-  }
-
-  /** Desiste do login que espera o navegador e volta ao estado sem conta. */
-  async function cancelChatGptSignIn() {
-    signInCancelled.value = true
-    chatgptError.value = null
-    try {
-      chatgpt.value = await chatGptService.cancel()
-    } catch {
-      /* o Mind API pode não ter a rota (versão antiga): a UI volta ao início do mesmo jeito */
-    }
-  }
-
-  async function disconnectChatGpt() {
-    try {
-      chatgpt.value = await chatGptService.disconnect()
-      models.value = []
-      showSettings.value = false
+  /** Sem conta conectada não há conversa: sair da conta (ou perdê-la) apaga o chat; ao conectar, carrega a lista. */
+  watch(() => ai.chatgpt?.connected, (on) => {
+    if (on === false) {
       clear()
-    } catch (cause) {
-      chatgptError.value = cause instanceof Error ? cause.message : 'Falha ao desconectar.'
+      view.value = 'list'
+      conversations.value = []
+    } else if (on) {
+      void loadConversations()
     }
-  }
+  }, { immediate: true })
 
-  /** Lê o resultado do login que a volta da OpenAI deixou na URL e o tira dela. */
-  function consumeSignInResult() {
-    const url = new URL(window.location.href)
-    const result = url.searchParams.get('chatgpt')
-    if (!result) return
-    if (result !== 'connected') chatgptError.value = `O login no ChatGPT não terminou (${url.searchParams.get('reason') ?? 'motivo desconhecido'}).`
-    url.searchParams.delete('chatgpt')
-    url.searchParams.delete('reason')
-    window.history.replaceState(window.history.state, '', url.toString())
-    showSettings.value = true
-    void refreshModels()
-  }
-
+  /** Esvazia a conversa aberta; as guardadas no Mind API continuam na lista. */
   function clear() {
     turns.splice(0, turns.length)
     context.value = null
     conversationId.value = null
+    title.value = ''
+  }
+
+  /** Volta à lista das conversas; uma resposta em andamento é interrompida (o Mind API guarda o que já chegou). */
+  function showList() {
+    stop()
+    clear()
+    view.value = 'list'
+    void loadConversations()
+  }
+
+  async function loadConversations() {
+    try {
+      const out = await chatGptService.conversations()
+      conversations.value = out.conversations
+      conversationLimit.value = out.limit
+    } catch {
+      /* a lista é só uma conveniência: sem ela o chat segue funcionando */
+    }
+  }
+
+  /** Carrega uma conversa do Mind API e entra nela. */
+  async function openConversation(id: string) {
+    if (busy.value) return
+    const conversation = await chatGptService.conversation(id)
+    turns.splice(0, turns.length, ...conversation.turns.map(toTurn))
+    context.value = null
+    conversationId.value = conversation.id
+    title.value = conversation.title
+    view.value = 'conversation'
+  }
+
+  async function deleteConversation(id: string) {
+    await chatGptService.deleteConversation(id)
+    if (conversationId.value === id) {
+      stop()
+      clear()
+      view.value = 'list'
+    }
+    await loadConversations()
+  }
+
+  /** Pede ao modelo as perguntas do escopo; a falha não é mostrada: a tela cai nas perguntas fixas. */
+  async function loadSuggestions(agent: string | null, refresh = false) {
+    const key = `${ai.model}|${agent ?? '*'}`
+    const cached = suggestionCache.get(key)
+    if (!refresh && cached) {
+      suggestions.value = cached
+      return
+    }
+    const mine = ++suggestionRun
+    suggestionsLoading.value = true
+    try {
+      const questions = await chatGptService.suggestions(ai.model, agent, refresh)
+      if (mine !== suggestionRun) return
+      if (questions.length) suggestionCache.set(key, questions)
+      suggestions.value = questions
+    } catch {
+      if (mine === suggestionRun) suggestions.value = []
+    } finally {
+      if (mine === suggestionRun) suggestionsLoading.value = false
+    }
   }
 
   function stop() {
@@ -161,22 +180,46 @@ export const useChatStore = defineStore('chat', () => {
   async function send(targets: ChatTarget[], question: string) {
     const text = question.trim()
     if (!text || busy.value) return
+    /** Perguntar na lista cria uma conversa nova e já entra nela. */
+    if (view.value === 'list') {
+      clear()
+      view.value = 'conversation'
+    }
     turns.push({ role: 'user', content: text, agents: targets.map((t) => t.agent) })
-    const answer: ChatTurn = reactive({ role: 'assistant', content: '' })
+    const answer: ChatTurn = reactive({ role: 'assistant', content: '', phase: 'context' })
     turns.push(answer)
     busy.value = true
     controller = new AbortController()
     try {
       answer.agents = targets.map((t) => t.agent)
       answer.stats = await chatGptService.respond(
-        { model: model.value, question: text, conversationId: conversationId.value, targets },
-        (t) => (answer.content += t),
+        { model: ai.model, question: text, conversationId: conversationId.value, targets },
+        (t) => {
+          answer.phase = 'writing'
+          answer.content += t
+        },
         (sent) => {
           conversationId.value = sent.conversationId
           answer.agents = sent.agents
+          answer.phase = 'thinking'
           context.value = { agents: sent.agents, system: sent.instructions, parts: sent.parts, historyMessages: sent.historyMessages }
         },
-        (call) => (answer.tools = [...(answer.tools ?? []), call]),
+        (call) => {
+          answer.tools = [...(answer.tools ?? []), { ...call, status: 'running' }]
+          answer.phase = 'tool'
+        },
+        (done) => {
+          const use = (answer.tools ?? []).find((u) => u.status === 'running' && (done.id ? u.id === done.id : u.name === done.name))
+          if (use) {
+            use.status = done.ok ? 'done' : 'failed'
+            use.error = done.error
+            use.output = done.output
+          }
+          if (!(answer.tools ?? []).some((u) => u.status === 'running')) answer.phase = 'thinking'
+        },
+        (named) => {
+          if (named.conversationId === conversationId.value) title.value = named.title
+        },
         controller.signal,
       )
       if (context.value) context.value.stats = answer.stats
@@ -185,16 +228,17 @@ export const useChatStore = defineStore('chat', () => {
         if (!answer.content) answer.content = '(interrompido)'
       } else {
         answer.error = true
+        answer.limit = cause instanceof ChatGptError && cause.code === USAGE_LIMIT_CODE
         answer.content = `${answer.content}${answer.content ? '\n\n' : ''}Falha: ${cause instanceof Error ? cause.message : 'erro desconhecido'}`
       }
     } finally {
+      answer.phase = undefined
+      for (const use of answer.tools ?? []) if (use.status === 'running') use.status = 'failed'
       busy.value = false
       controller = null
+      void loadConversations()
     }
   }
 
-  return {
-    model, numCtx, models, modelsError, agents, turns, context, busy, showSettings,
-    chatgpt, chatgptError, signInCancelled, refreshModels, refreshChatGpt, connectChatGpt, cancelChatGptSignIn, disconnectChatGpt, consumeSignInResult, clear, stop, send,
-  }
+  return { agents, turns, context, busy, conversations, conversationLimit, conversationId, view, title, suggestions, suggestionsLoading, loadSuggestions, clear, showList, loadConversations, openConversation, deleteConversation, stop, send }
 })

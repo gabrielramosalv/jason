@@ -21,7 +21,7 @@ const model = reactive({
 })
 
 function startResize(e: PointerEvent) {
-  const start = { x: e.clientX, width: layout.chatWidth }
+  const start = { x: e.clientX, width: layout.chatColumnWidth }
   const move = (ev: PointerEvent) => (layout.chatWidth = Math.min(Math.max(260, start.width + start.x - ev.clientX), Math.max(260, window.innerWidth * 0.6)))
   const up = () => {
     window.removeEventListener('pointermove', move)
@@ -33,7 +33,7 @@ function startResize(e: PointerEvent) {
 </script>
 
 <template>
-  <div class="mi-chatcol" :style="{ width: `${layout.chatWidth}px` }" data-tour="chat">
+  <div class="mi-chatcol" :style="{ width: `${layout.chatColumnWidth}px` }" data-tour="chat">
     <div class="mi-chatcol-grip" role="separator" aria-orientation="vertical" aria-label="Resize the chat" @pointerdown.prevent="startResize" />
     <DockHost :model="model as never">
       <template #actions-chat><ChatActions /></template>

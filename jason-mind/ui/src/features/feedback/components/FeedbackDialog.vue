@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
-import { Icon } from '@/shared/ui'
+import { Button, Icon } from '@/shared/ui'
 import { useSessionStore } from '@/stores/session.store'
 import { useUiStore } from '@/stores/ui.store'
 import FeaturePreview from './FeaturePreview.vue'
@@ -92,9 +92,9 @@ watch(
         <button type="button" class="mi-btn" @click="restart">{{ TEXT.restart }}</button>
         <button type="button" class="mi-btn primary" @click="close">{{ TEXT.close }}</button>
       </template>
-      <button v-else type="button" class="mi-btn primary" :disabled="state.sending === 'sending' || (!rated && !answered)" @click="send(session.mas?.versions.mind ?? '')">
+      <Button v-else variant="primary" :loading="state.sending === 'sending'" :disabled="!rated && !answered" @click="send(session.mas?.versions.mind ?? '')">
         {{ state.sending === 'sending' ? TEXT.sending : state.sending === 'failed' ? TEXT.retry : TEXT.send }}
-      </button>
+      </Button>
     </div>
   </div>
 </template>

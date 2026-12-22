@@ -7,7 +7,12 @@ import { Button, Icon, IconButton, RingButton } from '@/shared/ui'
 import { agentDot } from '@/features/agents/domain/agent-status'
 import { renderMarkdown } from '../domain/markdown'
 import ThinkingIndicator from './ThinkingIndicator.vue'
+import { toolSubject } from '../domain/tool-label'
+import { parseMindLink } from '../domain/mind-link'
+import { useLifecycleStore } from '@/stores/lifecycle.store'
+import { useAiStore } from '@/stores/ai.store'
 import { useChatStore } from '@/stores/chat.store'
+import type { ChatTurn } from '@/stores/chat.store'
 import { useSessionStore } from '@/stores/session.store'
 import { useLayoutStore } from '@/stores/layout.store'
 
@@ -17,21 +22,23 @@ import { useLayoutStore } from '@/stores/layout.store'
  * e o texto discreto abaixo da caixa escolhe o modelo.
  */
 const chat = useChatStore()
+const ai = useAiStore()
 const session = useSessionStore()
 const layout = useLayoutStore()
+const lifecycle = useLifecycleStore()
 /** Logo oficial do ChatGPT, carregada do site da OpenAI sem alteração (branca no tema escuro, preta no claro); some se não carregar. */
 const SIWC_LOGO = 'https://developers.openai.com/assets/siwc/sign-in-buttons/chatgpt-logo-'
 const logoSrc = computed(() => `${SIWC_LOGO}${layout.theme === 'dark' ? 'white' : 'black'}.svg`)
 const logoFailed = ref(false)
 
-/** Mais agentes que isso estouram o contexto do modelo. */
-const MAX_AGENTS = 6
+/** O mesmo limite do Mind API por pergunta. */
+const MAX_AGENTS = 16
 
 /** O agente selecionado na barra lateral (no "All agents", o em foco); nulo quando não há nenhum. */
 const followed = computed(() => (session.allAgents ? session.focused : session.selectedAgent) ?? null)
-/** Os agentes da pergunta: o da barra lateral; sem ele, os escolhidos no "+"; sem escolha, nenhum (vai o resumo do SMA e o modelo consulta o Mind API). */
+/** Os agentes da pergunta: o da barra lateral; sem ele, os escolhidos no "+"; por padrão todos; sem nenhum chip, vai o resumo do SMA e o modelo consulta o Mind API. */
 const targets = computed(() => {
-  const names = followed.value ? [followed.value] : (chat.agents ?? [])
+  const names = followed.value ? [followed.value] : (chat.agents ?? session.agents.map((a) => a.name).slice(0, MAX_AGENTS))
   return names.filter((n) => session.agents.some((a) => a.name === n))
 })
 const chips = computed(() => targets.value.map((n) => session.agents.find((a) => a.name === n)!))
@@ -40,14 +47,6 @@ const draft = ref('')
 const notice = ref<string | null>(null)
 const agentMenu = ref(false)
 const modelMenu = ref(false)
-const slow = ref(false)
-let slowTimer: number | undefined
-watch(() => chat.busy, (b) => {
-  window.clearTimeout(slowTimer)
-  slow.value = false
-  if (b) slowTimer = window.setTimeout(() => (slow.value = true), 8000)
-}, { immediate: true })
-onBeforeUnmount(() => window.clearTimeout(slowTimer))
 const meterOpen = ref(false)
 /** Posição fixa do popover aberto, ancorado acima do botão, para não ser cortado pelo painel. */
 const popStyle = ref<Record<string, string>>({})
@@ -56,20 +55,18 @@ function openAbove(e: MouseEvent) {
   popStyle.value = { position: 'fixed', right: `${Math.max(8, window.innerWidth - r.right)}px`, bottom: `${window.innerHeight - r.top + 6}px`, left: 'auto', top: 'auto' }
 }
 const PALETTE = ['var(--c-0000ff)', 'var(--c-098658)', 'var(--c-d39b2a)', 'var(--c-af00db)', 'var(--c-0e6674)', 'var(--c-b4540a)', 'var(--c-6d3aa6)', 'var(--c-1d4f91)']
-const CHARS_PER_TOKEN = 3
-const lastStats = computed(() => chat.context?.stats ?? null)
+/** As medidas da última resposta, que vale para a conversa aberta (também a recarregada do Mind API). */
+const lastStats = computed(() => [...chat.turns].reverse().find((t) => t.stats)?.stats ?? null)
 const totalChars = computed(() => (chat.context ? chat.context.parts.reduce((n, p) => n + p.chars, 0) : 0))
-const perChar = computed(() => (lastStats.value && totalChars.value ? lastStats.value.promptEvalCount / totalChars.value : 1 / CHARS_PER_TOKEN))
-const partTokens = computed(() => (chat.context?.parts ?? []).map((p, i) => ({ ...p, tokens: Math.round(p.chars * perChar.value), color: PALETTE[i % PALETTE.length]! })))
-const promptTokens = computed(() => (lastStats.value ? lastStats.value.promptEvalCount : partTokens.value.reduce((n, p) => n + p.tokens, 0)))
-const answerTokens = computed(() => lastStats.value?.evalCount ?? 0)
+/** Só depois da primeira resposta: a janela ocupada é a da última rodada (entrada + saída), não a soma das rodadas de ferramentas. */
+const perChar = computed(() => (lastStats.value && totalChars.value ? lastStats.value.lastPromptCount / totalChars.value : 0))
+const partTokens = computed(() => (lastStats.value ? chat.context?.parts ?? [] : []).map((p, i) => ({ ...p, tokens: Math.round(p.chars * perChar.value), color: PALETTE[i % PALETTE.length]! })))
+const promptTokens = computed(() => lastStats.value?.lastPromptCount ?? 0)
+const answerTokens = computed(() => lastStats.value?.lastEvalCount ?? 0)
 const usedTokens = computed(() => promptTokens.value + answerTokens.value)
-const usedPct = computed(() => Math.min(100, Math.round((usedTokens.value / Math.max(1, chat.numCtx)) * 100)))
-const freeTokens = computed(() => Math.max(0, chat.numCtx - usedTokens.value))
+const usedPct = computed(() => Math.min(100, Math.round((usedTokens.value / Math.max(1, ai.contextWindow)) * 100)))
+const freeTokens = computed(() => Math.max(0, ai.contextWindow - usedTokens.value))
 const nearLimit = computed(() => usedPct.value >= 80)
-function onEsc(e: KeyboardEvent) {
-  if (e.key === 'Escape' && chat.showSettings) chat.showSettings = false
-}
 const scroller = ref<HTMLElement | null>(null)
 const field = ref<HTMLTextAreaElement | null>(null)
 
@@ -87,7 +84,13 @@ const MULTI_SUGGESTIONS = [
   'Qual agente está mais ativo e qual está só esperando?',
   'O que vale investigar em seguida?',
 ]
-const suggestions = computed(() => (targets.value.length === 1 ? SINGLE_SUGGESTIONS : MULTI_SUGGESTIONS))
+const fixedSuggestions = computed(() => (targets.value.length === 1 ? SINGLE_SUGGESTIONS : MULTI_SUGGESTIONS))
+/** As perguntas do modelo; sem elas (falha ou ainda sem resposta), as fixas. */
+const shownSuggestions = computed(() => (chat.suggestions.length ? chat.suggestions : fixedSuggestions.value).slice(0, 4))
+/** As perguntas sugeridas são do sistema ou do agente em foco; pedem-se só com a conta conectada e a lista à vista. */
+watch(() => [ai.chatgpt?.connected, ai.model, followed.value, chat.view] as const, ([connected, model, agent, view]) => {
+  if (connected && model && view === 'list') void chat.loadSuggestions(agent)
+}, { immediate: true })
 
 function toggleAgent(name: string) {
   const on = targets.value.includes(name)
@@ -105,12 +108,108 @@ const cycleOf = (name: string) => (name === followed.value ? session.cycle : nul
 const scoped = computed(() => (followed.value ? session.agents.find((a) => a.name === followed.value) ?? null : null))
 const scopeLabel = computed(() => (session.cycle === null ? 'latest cycle' : `cycle ${session.cycle}`))
 
-function toolLabel(call: { name: string; arguments: string }): string {
+/** A consulta em andamento, para o indicador dizer o que o modelo está lendo. */
+function runningSubject(t: ChatTurn): string | undefined {
+  const use = [...(t.tools ?? [])].reverse().find((u) => u.status === 'running')
+  return use ? toolSubject(use.name, use.arguments) : undefined
+}
+/** Consultas abertas na conversa, por "turno-consulta". */
+const openTools = ref(new Set<string>())
+function toggleTool(key: string) {
+  const next = new Set(openTools.value)
+  if (!next.delete(key)) next.add(key)
+  openTools.value = next
+}
+function isJson(text: string): boolean {
   try {
-    const args = Object.entries(JSON.parse(call.arguments) as Record<string, unknown>).map(([k, v]) => `${k} ${Array.isArray(v) ? v.join('/') : String(v)}`)
-    return args.length ? `${call.name} · ${args.join(', ')}` : call.name
+    JSON.parse(text)
+    return true
   } catch {
-    return call.name
+    return false
+  }
+}
+/** JSON legível quando o texto é JSON; senão o texto como veio. */
+function prettyJson(text: string): string {
+  try {
+    return JSON.stringify(JSON.parse(text), null, 2)
+  } catch {
+    return text
+  }
+}
+/** Aviso curto sob o composer; some sozinho. */
+let noticeTimer: ReturnType<typeof setTimeout> | undefined
+function warn(text: string) {
+  notice.value = text
+  clearTimeout(noticeTimer)
+  noticeTimer = setTimeout(() => (notice.value = null), 6000)
+}
+onBeforeUnmount(() => clearTimeout(noticeTimer))
+
+/** Clique numa referência `mind://` da resposta: troca de agente e vai ao ciclo no Reasoning, ou abre o Life cycle da entidade. */
+function followLink(el: Element) {
+  const link = parseMindLink(el.getAttribute('data-mind') ?? '')
+  const agent = link ? session.agents.find((a) => a.name === link.agent) : null
+  if (!link || !agent) {
+    warn(link ? `Agent ${link.agent} does not exist in this system.` : 'This reference is not valid.')
+    return
+  }
+  if (link.kind === 'cycle') {
+    const oldest = agent.oldestCycle
+    const newest = agent.newestCycle
+    if (oldest == null || newest == null || link.cycle < oldest || link.cycle > newest) {
+      warn(`Cycle ${link.cycle} of ${agent.name} is not kept (kept: ${oldest ?? '—'} to ${newest ?? '—'}).`)
+      return
+    }
+    session.openAgentAt(agent.name, link.cycle)
+    layout.show('reason')
+    layout.activate('reason')
+    return
+  }
+  session.openAgent(agent.name)
+  lifecycle.open({ agent: agent.name, id: link.id, type: link.type, label: link.id })
+}
+function onAnswerClick(e: MouseEvent | KeyboardEvent) {
+  const el = (e.target as HTMLElement | null)?.closest('[data-mind]')
+  if (!el) return
+  if (e instanceof KeyboardEvent && e.key !== 'Enter' && e.key !== ' ') return
+  e.preventDefault()
+  followLink(el)
+}
+const isLast = (i: number) => i === chat.turns.length - 1
+
+/** O nome da conversa aberta: o dado pelo modelo; até chegar (ou se falhar), a primeira pergunta encurtada. */
+const heading = computed(() => {
+  if (chat.title) return chat.title
+  const first = chat.turns.find((t) => t.role === 'user')?.content.replace(/\s+/g, ' ').trim() ?? ''
+  return first.length > 60 ? `${first.slice(0, 59).trimEnd()}…` : first || 'New conversation'
+})
+/** "now", "5 min ago", "2 h ago", "3 d ago": há quanto tempo foi a última atividade da conversa. */
+function ago(at: number): string {
+  const s = Math.max(0, Math.round((Date.now() - at) / 1000))
+  if (s < 60) return 'now'
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`
+  if (s < 86400) return `${Math.floor(s / 3600)} h ago`
+  return `${Math.floor(s / 86400)} d ago`
+}
+const listError = ref<string | null>(null)
+async function openConversation(id: string) {
+  listError.value = null
+  try {
+    await chat.openConversation(id)
+  } catch {
+    listError.value = 'This conversation is no longer kept by the Mind API.'
+    await chat.loadConversations()
+  }
+}
+async function removeConversation(id: string) {
+  listError.value = null
+  try {
+    await chat.deleteConversation(id)
+  } catch {
+    listError.value = 'Could not delete the conversation.'
+    /** Se a conversa já não existe no Mind API, o destino é o mesmo: a lista. */
+    if (id === chat.conversationId) chat.showList()
+    else await chat.loadConversations()
   }
 }
 
@@ -141,47 +240,27 @@ watch(() => [chat.turns.length, chat.turns[chat.turns.length - 1]?.content], asy
   await nextTick()
   scroller.value?.scrollTo({ top: scroller.value.scrollHeight })
 })
-chat.consumeSignInResult()
-if (chat.models.length === 0) void chat.refreshModels()
 const manualUrl = ref<string | null>(null)
+async function cancelSignIn() {
+  manualUrl.value = null
+  await ai.cancelChatGptSignIn()
+}
 async function connectChatGpt() {
-  manualUrl.value = await chat.connectChatGpt()
+  manualUrl.value = await ai.connectChatGpt()
 }
 /** Só depois de o Mind API informar o estado da conta: sem conta conectada o chat mostra apenas o botão de login. */
-/** Há um login aberto no navegador: a UI consulta o estado sozinha a cada 2 s, até conectar, dar erro ou passar 10 min. */
-const waiting = computed(() => !!chat.chatgpt?.pending && !chat.chatgpt.connected && !chat.signInCancelled)
-let pollTimer: number | undefined
-let pollStart = 0
-watch(waiting, (on) => {
-  window.clearInterval(pollTimer)
-  if (!on) return
-  pollStart = Date.now()
-  pollTimer = window.setInterval(() => {
-    if (Date.now() - pollStart > 10 * 60_000) window.clearInterval(pollTimer)
-    else void chat.refreshModels()
-  }, 2000)
-}, { immediate: true })
-onBeforeUnmount(() => window.clearInterval(pollTimer))
-const needsSignIn = computed(() => (chat.chatgpt !== null || chat.chatgptError !== null) && !chat.chatgpt?.connected)
+/** Há um login aberto no navegador (a consulta periódica do estado fica no ai.store). */
+const waiting = computed(() => ai.waiting)
+const needsSignIn = computed(() => (ai.chatgpt !== null || ai.chatgptError !== null) && !ai.chatgpt?.connected)
 </script>
 
 <template>
-  <div class="mi-chat" aria-label="Chat with the agent" data-tour="chat" @keydown="onEsc">
-    <template v-if="chat.showSettings && !needsSignIn">
-    <div class="mi-scrim" @click="chat.showSettings = false" />
-    <section class="mi-pop mi-chat-settings" aria-label="Chat settings">
-      <template v-if="chat.chatgpt?.connected">
-        <p class="mi-chat-account">Connected as <strong>{{ chat.chatgpt.email ?? 'ChatGPT account' }}</strong></p>
-        <p v-if="!chat.chatgpt.planUsage" class="mi-chat-error">This sign-in did not grant the use of the ChatGPT plan.</p>
-        <label>Context (num_ctx, used only by the meter)<input v-model.number="chat.numCtx" type="number" min="2048" step="2048" /></label>
-        <Button variant="primary" class="mi-chat-signin-btn" @click="chat.disconnectChatGpt()">Disconnect</Button>
-      </template>
-      <p class="mi-chat-account">Uses the plan of your own ChatGPT account. Limits are shared with ChatGPT; see ChatGPT Settings → Usage.</p>
-      <p v-if="chat.chatgptError" class="mi-chat-error">{{ chat.chatgptError }}</p>
-      <p v-if="chat.modelsError" class="mi-chat-error">Could not list the models: {{ chat.modelsError }}</p>
-    </section>
-    </template>
-
+  <div class="mi-chat" aria-label="Chat with the agent" data-tour="chat">
+    <header v-if="!needsSignIn && chat.view === 'conversation'" class="mi-chat-head">
+      <IconButton icon="arrow-left" label="Back to the conversations" @click="chat.showList()" />
+      <h3 class="mi-chat-title" :title="heading">{{ heading }}</h3>
+      <IconButton v-if="chat.conversationId" icon="trash-simple" label="Delete the conversation" @click="removeConversation(chat.conversationId)" />
+    </header>
     <div ref="scroller" class="mi-chat-list">
       <div v-if="needsSignIn" class="mi-chat-empty mi-chat-choose">
         <img v-if="!logoFailed" :src="logoSrc" alt="ChatGPT" width="40" height="40" class="mi-chat-logo" referrerpolicy="no-referrer" @error="logoFailed = true" />
@@ -191,16 +270,27 @@ const needsSignIn = computed(() => (chat.chatgpt !== null || chat.chatgptError !
         </Button>
         <div v-if="waiting" class="mi-chat-signin-row">
           <Button class="mi-chat-signin-btn" @click="connectChatGpt()">Open the sign-in page again</Button>
-          <Button class="mi-chat-signin-btn" @click="manualUrl = null; chat.cancelChatGptSignIn()">Cancel</Button>
+          <Button class="mi-chat-signin-btn" @click="cancelSignIn()">Cancel</Button>
         </div>
         <p v-if="manualUrl" class="mi-chat-account">The browser did not open. <a :href="manualUrl" target="_blank" rel="noopener noreferrer">Open the sign-in page</a></p>
-        <p v-if="chat.chatgptError" class="mi-chat-error">{{ chat.chatgptError }}</p>
+        <p v-if="ai.chatgptError" class="mi-chat-error">{{ ai.chatgptError }}</p>
         <p class="mi-chat-account mi-chat-plan-note">Uses the plan of your own ChatGPT account. Limits are shared with ChatGPT; see ChatGPT Settings → Usage.</p>
       </div>
-      <div v-else-if="!chat.turns.length" class="mi-chat-empty">
-        <p v-if="targets.length">Ask about the mental state of <strong>{{ targets.join(', ') }}</strong>. Each question carries their beliefs, intentions and events.</p>
-        <p v-else>Ask about the system. Each question carries a summary of every agent, and the model queries the Mind API for the details.</p>
-        <Button v-for="s in suggestions" :key="s" class="mi-chat-suggest" :disabled="chat.busy" @click="submit(s)">{{ s }}</Button>
+      <section v-else-if="chat.view === 'list' && chat.conversations.length" class="mi-chat-convs" aria-label="Conversations">
+        <p v-if="listError" class="mi-chat-error" role="alert">{{ listError }}</p>
+        <ul>
+          <li v-for="c in chat.conversations" :key="c.id">
+            <button type="button" class="mi-chat-conv" @click="openConversation(c.id)">
+              <span class="mi-chat-conv-title">{{ c.title || 'Untitled' }}</span>
+              <span class="mi-chat-conv-meta"><Icon name="clock" :size="11" />{{ ago(c.updatedAt) }}</span>
+            </button>
+          </li>
+        </ul>
+      </section>
+      <div v-else-if="chat.view === 'list'" class="mi-chat-empty">
+        <p v-if="targets.length === 1">Ask about <strong>{{ targets[0] }}</strong>. Its state at the selected cycle goes with your question, and the model can query the Mind API for anything else.</p>
+        <p v-else-if="targets.length">Ask about <strong>{{ targets.length }} agents</strong>. The state of each one goes with your question, and the model can query the Mind API for anything else.</p>
+        <p v-else>Ask about the system. A summary of every agent goes with your question, and the model queries the Mind API for the details.</p>
       </div>
       <div v-for="(t, i) in needsSignIn || chat.view === 'list' ? [] : chat.turns" :key="i" class="mi-chat-turn" :class="[`mi-chat-${t.role}`, { 'mi-chat-failed': t.error }]">
         <section v-if="t.tools?.length" class="mi-chat-tools" aria-label="Mind API queries">
@@ -280,38 +370,39 @@ const needsSignIn = computed(() => (chat.chatgpt !== null || chat.chatgptError !
           </div>
           <div class="mi-chat-right">
             <div style="position: relative">
-              <RingButton :percent="usedPct" :title="`Context window: ${usedPct}% of num_ctx`" label="Context window" :expanded="meterOpen" @click="openAbove($event); meterOpen = !meterOpen; modelMenu = false; agentMenu = false" />
+              <RingButton :percent="usedPct" :title="`Context window: ${usedPct}% of the context window`" label="Context window" :expanded="meterOpen" @click="openAbove($event); meterOpen = !meterOpen; modelMenu = false; agentMenu = false" />
               <Teleport to=".mi-root"><template v-if="meterOpen">
                 <div class="mi-scrim" @click="meterOpen = false" />
                 <div role="dialog" aria-label="Context window" class="mi-pop mi-chat-ctx" :style="popStyle">
-                  <div class="mi-chat-ctx-head"><strong>Context window</strong><span>{{ chat.model }} · num_ctx {{ chat.numCtx.toLocaleString() }}</span></div>
-                  <p v-if="!chat.context" class="mi-empty">Send a question to measure the context.</p>
+                  <div class="mi-chat-ctx-head"><strong>Context window</strong><span>{{ ai.model }} · {{ ai.contextWindow.toLocaleString() }} tokens{{ ai.contextWindowEstimated ? ' (estimated)' : '' }}</span></div>
+                  <p v-if="!lastStats" class="mi-empty">Send a question to measure the context.</p>
                   <template v-else>
-                    <p class="mi-chat-ctx-total">{{ usedTokens.toLocaleString() }} / {{ chat.numCtx.toLocaleString() }} tokens ({{ usedPct }}%) <em v-if="!lastStats">estimated</em></p>
+                    <p class="mi-chat-ctx-total">{{ usedTokens.toLocaleString() }} / {{ ai.contextWindow.toLocaleString() }} tokens ({{ usedPct }}%) <em v-if="ai.contextWindowEstimated">estimated</em></p>
                     <div class="mi-chat-ctx-bar" role="img" :aria-label="`${usedPct}% of the context used`">
-                      <span v-for="p in partTokens" :key="p.label" :style="{ width: `${(p.tokens / chat.numCtx) * 100}%`, background: p.color }" :title="p.label" />
-                      <span v-if="answerTokens" :style="{ width: `${(answerTokens / chat.numCtx) * 100}%`, background: 'var(--c-b4b8c2)' }" title="Answer" />
+                      <span v-for="p in partTokens" :key="p.label" :style="{ width: `${(p.tokens / ai.contextWindow) * 100}%`, background: p.color }" :title="p.label" />
+                      <span v-if="answerTokens" :style="{ width: `${(answerTokens / ai.contextWindow) * 100}%`, background: 'var(--c-b4b8c2)' }" title="Current answer" />
                     </div>
                     <ul class="mi-chat-ctx-list">
                       <li v-for="p in partTokens" :key="p.label"><i :style="{ background: p.color }" /><span class="mi-chat-ctx-name">{{ p.label }}</span><span>{{ p.tokens.toLocaleString() }}</span></li>
-                      <li v-if="answerTokens"><i style="background: var(--c-b4b8c2)" /><span class="mi-chat-ctx-name">Answer</span><span>{{ answerTokens.toLocaleString() }}</span></li>
+                      <li v-if="answerTokens"><i style="background: var(--c-b4b8c2)" /><span class="mi-chat-ctx-name">Current answer</span><span>{{ answerTokens.toLocaleString() }}</span></li>
                       <li><i class="mi-chat-ctx-free" /><span class="mi-chat-ctx-name">Free</span><span>{{ freeTokens.toLocaleString() }}</span></li>
                     </ul>
-                    <p class="mi-chat-ctx-note">{{ lastStats ? `Prompt ${lastStats.promptEvalCount.toLocaleString()} + answer ${lastStats.evalCount.toLocaleString()} tokens reported by ChatGPT; the split by part is estimated from its characters.` : 'Estimated at about 3 characters per token until the first answer.' }}</p>
-                    <p v-if="nearLimit" class="mi-chat-error">Over 80% of num_ctx: the conversation approaches the context size set for the meter. Raise num_ctx in the settings or ask about fewer agents.</p>
+                    <p class="mi-chat-ctx-note">{{ `Last round: prompt ${lastStats!.lastPromptCount.toLocaleString()} + answer ${lastStats!.lastEvalCount.toLocaleString()} tokens reported by ChatGPT; the split by part is estimated from its characters.` }}</p>
+                    <p v-if="lastStats!.promptEvalCount + lastStats!.evalCount !== usedTokens" class="mi-chat-ctx-note">All rounds with tool calls: {{ (lastStats!.promptEvalCount + lastStats!.evalCount).toLocaleString() }} tokens ({{ lastStats!.promptEvalCount.toLocaleString() }} in + {{ lastStats!.evalCount.toLocaleString() }} out)</p>
+                    <p v-if="nearLimit" class="mi-chat-error">Over 80% of the context window: the conversation is close to the model's limit. Clear it or ask about fewer agents.</p>
                   </template>
                 </div>
               </template></Teleport>
             </div>
             <div style="position: relative">
-              <Button class="mi-chat-model" title="Model" aria-label="Model" aria-haspopup="listbox" :aria-expanded="modelMenu" @click="openAbove($event); modelMenu = !modelMenu; agentMenu = false; meterOpen = false">{{ chat.model }}<Icon name="chevron-down" :size="10" /></Button>
+              <Button class="mi-chat-model" title="Model" aria-label="Model" aria-haspopup="listbox" :aria-expanded="modelMenu" @click="openAbove($event); modelMenu = !modelMenu; agentMenu = false; meterOpen = false">{{ ai.model }}<Icon name="chevron-down" :size="10" /></Button>
               <Teleport to=".mi-root"><template v-if="modelMenu">
                 <div class="mi-scrim" @click="modelMenu = false" />
                 <div role="listbox" aria-label="Models" class="mi-pop mi-chat-pop" :style="{ ...popStyle, width: 'max-content', minWidth: '220px', maxWidth: 'calc(100vw - 24px)' }">
-                  <button v-for="m in chat.models" :key="m.name" type="button" role="option" :aria-selected="m.name === chat.model" class="mi-row" :style="{ ...(m.name === chat.model ? { background: 'var(--sel-bg)' } : {}), height: '28px', padding: '0 var(--sp-12)', gap: 'var(--sp-8)' }" @click="chat.model = m.name; modelMenu = false">
+                  <button v-for="m in ai.models" :key="m.name" type="button" role="option" :aria-selected="m.name === ai.model" class="mi-row" :style="{ ...(m.name === ai.model ? { background: 'var(--sel-bg)' } : {}), height: '28px', padding: '0 var(--sp-12)', gap: 'var(--sp-8)' }" @click="ai.model = m.name; modelMenu = false">
                     <strong style="font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ m.label ?? m.name }}</strong>
                   </button>
-                  <p v-if="!chat.models.length" class="mi-empty">{{ chat.modelsError ?? 'No models listed' }}</p>
+                  <p v-if="!ai.models.length" class="mi-empty">{{ ai.modelsError ?? 'No models listed' }}</p>
                 </div>
               </template></Teleport>
             </div>
@@ -320,6 +411,7 @@ const needsSignIn = computed(() => (chat.chatgpt !== null || chat.chatgptError !
           </div>
         </div>
       </div>
+      <p v-if="ai.chatgpt.planUsage" class="mi-chat-plan">Using ChatGPT plan · <a :href="CHATGPT_USAGE_URL" target="_blank" rel="noopener noreferrer">Manage usage</a></p>
     </div>
   </div>
 </template>
@@ -385,9 +477,13 @@ const needsSignIn = computed(() => (chat.chatgpt !== null || chat.chatgptError !
 .mi-chat-chip { padding: 0 var(--sp-8); background: var(--sel-hover); }
 .mi-chat-chip:hover { background: var(--sel-bg); }
 /* A linha de ações quebra: o grupo da direita desce quando o painel é estreito, em vez de passar por cima dos chips. */
+/* A borda visível de cada botão (+, chips, anel, modelo, enviar) fica a --sp-8 das bordas do campo: o padding do composer é o único espaço, e a linha de ações alinha tudo pela base. */
+.mi-chat-composer .mi-icon { background: var(--sel-hover); }
+.mi-chat-composer .mi-icon:hover { background: var(--sel-bg); }
 .mi-chat-actions { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: var(--sp-8); }
-.mi-chat-left { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-4); flex: 1 1 120px; min-width: 0; }
-.mi-chat-right { display: flex; align-items: center; gap: var(--sp-4); flex-shrink: 0; margin-left: auto; }
+.mi-chat-left { display: flex; align-items: flex-end; gap: var(--sp-4); flex: 1 1 120px; min-width: 0; }
+.mi-chat-left .mi-chat-chips { flex: 1 1 0; min-width: 0; }
+.mi-chat-right { display: flex; align-items: flex-end; gap: var(--sp-4); flex-shrink: 0; margin-left: auto; }
 .mi-chat-model { border-color: transparent; color: var(--c-8a8f99); }
 .mi-chat-logo { width: 40px; height: 40px; margin-bottom: var(--sp-4); }
 .mi-chat-signin-row { display: flex; align-items: center; gap: var(--sp-8); }
@@ -409,9 +505,16 @@ const needsSignIn = computed(() => (chat.chatgpt !== null || chat.chatgptError !
 .mi-md :deep(code) { font-family: var(--font-mono, ui-monospace, monospace); font-size: calc(11.5px * var(--font-scale, 1)); background: var(--bg-code); border-radius: 4px; padding: 0 var(--sp-4); }
 .mi-md :deep(pre) { margin: 0 0 var(--sp-8); padding: var(--sp-8); background: var(--bg-code); border-radius: 6px; overflow-x: auto; font-size: calc(11.5px * var(--font-scale, 1)); }
 .mi-md :deep(strong) { font-weight: 600; }
+.mi-md :deep(.mi-mind-link) { color: var(--accent); cursor: pointer; text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 2px; }
+.mi-md :deep(.mi-mind-link:hover) { text-decoration-style: solid; }
+.mi-md :deep(.mi-table-wrap) { margin: 0 0 var(--sp-8); overflow-x: auto; border: 1px solid var(--bd-card); border-radius: 8px; }
+.mi-md :deep(table) { width: 100%; border-collapse: collapse; font-size: calc(12px * var(--font-scale, 1)); font-variant-numeric: tabular-nums; }
+.mi-md :deep(th), .mi-md :deep(td) { padding: var(--sp-8); vertical-align: top; }
+.mi-md :deep(th) { font-weight: 700; color: var(--c-1f2329); white-space: nowrap; text-align: left; border-bottom: 1px solid var(--bd-card); }
+.mi-md :deep(tbody tr + tr td) { border-top: 1px solid var(--bd-card); }
+.mi-md :deep(.mi-table-wrap:last-child) { margin-bottom: 0; }
 .mi-chat-assistant .mi-md { white-space: normal; }
 
-      <p v-if="ai.chatgpt.planUsage" class="mi-chat-plan">Using ChatGPT plan · <a :href="CHATGPT_USAGE_URL" target="_blank" rel="noopener noreferrer">Manage usage</a></p>
 /* O botão do modelo usa o padding e o gap padrão do .mi-btn. */
 .mi-chat-ctx { width: 300px; max-width: calc(100vw - 24px); padding: var(--sp-12); gap: var(--sp-8); }
 .mi-chat-ctx-head { display: flex; justify-content: space-between; gap: var(--sp-8); font-size: calc(11.5px * var(--font-scale, 1)); color: var(--c-8a8f99); }
@@ -427,11 +530,3 @@ const needsSignIn = computed(() => (chat.chatgpt !== null || chat.chatgptError !
 .mi-chat-ctx-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mi-chat-ctx-note { margin: 0; font-size: calc(10.5px * var(--font-scale, 1)); color: var(--c-8a8f99); }
 </style>
-.mi-md :deep(.mi-mind-link) { color: var(--accent); cursor: pointer; text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 2px; }
-.mi-md :deep(.mi-mind-link:hover) { text-decoration-style: solid; }
-.mi-md :deep(.mi-table-wrap) { margin: 0 0 var(--sp-8); overflow-x: auto; border: 1px solid var(--bd-card); border-radius: 8px; }
-.mi-md :deep(table) { width: 100%; border-collapse: collapse; font-size: calc(12px * var(--font-scale, 1)); font-variant-numeric: tabular-nums; }
-.mi-md :deep(th), .mi-md :deep(td) { padding: var(--sp-8); vertical-align: top; }
-.mi-md :deep(th) { font-weight: 700; color: var(--c-1f2329); white-space: nowrap; text-align: left; border-bottom: 1px solid var(--bd-card); }
-.mi-md :deep(tbody tr + tr td) { border-top: 1px solid var(--bd-card); }
-.mi-md :deep(.mi-table-wrap:last-child) { margin-bottom: 0; }

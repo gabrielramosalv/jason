@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
 import { Icon, IconButton } from '@/shared/ui'
-import { useLayoutStore } from '@/stores/layout.store'
+import { CHAT_WIDTH_SHARE, useLayoutStore } from '@/stores/layout.store'
 import ChatActions from './ChatActions.vue'
 import ChatPanel from './ChatPanel.vue'
 
@@ -13,7 +13,7 @@ const layout = useLayoutStore()
 const EDGE = 8
 const box = ref({ x: 0, y: 0, w: 420, h: 520 })
 function place() {
-  const w = Math.min(420, window.innerWidth - 2 * EDGE)
+  const w = Math.min(Math.max(300, Math.round(window.innerWidth * CHAT_WIDTH_SHARE)), window.innerWidth - 2 * EDGE)
   const h = Math.min(520, window.innerHeight - 2 * EDGE)
   box.value = { x: Math.max(EDGE, window.innerWidth - w - 56), y: Math.max(EDGE, 56), w, h }
 }

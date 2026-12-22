@@ -9,10 +9,15 @@ export interface ChatStats {
   totalMs: number
   evalCount: number
   promptEvalCount: number
+  /** Tokens da última rodada (o último response.completed), que é o que ocupa a janela; os de cima somam todas as rodadas. */
+  lastPromptCount: number
+  lastEvalCount: number
 }
 
 export interface ChatModel {
   name: string
   /** Nome para exibir, quando difere do identificador. */
   label?: string
+  /** Janela de contexto em tokens que a OpenAI informou; nulo quando não veio. */
+  contextWindow?: number | null
 }
