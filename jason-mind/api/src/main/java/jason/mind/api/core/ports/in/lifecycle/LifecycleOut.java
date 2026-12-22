@@ -11,11 +11,13 @@ import java.util.List;
  * @param type       type of the entity
  * @param label      label of the entity
  * @param sender     sender of the entity when it is a message, or null
+ * @param receiver   receiver of the entity when it is a message, or null
  * @param entries    lifecycle entries of the page
  * @param nextCursor cursor of the next page, or null
  * @author Gabriel Lima
  */
-public record LifecycleOut(String id, String type, String label, String sender, List<EntryOut> entries, Long nextCursor) {
+public record LifecycleOut(String id, String type, String label, String sender, String receiver,
+                         List<EntryOut> entries, Long nextCursor) {
 
     /**
      * Lifecycle entry.

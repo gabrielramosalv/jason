@@ -145,7 +145,6 @@ public class FindEntityLifecycleUseCase implements FindEntityLifecyclePort {
             throw new EntityNotFoundException(in.agent(), in.id());
         }
 
-        // the lifecycle of an entity holds only what is its own and what it caused itself: the intention does not inherit the goals' lifecycle
         List<Effect> fx = new ArrayList<>();
         for (Effect f : this.effects.effectsOf(e, this.historyQuery.causedBy(in.agent(), e))) {
             if (this.isVisible(f.moment().agent(), f.sequence())) {
@@ -219,6 +218,7 @@ public class FindEntityLifecycleUseCase implements FindEntityLifecyclePort {
             page.add(en);
         }
         String sender = e instanceof Message m ? m.getSender() : null;
-        return new LifecycleOut(EntityIds.format(e), e.typeName(), e.label(), sender, page, next);
+        String receiver = e instanceof Message m ? m.getReceiver() : null;
+        return new LifecycleOut(EntityIds.format(e), e.typeName(), e.label(), sender, receiver, page, next);
     }
 }
