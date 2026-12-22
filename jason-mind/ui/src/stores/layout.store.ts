@@ -137,6 +137,13 @@ export const useLayoutStore = defineStore('layout', () => {
   watch([tree, floating, timelineTree, timelineHeight, agentsOpen, agentsWidth, varsWidth, chatWidth], () => localStorage.setItem(LAYOUT_KEY, JSON.stringify({ chatWidth: chatWidth.value, tree: tree.value, floating: floating.value, bottomTree: timelineTree.value, timelineHeight: timelineHeight.value, agentsOpen: agentsOpen.value, agentsWidth: agentsWidth.value, varsWidth: varsWidth.value })), { deep: true })
   watch(theme, (value) => localStorage.setItem(THEME_KEY, value))
   const reduceMotion = ref(loadReduceMotion())
+  /** Tamanho do texto da UI toda, aplicado na hora em `--font-scale` e lembrado entre as visitas. */
+  const textSize = ref<TextSize>(loadTextSize())
+  watch(textSize, (value) => {
+    localStorage.setItem(TEXT_SIZE_KEY, value)
+    applyTextSize(value)
+  })
+  applyTextSize(textSize.value)
   function toggleReduceMotion() {
     reduceMotion.value = !reduceMotion.value
     localStorage.setItem(MOTION_KEY, String(reduceMotion.value))
@@ -265,6 +272,7 @@ export const useLayoutStore = defineStore('layout', () => {
     timelineHeight.value = fresh.timelineHeight
     agentsWidth.value = fresh.agentsWidth
     varsWidth.value = fresh.varsWidth
+    varsChoice.value = null
     chatWidth.value = fresh.chatWidth
     chatSide.value = false
     chatFloating.value = false
@@ -272,7 +280,6 @@ export const useLayoutStore = defineStore('layout', () => {
     resetCount.value++
   }
 
-    varsChoice.value = null
   function applyTextSize(size: TextSize) {
     const scale = TEXT_SIZES.find((t) => t.key === size)?.scale ?? 1
     document.documentElement.style.setProperty('--font-scale', String(scale))
