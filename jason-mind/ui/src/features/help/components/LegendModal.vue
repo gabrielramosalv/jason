@@ -42,6 +42,36 @@ const SECTIONS: { title: string; rows: Row[] }[] = [
     rows: STEPS.map((s) => ({ icon: CONCEPT_ICON[STEP_CONCEPT[s.step] ?? 'plan'], label: s.title, desc: s.rule })),
   },
   {
+    title: 'Cycles',
+    rows: [
+      { icon: 'search-cycles', label: 'Search cycles', desc: 'Finds the cycles that contain the text you type, or the ones that ran a given line of code.' },
+      { icon: 'relevant-cycles', label: 'Only relevant cycles', desc: 'Shows only the cycles where something happened to the agent.' },
+      { icon: 'go-current', label: 'Go to current cycle', desc: 'Goes back to the live cycle after you looked at the past.' },
+    ],
+  },
+  {
+    title: 'Watch points',
+    rows: [
+      { icon: 'eye', label: 'Watching a line', desc: 'A line of the source you chose to watch. The Mind tells you when an agent reaches it, with a link to that cycle.' },
+      { icon: 'eye-off', label: 'Not watching', desc: 'Shown on a watched line. Choose it to stop the notices.' },
+    ],
+  },
+  {
+    title: 'Messages',
+    rows: [
+      { icon: 'all-messages', label: 'System chat', desc: 'All the messages between all the agents, in order.' },
+      { icon: 'sent-icon', label: 'Sent', desc: 'A message the agent sent. The cycle number leads to the cycle where the other agent read it.' },
+      { icon: 'recv-icon', label: 'Received', desc: 'A message the agent received. The cycle number leads to the cycle where the other agent sent it.' },
+    ],
+  },
+  {
+    title: 'Chat answers',
+    rows: [
+      { icon: 'chat', label: 'Colored chips', desc: 'A cycle, belief, intention, event, message, plan or action cited by the answer. Click one to open it in its cycle.' },
+      { icon: 'chip-goal', label: 'Code in answers', desc: 'Goals (!g), tests (?t), beliefs (+b) and actions (.act) in the text get the color of the matching chip.' },
+    ],
+  },
+  {
     title: 'Icons: what happened',
     rows: [
       { icon: 'verdict-ok', round: true, label: 'Selected', desc: 'The step chose this entity among the candidates.' },
