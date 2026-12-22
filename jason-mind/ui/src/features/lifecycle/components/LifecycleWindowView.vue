@@ -25,16 +25,41 @@ const session = useSessionStore()
 const layout = useLayoutStore()
 const lifecycle = useLifecycleStore()
 
-const rawEntries = ref<LifecycleEntry[]>([])
-/** O que a lista mostra: sem as entradas de contabilidade que repetem outra do mesmo momento. */
-const entries = computed(() => rawEntries.value.filter((e) => !isRedundant(e, rawEntries.value)))
-const nextCursor = ref<number | string | null>(null)
-/** Quem enviou, quando a janela é de uma mensagem (a API o dá no cabeçalho). */
-const ownSender = ref<string | null>(null)
+/**
+ * Um trecho da janela (D-179): a entidade da janela e, encadeadas acima dela, as causas. Cada trecho guarda as entradas
+ * da mais recente para a mais antiga, o cursor da página mais antiga e, numa mensagem, quem enviou e quem recebeu.
+ */
+interface Segment {
+  target: { agent: string; id: string; type: string; label: string }
+  raw: LifecycleEntry[]
+  next: number | string | null
+  sender: string | null
+  receiver: string | null
+}
+/** O primeiro trecho é a entidade da janela; cada seguinte é a causa do nascimento do anterior (mais antigo, mostrado acima). */
+const segments = ref<Segment[]>([{ target: { agent: props.win.agent, id: props.win.id, type: props.win.type, label: props.win.label }, raw: [], next: null, sender: null, receiver: null }])
+const main = computed(() => segments.value[0]!)
+/** O trecho mais antigo: o que a rolagem para cima e o "voltar" estendem. */
+const oldest = computed(() => segments.value[segments.value.length - 1]!)
+/** As entradas de um trecho, sem as de contabilidade que repetem outra do mesmo momento. */
+const visibleOf = (seg: Segment) => seg.raw.filter((e) => !isRedundant(e, seg.raw))
+/** O que a lista mostra, da mais recente para a mais antiga: a entidade da janela, depois a causa, depois a causa da causa. */
+const entries = computed(() => segments.value.flatMap(visibleOf))
+/** O trecho de cada entrada, pela sequência (única no MAS). */
+const segmentOf = computed(() => new Map(segments.value.flatMap((seg) => visibleOf(seg).map((e) => [e.sequence, seg] as const))))
+/** Aviso na janela quando o salto não é possível (ciclo podado ou agente que saiu do sistema). */
+const jumpNote = ref<string | null>(null)
 /** Quem enviou: a mensagem que causou a entrada ou, na chegada da própria mensagem, o remetente dela. */
-const senderOf = (e: LifecycleEntry) => e.cause?.by?.sender ?? e.cause?.sender ?? (e.kind === 'START' ? ownSender.value : null)
-/** O começo do histórico foi podado: chegou-se ao fim da lista e a entrada mais antiga não é o nascimento da entidade. */
-const startPruned = computed(() => nextCursor.value === null && rawEntries.value.length > 0 && rawEntries.value[rawEntries.value.length - 1]!.kind !== 'START')
+const senderOf = (e: LifecycleEntry) => e.cause?.by?.sender ?? e.cause?.sender ?? (e.kind === 'START' ? segmentOf.value.get(e.sequence)?.sender ?? null : null)
+/** O começo do histórico foi podado: chegou-se ao fim da lista do trecho mais antigo e a entrada mais antiga não é o nascimento. */
+const startPruned = computed(() => oldest.value.next === null && oldest.value.raw.length > 0 && oldest.value.raw[oldest.value.raw.length - 1]!.kind !== 'START')
+/** A causa do nascimento do trecho mais antigo, quando há e ainda não foi carregada (D-179). */
+const causeAbove = computed(() => {
+  const seg = oldest.value
+  const birth = seg.raw[seg.raw.length - 1]
+  const by = birth?.kind === 'START' && seg.next === null ? birth.cause?.by : null
+  return by && by.id && !segments.value.some((x) => x.target.id === by.id) ? by : null
+})
 const error = ref<string | null>(null)
 const loading = ref(false)
 
@@ -43,17 +68,18 @@ let quietUntil = 0
 const loadingNewer = ref(false)
 let lastNewerAt = 0
 
-/** A primeira página ou, com `more`, as entradas mais antigas que as carregadas (entram em cima, sem mover o que se lê). */
-async function load(more = false) {
+/** A primeira página do trecho ou, com `more`, as entradas mais antigas que as carregadas (entram em cima, sem mover o que se lê). */
+async function load(more = false, seg: Segment = more ? oldest.value : main.value) {
   loading.value = true
   try {
-    const res = await lifecycleService.get(props.win.agent, props.win.id, { before: more ? nextCursor.value : null })
+    const res = await lifecycleService.get(seg.target.agent, seg.target.id, { before: more ? seg.next : null })
     if (!res.data) return
     const box = body.value
     const before = box?.scrollHeight ?? 0
-    rawEntries.value = more ? [...rawEntries.value, ...res.data.entries] : res.data.entries
-    nextCursor.value = res.data.nextCursor
-    ownSender.value = res.data.sender ?? ownSender.value
+    seg.raw = more ? [...seg.raw, ...res.data.entries] : res.data.entries
+    seg.next = res.data.nextCursor
+    seg.sender = res.data.sender ?? seg.sender
+    seg.receiver = res.data.receiver ?? seg.receiver
     if (more && box) {
       quietUntil = Date.now() + 400
       await nextTick()
@@ -67,17 +93,18 @@ async function load(more = false) {
   }
 }
 
-/** As entradas mais novas que a mais nova carregada (o agente continuou rodando); entram embaixo. */
+/** As entradas mais novas que a mais nova carregada da entidade da janela (o agente continuou rodando); entram embaixo. */
 async function loadNewer() {
-  if (loadingNewer.value || !rawEntries.value.length) return
+  const seg = main.value
+  if (loadingNewer.value || !seg.raw.length) return
   loadingNewer.value = true
   lastNewerAt = Date.now()
   try {
-    const newest = rawEntries.value.reduce((m, e) => Math.max(m, e.sequence), -1)
-    const res = await lifecycleService.get(props.win.agent, props.win.id, { after: newest })
-    const known = new Set(rawEntries.value.map((e) => e.sequence))
+    const newest = seg.raw.reduce((m, e) => Math.max(m, e.sequence), -1)
+    const res = await lifecycleService.get(seg.target.agent, seg.target.id, { after: newest })
+    const known = new Set(seg.raw.map((e) => e.sequence))
     const fresh = (res.data?.entries ?? []).filter((e) => !known.has(e.sequence)).reverse()
-    if (fresh.length) rawEntries.value = [...fresh, ...rawEntries.value]
+    if (fresh.length) seg.raw = [...fresh, ...seg.raw]
   } catch (cause) {
     error.value = describeError(cause)
   } finally {
@@ -89,7 +116,7 @@ async function loadNewer() {
 function onScroll() {
   const box = body.value
   if (!box || Date.now() < quietUntil) return
-  if (box.scrollTop < 48 && nextCursor.value !== null && !loading.value) void load(true)
+  if (box.scrollTop < 48 && oldest.value.next !== null && !loading.value) void load(true)
   if (box.scrollHeight - box.scrollTop - box.clientHeight < 48 && Date.now() - lastNewerAt > 1500) void loadNewer()
 }
 /** A ocorrência selecionada: fica marcada até outra ser escolhida (não é temporária). */
@@ -100,7 +127,7 @@ const body = ref<HTMLElement | null>(null)
 const isSelected = (e: LifecycleEntry) => e.sequence === selectedSequence.value
 const selectedIndex = computed(() => entries.value.findIndex(isSelected))
 // a lista vem da mais recente para a mais antiga (a poda tira as antigas): `first` é a mais antiga e `last` a mais recente
-const atFirst = computed(() => nextCursor.value === null && selectedIndex.value === entries.value.length - 1)
+const atFirst = computed(() => oldest.value.next === null && selectedIndex.value === entries.value.length - 1 && !causeAbove.value)
 const atLast = computed(() => selectedIndex.value <= 0)
 
 /** Rola a janela até a ocorrência selecionada ficar no meio da área visível. */
@@ -118,7 +145,7 @@ async function select(sequence: number | null, center = true, navigate = false) 
   selectedSequence.value = sequence
   const entry = entries.value.find((e) => e.sequence === sequence)
   if (entry) {
-    lifecycle.setFocus(props.win.key, props.win.id, { cycle: entry.moment.cycle, step: entry.moment.step, iteration: entry.moment.iteration, ordinal: entry.moment.ordinal, kind: entry.kind })
+    lifecycle.setFocus(props.win.key, segmentOf.value.get(entry.sequence)?.target.id ?? props.win.id, { cycle: entry.moment.cycle, step: entry.moment.step, iteration: entry.moment.iteration, ordinal: entry.moment.ordinal, kind: entry.kind })
     if (navigate) goTo(entry)
   }
   if (!center) return
@@ -129,7 +156,7 @@ async function select(sequence: number | null, center = true, navigate = false) 
 }
 /** Carrega páginas até a condição valer ou o histórico acabar. */
 async function loadUntil(done: () => boolean) {
-  for (let page = 0; page < 50 && !done() && nextCursor.value !== null; page++) await load(true)
+  for (let page = 0; page < 50 && !done() && oldest.value.next !== null; page++) await load(true)
 }
 /** Seleciona o pedido do Reasoning (o momento do passo) ou, sem pedido, o estado da entidade no ciclo atual. */
 async function focusMoment() {
@@ -148,10 +175,35 @@ async function focusMoment() {
   const current = entries.value.find((e) => e.moment.cycle <= cycle) ?? entries.value[entries.value.length - 1]
   if (current) await select(current.sequence)
 }
+/**
+ * D-179: carrega, na mesma janela, a história da causa do nascimento do trecho mais antigo, em cima dele.
+ * Devolve a ocorrência da causa em que o nascimento aconteceu (a mais recente até ele), ou nada se a causa não existe mais.
+ */
+async function extendChain(): Promise<number | null> {
+  const by = causeAbove.value
+  const last = oldest.value
+  const birth = last.raw[last.raw.length - 1]
+  if (!by || !birth) return null
+  segments.value = [...segments.value, { target: { agent: last.target.agent, id: by.id, type: by.type, label: by.label }, raw: [], next: null, sender: by.sender ?? null, receiver: null }]
+  const added = segments.value[segments.value.length - 1]!
+  await load(false, added)
+  const list = visibleOf(added)
+  if (!list.length) {
+    segments.value = segments.value.filter((x) => x !== added)
+    jumpNote.value = `The history of ${by.label} is no longer kept.`
+    return null
+  }
+  return (list.find((e) => e.sequence <= birth.sequence) ?? list[0]!).sequence
+}
 async function move(to: 'first' | 'previous' | 'next' | 'last') {
   if ((to === 'next' && selectedIndex.value <= 0) || to === 'last') await loadNewer()
   if (to === 'first') await loadUntil(() => false)
   if (to === 'previous') await loadUntil(() => selectedIndex.value < entries.value.length - 1)
+  jumpNote.value = null
+  if (to === 'previous' && selectedIndex.value === entries.value.length - 1 && causeAbove.value) {
+    const sequence = await extendChain()
+    if (sequence !== null) return select(sequence, true, true)
+  }
   const list = entries.value
   const i = Math.max(0, selectedIndex.value)
   const target = to === 'last' ? 0 : to === 'first' ? list.length - 1 : to === 'previous' ? Math.min(list.length - 1, i + 1) : Math.max(0, i - 1)
@@ -164,12 +216,30 @@ onMounted(async () => {
 watch(() => props.win.flash, () => void focusMoment())
 
 const icon = (e: LifecycleEntry): IconName => (e.kind === 'GENERATES' && e.entity?.type === 'message' ? 'send' : e.timeline === 'currentDeed' && (e.kind === 'CHANGE' || e.kind === 'MODIFIES') ? 'chip-action' : e.kind === 'START' ? 'life-start' : e.kind === 'END' || e.kind === 'REMOVES' ? 'life-end' : e.kind === 'CHANGE' || e.kind === 'MODIFIES' ? 'life-change' : 'plus-lg')
-const heading = (e: LifecycleEntry) => describeEntry(e, props.win.type)
+const heading = (e: LifecycleEntry) => describeEntry(e, segmentOf.value.get(e.sequence)?.target.type ?? props.win.type)
 const phaseIcon = (phase: string): IconName => (phase === 'SENSE' ? 'in-sense' : phase === 'DELIBERATE' ? 'in-deliberate' : 'chip-action')
 
+/** O agente dono do ciclo da entrada: numa mensagem, o remetente para o envio e o receptor para a chegada e a leitura (D-175); nas demais, o da janela. */
+function ownerOf(e: LifecycleEntry): string {
+  const seg = segmentOf.value.get(e.sequence) ?? main.value
+  if (seg.target.type !== 'message') return seg.target.agent
+  const receiving = e.code === 'MESSAGE_RECEIVED' || e.code === 'MESSAGE_READ'
+  return (receiving ? seg.receiver : seg.sender) ?? seg.target.agent
+}
+
 function goTo(e: LifecycleEntry) {
-  if (props.win.agent !== session.selectedAgent) session.selectAgent(props.win.agent)
-  session.goToCycle(e.moment.cycle)
+  const agent = ownerOf(e)
+  const summary = session.agents.find((a) => a.name === agent)
+  jumpNote.value = null
+  if (!summary) {
+    jumpNote.value = `${agent} is not in the system, so there is no cycle to go to.`
+    return
+  }
+  if (summary.oldestCycle != null && e.moment.cycle < summary.oldestCycle) {
+    jumpNote.value = `Cycle ${e.moment.cycle} of ${agent} is no longer kept (oldest: ${summary.oldestCycle}).`
+    return
+  }
+  session.openAgentAt(agent, e.moment.cycle)
   layout.show('reason')
   layout.activate('reason')
 }
@@ -196,13 +266,14 @@ const head = CONCEPT_COLORS[conceptOf(props.win.type)]
     <div style="flex: 0 0 auto; height: 1px; background: var(--bd-card); margin: var(--sp-12) 0 0" />
     <div ref="body" @scroll.passive="onScroll" style="flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column">
       <p v-if="error" class="mi-warnbox" style="border-radius: 6px; margin: var(--sp-12)">{{ error }}</p>
+      <p v-if="jumpNote" class="mi-warnbox" role="status" style="border-radius: 6px; margin: var(--sp-12)">{{ jumpNote }}</p>
       <LoadingState v-if="loading && !entries.length" label="Loading life cycle…" />
       <div v-else-if="loading || startPruned" style="display: flex; align-items: center; justify-content: center; gap: var(--sp-8); text-align: center; padding: var(--sp-12)">
         <span v-if="loading" class="mi-muted">Loading older…</span>
         <span v-else class="mi-muted">End of the retained history</span>
       </div>
       <div style="display: flex; flex-direction: column">
-        <template v-for="(e, i) in shown" :key="e.sequence"><div v-if="i === 0 && (loading || startPruned)" style="height: 1px; background: var(--bd-card)" /><div class="mi-lentry" :class="isSelected(e) && 'mi-lsel'" :data-selected="isSelected(e)" style="display: flex; gap: var(--sp-16); padding: var(--sp-12); position: relative">
+        <template v-for="(e, i) in shown" :key="e.sequence"><div v-if="i === 0 && (loading || startPruned)" style="height: 1px; background: var(--bd-card)" /><div v-if="segments.length > 1 && (i === 0 || segmentOf.get(shown[i - 1]!.sequence) !== segmentOf.get(e.sequence))" class="mi-lseg" style="display: flex; align-items: center; justify-content: center; padding: var(--sp-8) var(--sp-12); background: var(--sel-hover); border-top: 1px solid var(--bd-card); border-bottom: 1px solid var(--bd-card)"><EntityChip :type="segmentOf.get(e.sequence)!.target.type" :id="segmentOf.get(e.sequence)!.target.id" :label="segmentOf.get(e.sequence)!.target.label" static icon /></div><div class="mi-lentry" :class="isSelected(e) && 'mi-lsel'" :data-selected="isSelected(e)" style="display: flex; gap: var(--sp-16); padding: var(--sp-12); position: relative">
           <div style="flex-shrink: 0; width: 14px; display: flex; flex-direction: column; align-items: center"><span :title="heading(e)" role="img" :aria-label="heading(e)" style="flex-shrink: 0; width: 14px; height: 22px; display: inline-flex; align-items: center; justify-content: center; color: var(--c-8a8f99)"><Icon :name="icon(e)" /></span></div>
           <div class="mi-lbody">
             <div style="display: flex; align-items: flex-start; gap: var(--sp-8)"><span style="font-size: calc(12.8px * var(--font-scale, 1)); line-height: 22px; overflow-wrap: anywhere; min-width: 0">{{ heading(e) }}</span><button type="button" class="mi-iterbtn mi-golife" title="Go to this cycle in Reasoning" aria-label="Go to this cycle in Reasoning" style="width: 22px; min-width: 22px; height: 22px; padding: 0; border: none; margin-left: auto; flex-shrink: 0" @click="select(e.sequence, false, true)"><Icon name="go" /></button></div>

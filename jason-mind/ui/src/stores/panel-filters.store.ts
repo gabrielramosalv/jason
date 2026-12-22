@@ -14,6 +14,8 @@ export const usePanelFiltersStore = defineStore('panel-filters', () => {
     contact: null as string | null,
     recvOpen: true,
     sentOpen: true,
+    /** O chat geral do MAS (D-178): todas as mensagens entre todos os agentes, em vez das do agente selecionado. */
+    system: false,
   })
 
   function toggleIn(list: string[], name: string) {

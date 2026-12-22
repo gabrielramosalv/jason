@@ -44,6 +44,8 @@ export interface LifecycleResponse {
   label: string
   /** Quem enviou, quando a entidade é uma mensagem. */
   sender?: string | null
+  /** Quem recebeu, quando a entidade é uma mensagem. */
+  receiver?: string | null
   entries: LifecycleEntry[]
   nextCursor: number | string | null
 }

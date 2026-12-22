@@ -11,6 +11,8 @@ import PanelRail from '@/features/layout/components/PanelRail.vue'
 import LifecycleWindows from '@/features/lifecycle/components/LifecycleWindows.vue'
 import MetricsPopover from '@/features/settings/components/MetricsPopover.vue'
 import SettingsPopover from '@/features/settings/components/SettingsPopover.vue'
+import WatchNotices from '@/features/inspector/components/WatchNotices.vue'
+import { useWatchpointsStore } from '@/stores/watchpoints.store'
 import GuidedTour from '@/features/help/components/GuidedTour.vue'
 import AppHeader from '@/shared/components/AppHeader.vue'
 import { usePolling } from '@/shared/composables/usePolling'
@@ -25,6 +27,8 @@ const session = useSessionStore()
 const layout = useLayoutStore()
 const ui = useUiStore()
 const novelty = useNoveltyStore()
+// os pontos de observação consultam o Mind API enquanto a UI está aberta, também com o painel Source fechado
+useWatchpointsStore()
 const { isLive } = storeToRefs(session)
 
 type View = 'agents' | 'cycle' | 'timeline'
@@ -92,6 +96,7 @@ usePolling(() => session.refreshMas(), 1000)
     </div>
     <LegendModal v-if="ui.legend" />
     <LifecycleWindows />
+    <WatchNotices />
     <ChatFloatingWindow />
     <GuidedTour v-if="ui.tour !== null" />
   </div>

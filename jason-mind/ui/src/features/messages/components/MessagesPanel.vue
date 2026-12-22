@@ -27,11 +27,13 @@ const inspector = useInspectorStore()
 const lifecycle = useLifecycleStore()
 const filters = usePanelFiltersStore()
 const { selectedAgent, isLive, shown } = storeToRefs(session)
+/** O chat geral do MAS (D-178): o painel da prop `mas`, ou a escolha "System chat" no cabeçalho. */
+const isMas = computed(() => !!props.mas || filters.messages.system)
 
-const me = computed(() => (props.mas ? null : selectedAgent.value))
-const until = computed(() => (props.mas ? null : (shown.value?.sequenceEnd ?? null)))
-const live = computed(() => props.mas || isLive.value)
-const enabled = computed(() => props.mas || (session.allAgents ? !!session.sidePanels.msgs || dock.shown.has('msgs') : layout.visible.msgs))
+const me = computed(() => (isMas.value ? null : selectedAgent.value))
+const until = computed(() => (isMas.value ? null : (shown.value?.sequenceEnd ?? null)))
+const live = computed(() => isMas.value || isLive.value)
+const enabled = computed(() => isMas.value || (session.allAgents ? !!session.sidePanels.msgs || dock.shown.has('msgs') : layout.visible.msgs))
 const fetchAgents = computed(() => (me.value ? [me.value] : []))
 
 const { rows, counts, error, loading, hasOlder, fillGap, loadOlder } = useMessages({ agents: fetchAgents, until, live, enabled })
@@ -46,7 +48,7 @@ const recvFrom = (peer: string) => all.value.filter((m) => m.receiver === me.val
 
 const conversation = computed(() => {
   const q = filters.messages.q.trim().toLowerCase()
-  const peer = props.mas ? null : filters.messages.contact
+  const peer = isMas.value ? null : filters.messages.contact
   return all.value.filter((m) => {
     if (peer && peer !== '*' && m.sender !== peer && m.receiver !== peer) return false
     if (filters.messages.agents.length && !filters.messages.agents.some((a) => a === m.sender || a === m.receiver)) return false
@@ -55,9 +57,9 @@ const conversation = computed(() => {
 })
 const scroller = ref<HTMLElement | null>(null)
 const { atBottom, pending, onScroll, toBottom } = useStickyScroll(scroller, computed(() => conversation.value.map((m) => m.id)), live)
-const received = computed(() => conversation.value.filter((m) => props.mas || m.receiver === me.value))
-const sent = computed(() => conversation.value.filter((m) => props.mas || m.sender === me.value))
-const isAll = computed(() => props.mas || filters.messages.contact === '*' || !filters.messages.contact)
+const received = computed(() => conversation.value.filter((m) => isMas.value || m.receiver === me.value))
+const sent = computed(() => conversation.value.filter((m) => isMas.value || m.sender === me.value))
+const isAll = computed(() => isMas.value || filters.messages.contact === '*' || !filters.messages.contact)
 const title = computed(() => (isAll.value ? 'All messages' : filters.messages.contact))
 
 /** Dentro de Received e de Sent, as mensagens agrupam por agente (quem mandou, quem recebeu), como as crenças por remetente. */
@@ -68,15 +70,15 @@ function byPeer(list: MasMessage[], key: 'sender' | 'receiver'): [string, MasMes
 }
 const groupKey = (section: string, peer: string) => `msg-${section}:${peer}`
 const isOut = (m: MasMessage) => m.sender === me.value
-const mode = computed(() => (props.mas ? 'time' : filters.messages.mode))
+const mode = computed(() => (isMas.value ? 'time' : filters.messages.mode))
 /** No MAS não há um agente de referência: a bolha ocupa a largura toda, arredondada dos quatro lados. */
-const bubble = (m: MasMessage) => (props.mas ? { alignSelf: 'stretch', maxWidth: '100%', background: 'var(--msg-in-bg)', borderColor: 'var(--msg-in-bd)', borderRadius: '12px' } : { alignSelf: isOut(m) ? 'flex-end' : 'flex-start', background: isOut(m) ? 'var(--msg-out-bg)' : 'var(--msg-in-bg)', borderColor: isOut(m) ? 'var(--msg-out-bd)' : 'var(--msg-in-bd)', borderRadius: isOut(m) ? '12px 12px 3px 12px' : '12px 12px 12px 3px' })
+const bubble = (m: MasMessage) => (isMas.value ? { alignSelf: 'stretch', maxWidth: '100%', background: 'var(--msg-in-bg)', borderColor: 'var(--msg-in-bd)', borderRadius: '12px' } : { alignSelf: isOut(m) ? 'flex-end' : 'flex-start', background: isOut(m) ? 'var(--msg-out-bg)' : 'var(--msg-in-bg)', borderColor: isOut(m) ? 'var(--msg-out-bd)' : 'var(--msg-in-bd)', borderRadius: isOut(m) ? '12px 12px 3px 12px' : '12px 12px 12px 3px' })
 
 const chipColors = (m: MasMessage) => performativeColors(m.performative)
 
 /** Clicar na mensagem abre o Life cycle dela, perto de onde o clique caiu. */
 function openLife(m: MasMessage, ev: MouseEvent | KeyboardEvent) {
-  const agent = props.mas ? m.sender : session.selectedAgent
+  const agent = isMas.value ? m.sender : session.selectedAgent
   if (!agent) return
   const at = ev instanceof MouseEvent ? { x: ev.clientX, y: ev.clientY } : undefined
   lifecycle.open({ agent, id: m.id, type: 'message', label: `${m.performative}(${m.content})` }, at)
@@ -87,8 +89,8 @@ function goTo(m: MasMessage, which: 'sent' | 'read' = 'sent') {
   const at = which === 'sent' ? m.sent : m.read
   if (!at) return
   const agent = which === 'sent' ? m.sender : m.receiver
-  if (props.mas) session.openAgent(agent)
-  else if (agent !== session.selectedAgent) session.selectAgent(agent)
+  if (isMas.value) return session.openAgentAt(agent, at.cycle)
+  if (agent !== session.selectedAgent) session.selectAgent(agent)
   session.goToCycle(at.cycle)
 }
 void counts
@@ -96,7 +98,7 @@ void counts
 
 <template>
   <div style="flex: 1 1 0; min-height: 0; display: flex; gap: var(--sp-4); padding: 0 var(--sp-4) var(--sp-4)">
-    <nav v-if="!mas" aria-label="Contacts" class="mi-contacts">
+    <nav v-if="!isMas" aria-label="Contacts" class="mi-contacts">
       <button type="button" class="mi-row mi-ct" :aria-selected="isAll" :style="{ ...(isAll ? { background: 'var(--sel-code)' } : {}), padding: 'var(--sp-8)', gap: 'var(--sp-4)' }" @click="filters.messages.contact = '*'"><strong style="font-weight: 500; flex: 1 1 auto">All</strong>
         <span style="display: inline-flex; flex-shrink: 0; gap: var(--sp-4); color: var(--c-8a8f99); font-size: calc(11px * var(--font-scale, 1))">
           <span title="Sent" style="display: inline-flex; align-items: center; gap: var(--sp-4)"><Icon name="sent" />{{ totalSent }}</span>
@@ -144,7 +146,7 @@ void counts
           <div v-if="!conversation.length" class="mi-empty-c">No messages exchanged</div>
           <PanelSection v-for="g in [{ key: 'recvOpen', label: 'Received', list: received, icon: 'received' }, { key: 'sentOpen', label: 'Sent', list: sent, icon: 'sent' }] as const" :key="g.key" :label="g.label" :icon="g.icon" :count="g.list.length" :open="filters.messages[g.key]" @toggle="filters.messages[g.key] = !filters.messages[g.key]">
             <template v-if="isAll">
-              <template v-for="[peer, items] in byPeer(g.list, (g.key === 'recvOpen') !== !!mas ? 'sender' : 'receiver')" :key="peer">
+              <template v-for="[peer, items] in byPeer(g.list, (g.key === 'recvOpen') !== !!isMas ? 'sender' : 'receiver')" :key="peer">
                 <button type="button" class="mi-sechead" style="padding: var(--sp-4) 0" :aria-expanded="inspector.isOpen(groupKey(g.key, peer))" @click="inspector.toggleSection(groupKey(g.key, peer))">
                   <span :style="{ display: 'inline-grid', transform: inspector.isOpen(groupKey(g.key, peer)) ? 'none' : 'rotate(-90deg)' }"><svg width="12" height="12" viewBox="0 0 14 14" fill="none"><path d="M3.5 5.5L7 9l3.5-3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
                   <span>{{ peer }}</span><span class="mi-count">{{ items.length }}</span>

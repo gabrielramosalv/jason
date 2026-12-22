@@ -13,6 +13,7 @@ defineProps<{ mas?: boolean }>()
   <input v-if="filters.messages.searchOpen" v-model="filters.messages.q" type="text" class="mi-searchin" placeholder="Search…" aria-label="Search" />
   <IconButton icon="search" label="Search" :selected="filters.messages.searchOpen" @click="filters.messages.searchOpen = !filters.messages.searchOpen" />
   <AgentFilter label="Filter agents" :selected="filters.messages.agents" :open="filters.messages.filterOpen" @toggle="filters.messages.filterOpen = !filters.messages.filterOpen" @close="filters.messages.filterOpen = false" @pick="filters.toggleIn(filters.messages.agents, $event)" />
-  <IconButton v-if="!mas && filters.messages.mode === 'abs'" icon="chat" label="Timeline (chat)" @click="filters.messages.mode = 'time'" />
-  <IconButton v-else-if="!mas" icon="all-messages" label="All messages" @click="filters.messages.mode = 'abs'" />
+  <IconButton v-if="!mas" icon="agents" label="System chat: all messages between all agents" :selected="filters.messages.system" @click="filters.messages.system = !filters.messages.system" />
+  <IconButton v-if="!mas && !filters.messages.system && filters.messages.mode === 'abs'" icon="chat" label="Timeline (chat)" @click="filters.messages.mode = 'time'" />
+  <IconButton v-else-if="!mas && !filters.messages.system" icon="all-messages" label="All messages" @click="filters.messages.mode = 'abs'" />
 </template>

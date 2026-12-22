@@ -71,7 +71,7 @@ export const useSessionStore = defineStore('session', () => {
     }
   }
 
-  /** Abre um agente (a ação do usuário): sai da visão geral e mostra o layout do agente. */
+  /** Abre um agente (a ação do usuário): mostra o layout do agente. */
   function openAgent(name: string) {
     allAgents.value = false
     selectAgent(name)
@@ -95,6 +95,23 @@ export const useSessionStore = defineStore('session', () => {
       return
     }
     cycle.value = target
+  }
+
+  /**
+   * Ciclo pedido junto com a troca de visão: a visão "All agents" zera o ciclo ao sair, e este pedido o devolve.
+   * `cycle` nulo é o ao vivo.
+   */
+  const arrival = ref<{ cycle: number | null } | null>(null)
+  /** Abre o agente já no ciclo pedido, vindo de qualquer visão (chat, Life cycle, mensagens, avisos). */
+  function openAgentAt(name: string, target: number) {
+    openAgent(name)
+    goToCycle(target)
+    const mine = { cycle: cycle.value }
+    arrival.value = mine
+    // só vale para a troca de visão que acontece agora; se ela não vier, o pedido não fica pendurado
+    setTimeout(() => {
+      if (arrival.value === mine) arrival.value = null
+    }, 2000)
   }
 
   function goLive() {
