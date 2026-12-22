@@ -52,7 +52,6 @@ import jason.mind.api.infrastructure.adapters.out.metrics.RuntimeMemoryAdapter;
 import jason.mind.api.core.application.activity.ListActivityUseCase;
 import jason.mind.api.core.application.agent.FindAgentStateUseCase;
 import jason.mind.api.core.application.chat.FindChatContextUseCase;
-import jason.mind.api.infrastructure.adapters.in.web.chat.ChatContextController;
 import jason.mind.api.infrastructure.adapters.in.web.activity.ActivityController;
 import jason.mind.api.core.application.capture.EndAgentUseCase;
 import jason.mind.api.core.application.capture.FinishCycleUseCase;
@@ -193,7 +192,6 @@ public record MindApiModule(List<Object> controllers, JasonCaptureRegistry captu
                 new ListMessagesUseCase(historyQuery), new ListConsoleLinesUseCase(console, historyQuery));
         List<Object> controllers = List.of(new MasController(new FindMasUseCase(historyQuery, mas, MIND_VERSION, jasonVersion)),
                 new AgentStateController(new FindAgentStateUseCase(historyQuery, queue)),
-                new ChatContextController(chatContext),
                 new CycleController(new ListCyclesUseCase(historyQuery),
                         new FindCycleReasoningUseCase(historyQuery, new CandidatesDomainService(), queue, new EffectsDomainService())),
                 new LifecycleController(new FindEntityLifecycleUseCase(historyQuery, new EffectsDomainService())),
