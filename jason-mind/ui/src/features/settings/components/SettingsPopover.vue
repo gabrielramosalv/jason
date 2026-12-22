@@ -1,31 +1,45 @@
 <script setup lang="ts">
+import ChatGptUsageCard from './ChatGptUsageCard.vue'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { formatBytes } from '@/shared/domain/entities'
-import { Icon } from '@/shared/ui'
+import { Button, Icon } from '@/shared/ui'
 import type { IconName } from '@/shared/ui'
-import { useLayoutStore } from '@/stores/layout.store'
+import { useAiStore } from '@/stores/ai.store'
+import { TEXT_SIZES, useLayoutStore } from '@/stores/layout.store'
 import { useSessionStore } from '@/stores/session.store'
 import { useUiStore } from '@/stores/ui.store'
 import { DEFAULT_RETENTION, MAX_RETENTION, MIN_RETENTION, useSettings } from '../composables/useSettings'
 
 /** Settings no canto: tema, horizonte do histórico, orçamento de memória, retenção por agente e poda (as métricas têm o botão delas). */
 const layout = useLayoutStore()
+const ai = useAiStore()
+/** Quando o navegador não abre sozinho, o link do login fica aqui. */
+const manualUrl = ref<string | null>(null)
+async function connect() {
+  manualUrl.value = await ai.connectChatGpt('settings')
+}
+async function cancelSignIn() {
+  manualUrl.value = null
+  await ai.cancelChatGptSignIn()
+}
 const ui = useUiStore()
 const session = useSessionStore()
 const { agents } = storeToRefs(session)
 const s = useSettings()
 const uiVersion = __MIND_UI_VERSION__
 
-type Tab = 'appearance' | 'history' | 'agents' | 'prune' | 'about'
+type Tab = 'appearance' | 'chatgpt' | 'history' | 'agents' | 'prune' | 'about'
 const TABS: { key: Tab; label: string; icon: IconName }[] = [
   { key: 'appearance', label: 'Appearance', icon: 'sun' },
+  { key: 'chatgpt', label: 'ChatGPT', icon: 'chat' },
   { key: 'history', label: 'History', icon: 'cycle' },
   { key: 'agents', label: 'Agents', icon: 'agents' },
   { key: 'prune', label: 'Prune', icon: 'trash' },
   { key: 'about', label: 'About', icon: 'info' },
 ]
-const tab = ref<Tab>('appearance')
+const tab = ref<Tab>(TABS.some((t) => t.key === ui.settingsTab) ? (ui.settingsTab as Tab) : 'appearance')
+ui.settingsTab = null
 
 const targets = computed(() => [{ value: '*', label: 'All agents' }, ...agents.value.map((a) => ({ value: a.name, label: a.name }))])
 const onKey = (e: KeyboardEvent) => {
@@ -49,6 +63,12 @@ const liveOld = computed(() => (s.settings.value?.liveBeyondHorizon ?? []).filte
         <button type="button" role="switch" :aria-checked="layout.theme === 'dark'" :title="layout.theme === 'dark' ? 'Back to light mode' : 'Turn on dark mode'" aria-label="Theme" class="mi-switch" @click="layout.toggleTheme()">
           <span class="mi-knob" :style="{ left: layout.theme === 'dark' ? '22px' : '2px' }"><Icon :name="layout.theme === 'dark' ? 'moon' : 'sun'" /></span>
         </button>
+      </div>
+      <div v-show="tab === 'appearance'" class="mi-setrow" style="align-items: flex-start; gap: var(--sp-16)">
+        <div style="display: flex; flex-direction: column; gap: var(--sp-8); min-width: 0"><span style="font-weight: 500">Text size</span><span class="mi-muted" style="line-height: 1.4">Scales the text of the whole interface; the layout keeps its size.</span></div>
+        <div role="radiogroup" aria-label="Text size" style="display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-4)">
+          <Button v-for="t in TEXT_SIZES" :key="t.key" role="radio" :aria-checked="layout.textSize === t.key" :variant="layout.textSize === t.key ? 'primary' : 'default'" @click="layout.textSize = t.key">{{ t.label }}</Button>
+        </div>
       </div>
       <div v-show="tab === 'appearance'" class="mi-setrow" style="align-items: flex-start; gap: var(--sp-16)">
         <div style="display: flex; flex-direction: column; gap: var(--sp-8); min-width: 0"><span style="font-weight: 500">Reduce animations</span><span class="mi-muted" style="line-height: 1.4">Turns off decorative movement; messages, goals and logs stay, without transitions.</span></div>
@@ -75,12 +95,12 @@ const liveOld = computed(() => (s.settings.value?.liveBeyondHorizon ?? []).filte
         </div>
         <div v-if="s.confirmSave.value" class="mi-dangerbox">
           <span><b>This cannot be undone.</b> Lowering the horizon or the budget deletes history.</span>
-          <div style="display: flex; justify-content: flex-end; gap: var(--sp-4)"><button type="button" class="mi-btn primary" @click="s.save(true)">Save and prune</button><button type="button" class="mi-btn" style="border: 1px solid var(--bd-idle) !important" @click="s.confirmSave.value = false">Cancel</button></div>
+          <div style="display: flex; justify-content: flex-end; gap: var(--sp-4)"><Button variant="primary" @click="s.save(true)">Save and prune</Button><button type="button" class="mi-btn" style="border: 1px solid var(--bd-idle) !important" @click="s.confirmSave.value = false">Cancel</button></div>
         </div>
         <div style="display: flex; align-items: center; justify-content: space-between; gap: var(--sp-12)">
           <span class="mi-muted" style="line-height: 1.4">Whichever limit comes first applies.</span>
           <span style="display: flex; gap: var(--sp-4); flex-shrink: 0">
-          <button type="button" class="mi-btn primary" :disabled="!s.dirty.value || s.retentionInvalid.value || s.budgetInvalid.value" @click="s.save()">Save</button>
+          <Button variant="primary" :disabled="!s.dirty.value || s.retentionInvalid.value || s.budgetInvalid.value" @click="s.save()">Save</Button>
           <button v-if="s.settings.value && s.settings.value.retentionCycles !== DEFAULT_RETENTION" type="button" class="mi-btn" style="border: 1px solid var(--bd-idle) !important" @click="s.retention.value = DEFAULT_RETENTION">Restore default ({{ DEFAULT_RETENTION }})</button>
           </span>
         </div>
@@ -96,6 +116,33 @@ const liveOld = computed(() => (s.settings.value?.liveBeyondHorizon ?? []).filte
         </div>
       </section>
 
+      <section v-show="tab === 'chatgpt'" class="mi-setsec">
+        <template v-if="ai.chatgpt?.connected">
+          <div class="mi-setrow"><span style="font-weight: 500">Account</span><span class="mi-muted">{{ ai.chatgpt.email ?? 'ChatGPT account' }}</span></div>
+          <p v-if="!ai.chatgpt.planUsage" class="mi-warnbox" role="alert" style="border-radius: 6px">This sign-in did not grant the use of the ChatGPT plan.</p>
+          <div class="mi-setrow"><span style="font-weight: 500">Default model</span>
+            <select v-model="ai.model" class="mi-numin" style="width: 160px" aria-label="Default model"><option v-for="m in ai.models" :key="m.name" :value="m.name">{{ m.label ?? m.name }}</option></select>
+          </div>
+          <p v-if="ai.modelsError" class="mi-warnbox" role="alert" style="border-radius: 6px">Could not list the models: {{ ai.modelsError }}</p>
+          <div v-else-if="!ai.models.length" class="mi-muted">No models listed.</div>
+          <div v-else class="mi-muted">Context window: {{ ai.contextWindow.toLocaleString() }} tokens{{ ai.contextWindowEstimated ? ' (estimated)' : '' }}.</div>
+          <ChatGptUsageCard />
+          <div style="display: flex; justify-content: flex-end"><Button variant="primary" @click="ai.disconnectChatGpt()">Disconnect</Button></div>
+        </template>
+        <template v-else>
+          <div class="mi-muted" style="line-height: 1.4">Sign in to use the plan of your own ChatGPT account in the AI features of the Mind Inspector. Limits are shared with ChatGPT; see ChatGPT Settings → Usage.</div>
+          <p v-if="ai.chatgpt && !ai.chatgpt.storageAvailable" class="mi-warnbox" role="alert" style="border-radius: 6px">This machine cannot protect the credentials, so sign-in is disabled.</p>
+          <div style="display: flex; align-items: center; gap: var(--sp-4)">
+            <Button variant="primary" :loading="ai.waiting ? true : undefined" :disabled="!!ai.chatgpt && !ai.chatgpt.storageAvailable" @click="connect()">{{ ai.waiting ? 'Waiting for the browser…' : 'Continue with ChatGPT' }}</Button>
+            <template v-if="ai.waiting">
+              <Button @click="connect()">Open the sign-in page again</Button>
+              <Button @click="cancelSignIn()">Cancel</Button>
+            </template>
+          </div>
+          <div v-if="manualUrl" class="mi-muted">The browser did not open. <a :href="manualUrl" target="_blank" rel="noopener noreferrer">Open the sign-in page</a></div>
+        </template>
+        <p v-if="ai.chatgptError" class="mi-warnbox" role="alert" style="border-radius: 6px">{{ ai.chatgptError }}</p>
+      </section>
       <section v-show="tab === 'prune'" class="mi-setsec">
         <strong style="font-weight: 500">Manual prune</strong>
         <div class="mi-muted" style="line-height: 1.4">Deletes history older than the chosen cycle. It cannot be undone, and the agent applies it at the end of its next cycle.</div>
@@ -108,7 +155,7 @@ const liveOld = computed(() => (s.settings.value?.liveBeyondHorizon ?? []).filte
         <div v-if="s.confirmPrune.value" class="mi-dangerbox">
           <span><b>This cannot be undone.</b> Deleted:</span>
           <ul style="margin: 0; padding-left: var(--sp-16)"><li v-for="r in s.pruneRanges.value" :key="r.agent">{{ r.agent }}: cycles {{ r.from }} to {{ r.until - 1 }} ({{ r.count }})</li></ul>
-          <div style="display: flex; justify-content: flex-end; gap: var(--sp-4)"><button type="button" class="mi-btn primary" @click="s.pruneNow()">Confirm prune</button><button type="button" class="mi-btn" style="border: 1px solid var(--bd-idle) !important" @click="s.confirmPrune.value = false">Cancel</button></div>
+          <div style="display: flex; justify-content: flex-end; gap: var(--sp-4)"><Button variant="primary" @click="s.pruneNow()">Confirm prune</Button><button type="button" class="mi-btn" style="border: 1px solid var(--bd-idle) !important" @click="s.confirmPrune.value = false">Cancel</button></div>
         </div>
         <div v-for="r in s.pruneStatus.value" :key="r.agent" role="status" style="display: flex; align-items: center; gap: var(--sp-8)">{{ r.agent }} up to {{ r.until }}<span class="mi-count">{{ r.applied ? 'applied' : 'requested' }}</span></div>
         <div v-if="s.pruneRequested.value && !s.pruneRequested.value.length" class="mi-muted">No request made: the agents have no closed cycle yet.</div>

@@ -26,6 +26,8 @@ export interface ContextPart {
 
 export interface ChatContext {
   agents: string[]
+  /** A falha foi o limite de uso do plano: a tela oferece "Manage usage". */
+  limit?: boolean
   system: string
   parts: ContextPart[]
   historyMessages: number

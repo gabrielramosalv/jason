@@ -1,0 +1,51 @@
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import { CHATGPT_USAGE_URL, chatGptService } from '@/features/chat/services/chatgpt.service'
+import type { ChatGptUsage } from '@/features/chat/services/chatgpt.service'
+
+/**
+ * "Usage from Mind": o que o Mind gastou do plano ChatGPT (hoje e desde que começou a contar). Não é o percentual do plano,
+ * que só o ChatGPT sabe; o link leva à página de uso dele.
+ */
+const usage = ref<ChatGptUsage | null>(null)
+const failed = ref(false)
+
+async function load() {
+  try {
+    usage.value = await chatGptService.usage()
+    failed.value = false
+  } catch {
+    failed.value = true
+  }
+}
+onMounted(load)
+defineExpose({ load })
+
+const n = (value: number) => value.toLocaleString()
+</script>
+
+<template>
+  <div class="mi-usage">
+    <div class="mi-setrow"><span style="font-weight: 500">Usage from Mind</span><a :href="CHATGPT_USAGE_URL" target="_blank" rel="noopener noreferrer">Manage usage</a></div>
+    <p v-if="failed" class="mi-muted">Could not read the usage.</p>
+    <table v-else-if="usage" class="mi-usage-table">
+      <thead><tr><th /><th>Input tokens</th><th>Output tokens</th><th>Requests</th></tr></thead>
+      <tbody>
+        <tr><th>Today</th><td>{{ n(usage.today.input) }}</td><td>{{ n(usage.today.output) }}</td><td>{{ n(usage.today.requests) }}</td></tr>
+        <tr><th>Total</th><td>{{ n(usage.total.input) }}</td><td>{{ n(usage.total.output) }}</td><td>{{ n(usage.total.requests) }}</td></tr>
+      </tbody>
+    </table>
+    <p class="mi-muted" style="line-height: 1.4; margin: 0">
+      Counts only what the Mind spent{{ usage ? ` since ${usage.since}` : '' }}. It is not the percentage of your ChatGPT plan: ChatGPT also counts other apps, so see Manage usage for the real limit.
+    </p>
+  </div>
+</template>
+
+<style scoped>
+.mi-usage { display: flex; flex-direction: column; gap: var(--sp-4); }
+.mi-usage-table { width: 100%; border-collapse: collapse; font-size: calc(11.5px * var(--font-scale, 1)); }
+.mi-usage-table th, .mi-usage-table td { padding: var(--sp-4) var(--sp-8); text-align: right; font-weight: 400; }
+.mi-usage-table th:first-child { text-align: left; padding-left: 0; }
+.mi-usage-table thead th { color: var(--c-8a8f99); font-size: calc(10.5px * var(--font-scale, 1)); }
+.mi-usage-table tbody tr { border-top: 1px solid var(--bd-card); }
+</style>

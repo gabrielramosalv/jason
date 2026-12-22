@@ -411,6 +411,7 @@ const needsSignIn = computed(() => (chat.chatgpt !== null || chat.chatgptError !
 .mi-md :deep(strong) { font-weight: 600; }
 .mi-chat-assistant .mi-md { white-space: normal; }
 
+      <p v-if="ai.chatgpt.planUsage" class="mi-chat-plan">Using ChatGPT plan · <a :href="CHATGPT_USAGE_URL" target="_blank" rel="noopener noreferrer">Manage usage</a></p>
 /* O botão do modelo usa o padding e o gap padrão do .mi-btn. */
 .mi-chat-ctx { width: 300px; max-width: calc(100vw - 24px); padding: var(--sp-12); gap: var(--sp-8); }
 .mi-chat-ctx-head { display: flex; justify-content: space-between; gap: var(--sp-8); font-size: calc(11.5px * var(--font-scale, 1)); color: var(--c-8a8f99); }

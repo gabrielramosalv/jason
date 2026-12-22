@@ -45,7 +45,7 @@ export interface ChatGptSentContext {
 const KNOWN_ERRORS: Record<string, string> = {
   not_connected: 'A conta ChatGPT não está conectada.',
   subscription_sharing_user_not_eligible: 'O plano desta conta ChatGPT não pode ser usado por apps externos.',
-  subscription_sharing_usage_limit_exceeded: 'O limite de uso do plano ChatGPT foi atingido. Veja ChatGPT Settings → Usage.',
+  subscription_sharing_usage_limit_exceeded: 'A usage limit of your ChatGPT plan was reached.',
   subscription_sharing_usage_unavailable: 'A OpenAI não conseguiu conferir o uso do plano agora. Tente de novo em instantes.',
   subscription_sharing_unsupported_capability: 'O modelo ou um recurso pedido não é aceito com o plano ChatGPT.',
 }
@@ -93,6 +93,29 @@ export const chatGptService = {
       headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
       body: JSON.stringify(body),
       signal,
+/** Página de uso do ChatGPT, onde o usuário vê e ajusta os limites (guia de UI do Sign in with ChatGPT: developers.openai.com/siwc/ui-ux-guidelines). */
+export const CHATGPT_USAGE_URL = 'https://chatgpt.com/settings/usage'
+export const USAGE_LIMIT_CODE = 'subscription_sharing_usage_limit_exceeded'
+
+/** Falha de uma chamada ao ChatGPT, com o código da OpenAI para a tela decidir o que oferecer. */
+export class ChatGptError extends Error {
+  constructor(message: string, readonly code?: string) {
+    super(message)
+  }
+}
+
+/** O que o Mind gastou do plano, como o Mind API informa. Não é o percentual do plano. */
+export interface ChatGptUsageTotals {
+  input: number
+  output: number
+  requests: number
+}
+export interface ChatGptUsage {
+  since: string
+  today: ChatGptUsageTotals
+  total: ChatGptUsageTotals
+}
+
     })
     if (!res.ok || !res.body) {
       const payload = (await res.json().catch(() => ({}))) as { error?: string; message?: string }
@@ -105,6 +128,10 @@ export const chatGptService = {
     const handle = (event: string, data: string) => {
       if (event === 'mind.context') {
         onContext(JSON.parse(data) as ChatGptSentContext)
+  async usage(): Promise<ChatGptUsage | null> {
+    return (await httpClient.get<ChatGptUsage>('ai/chatgpt/usage')).data
+  },
+
         return
       }
       if (event === 'mind.tool') {
@@ -156,3 +183,5 @@ export const chatGptService = {
     return stats
   },
 }
+          lastPromptCount: json.response?.usage?.input_tokens ?? 0,
+          lastEvalCount: json.response?.usage?.output_tokens ?? 0,
