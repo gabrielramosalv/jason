@@ -2,13 +2,18 @@
 import Spinner from '@/shared/ui/Spinner.vue'
 import { CHATGPT_USAGE_URL } from '../services/chatgpt.service'
 import JsonCode from './JsonCode.vue'
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, getCurrentInstance, h, nextTick, onBeforeUnmount, onMounted, onUpdated, ref, render, watch } from 'vue'
+import EntityChip from '@/shared/components/EntityChip.vue'
+import { lifecycleService } from '@/features/lifecycle/services/lifecycle.service'
 import { Button, Icon, IconButton, RingButton } from '@/shared/ui'
 import { agentDot } from '@/features/agents/domain/agent-status'
 import { renderMarkdown } from '../domain/markdown'
 import ThinkingIndicator from './ThinkingIndicator.vue'
 import { toolSubject } from '../domain/tool-label'
+import type { PanelKey } from '@/features/layout/domain/dock-tree'
 import { parseMindLink } from '../domain/mind-link'
+import type { MindLink } from '../domain/mind-link'
+import { useUiStore } from '@/stores/ui.store'
 import { useLifecycleStore } from '@/stores/lifecycle.store'
 import { useAiStore } from '@/stores/ai.store'
 import { useChatStore } from '@/stores/chat.store'
@@ -25,6 +30,7 @@ const chat = useChatStore()
 const ai = useAiStore()
 const session = useSessionStore()
 const layout = useLayoutStore()
+const ui = useUiStore()
 const lifecycle = useLifecycleStore()
 /** Logo oficial do ChatGPT, carregada do site da OpenAI sem alteração (branca no tema escuro, preta no claro); some se não carregar. */
 const SIWC_LOGO = 'https://developers.openai.com/assets/siwc/sign-in-buttons/chatgpt-logo-'
@@ -145,9 +151,108 @@ function warn(text: string) {
 }
 onBeforeUnmount(() => clearTimeout(noticeTimer))
 
-/** Clique numa referência `mind://` da resposta: troca de agente e vai ao ciclo no Reasoning, ou abre o Life cycle da entidade. */
+const instance = getCurrentInstance()
+const entityInfo = new Map<string, { type: string; label: string } | null>()
+const mountedChips = new Set<HTMLElement>()
+
+/** O rótulo e o tipo reais da entidade, pelo Mind API: uma entidade que não existe mais (podada) vira texto simples. */
+async function loadEntity(agent: string, id: string) {
+  const key = `${agent}/${id}`
+  if (entityInfo.has(key)) return entityInfo.get(key)!
+  const res = await lifecycleService.get(agent, id).catch(() => null)
+  const info = res?.data ? { type: res.data.type, label: res.data.label } : null
+  entityInfo.set(key, info)
+  return info
+}
+
+function mountChip(el: HTMLElement, agent: string, id: string, info: { type: string; label: string }) {
+  if (!el.isConnected) return
+  const numbered = info.type === 'intention' || info.type === 'intendedMeans'
+  const vnode = h(EntityChip, { type: info.type, label: info.label, id, agent, icon: true, idBadge: numbered ? id.replace(/^[a-z]+/, '') : null })
+  vnode.appContext = instance?.appContext ?? null
+  el.textContent = ''
+  render(vnode, el)
+  mountedChips.add(el)
+}
+
+/** Troca cada ponto de entidade da resposta pelo próprio EntityChip da interface, que a resposta renderizada de novo apaga. */
+async function mountChips() {
+  for (const el of mountedChips) {
+    if (!el.isConnected) {
+      render(null, el)
+      mountedChips.delete(el)
+    }
+  }
+  const root = instance?.proxy?.$el as HTMLElement | undefined
+  const slots = root?.querySelectorAll<HTMLElement>('.mi-ent-slot:not([data-ready])') ?? []
+  for (const el of slots) {
+    el.setAttribute('data-ready', '')
+    const agent = el.getAttribute('data-ent-agent')!
+    const id = el.getAttribute('data-ent-id')!
+    const known = entityInfo.get(`${agent}/${id}`)
+    if (known) mountChip(el, agent, id, known)
+    else if (known === undefined) void loadEntity(agent, id).then((info) => info && mountChip(el, agent, id, info))
+  }
+}
+onMounted(mountChips)
+onUpdated(mountChips)
+onBeforeUnmount(() => {
+  for (const el of mountedChips) render(null, el)
+  mountedChips.clear()
+})
+
+const VIEW_PANELS: Record<string, PanelKey> = { source: 'code', intentions: 'int', events: 'ev', beliefs: 'bel', reasoning: 'reason', console: 'console', messages: 'msgs', 'system-chat': 'msgs' }
+
+/** Abre uma funcionalidade da interface: o painel ou a janela na tela atual; só troca de visão quando a funcionalidade é a própria visão. */
+function openView(link: Extract<MindLink, { kind: 'view' }>) {
+  const named = link.agent ? session.agents.find((a) => a.name === link.agent) : null
+  if (link.agent && !named) {
+    warn(`Agent ${link.agent} does not exist in this system.`)
+    return
+  }
+  if (link.view === 'agents-map') {
+    session.openAllAgents()
+    return
+  }
+  if (link.view === 'legend') {
+    ui.legend = true
+    return
+  }
+  if (link.view === 'tutorial') {
+    ui.openTourMenu()
+    return
+  }
+  if (link.view === 'usage') {
+    ui.popover = 'metrics'
+    return
+  }
+  const needsAgent = session.allAgents || !session.selectedAgent
+  const target = named ?? (needsAgent ? session.agents[0] : null)
+  if (named && link.cycle != null) session.openAgentAt(named.name, link.cycle)
+  else if (target) session.openAgent(target.name)
+  if (link.view === 'timeline') {
+    layout.view = 'timeline'
+    return
+  }
+  layout.view = 'cycle'
+  if (link.view === 'search') ui.searchOpen = true
+  else if (link.view === 'relevant-cycles') ui.relevantOnly = true
+  else {
+    const panel = VIEW_PANELS[link.view]
+    if (panel) {
+      layout.show(panel)
+      layout.activate(panel)
+    }
+  }
+}
+
+/** Clique numa referência `mind://` da resposta: vai ao ciclo no Reasoning, ou abre só a janela do Life cycle da entidade, sem trocar de agente, de ciclo nem de tela. */
 function followLink(el: Element) {
   const link = parseMindLink(el.getAttribute('data-mind') ?? '')
+  if (link?.kind === 'view') {
+    openView(link)
+    return
+  }
   const agent = link ? session.agents.find((a) => a.name === link.agent) : null
   if (!link || !agent) {
     warn(link ? `Agent ${link.agent} does not exist in this system.` : 'This reference is not valid.')
@@ -165,11 +270,21 @@ function followLink(el: Element) {
     layout.activate('reason')
     return
   }
-  session.openAgent(agent.name)
   lifecycle.open({ agent: agent.name, id: link.id, type: link.type, label: link.id })
 }
 function onAnswerClick(e: MouseEvent | KeyboardEvent) {
-  const el = (e.target as HTMLElement | null)?.closest('[data-mind]')
+  const target = e.target as HTMLElement | null
+  const copy = target?.closest<HTMLElement>('[data-copy]')
+  if (copy) {
+    if (e instanceof KeyboardEvent) return
+    const code = copy.closest('.mi-code-block')?.querySelector('pre')?.textContent ?? ''
+    void navigator.clipboard.writeText(code).then(() => {
+      copy.textContent = 'Copied'
+      window.setTimeout(() => (copy.textContent = 'Copy'), 1500)
+    })
+    return
+  }
+  const el = target?.closest('[data-mind]')
   if (!el) return
   if (e instanceof KeyboardEvent && e.key !== 'Enter' && e.key !== ' ') return
   e.preventDefault()
@@ -463,7 +578,7 @@ const needsSignIn = computed(() => (ai.chatgpt !== null || ai.chatgptError !== n
 .mi-chat-tools li + li { border-top: 1px solid var(--bd-card); }
 .mi-chat-tool-state { flex: none; display: inline-grid; place-items: center; width: 14px; height: 16px; }
 .mi-chat-tool-state:empty { display: none; }
-.mi-chat-tool-text code { font-family: var(--font-mono, ui-monospace, monospace); font-size: calc(10.5px * var(--font-scale, 1)); background: var(--ov-05); border-radius: 4px; padding: 0 var(--sp-4); color: var(--c-1f2329); }
+.mi-chat-tool-text code { font-family: var(--font-mono, ui-monospace, monospace); font-size: calc(10.5px * var(--font-scale, 1)); background: var(--bg-snippet); border-radius: 4px; padding: 0 var(--sp-4); color: var(--c-1f2329); }
 .mi-chat-tool-text em { font-style: normal; }
 .mi-chat-tool-failed .mi-chat-tool-state, .mi-chat-tool-failed .mi-chat-tool-text em { color: var(--c-b42318); }
 .mi-chat-caret { opacity: 0.6; }
@@ -502,10 +617,51 @@ const needsSignIn = computed(() => (ai.chatgpt !== null || ai.chatgptError !== n
 .mi-md :deep(ul ul) { list-style: circle; }
 .mi-md :deep(ul ul ul) { list-style: square; }
 .mi-md :deep(ol ol) { list-style: lower-alpha; }
-.mi-md :deep(code) { font-family: var(--font-mono, ui-monospace, monospace); font-size: calc(11.5px * var(--font-scale, 1)); background: var(--bg-code); border-radius: 4px; padding: 0 var(--sp-4); }
-.mi-md :deep(pre) { margin: 0 0 var(--sp-8); padding: var(--sp-8); background: var(--bg-code); border-radius: 6px; overflow-x: auto; font-size: calc(11.5px * var(--font-scale, 1)); }
+.mi-md :deep(code) { font-family: var(--font-mono, ui-monospace, monospace); font-size: calc(11.5px * var(--font-scale, 1)); background: var(--bg-snippet); border-radius: 4px; padding: 0 var(--sp-4); }
+.mi-md :deep(pre) { margin: 0 0 var(--sp-8); padding: var(--sp-8); background: var(--bg-snippet); border-radius: 6px; overflow-x: auto; font-size: calc(11.5px * var(--font-scale, 1)); }
 .mi-md :deep(strong) { font-weight: 600; }
 .mi-md :deep(.mi-mind-link) { color: var(--accent); cursor: pointer; text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 2px; }
+.mi-md :deep(.mi-ent), .mi-md :deep(.mi-chip) { padding: 0 var(--sp-4); border-radius: 4px; text-decoration: none; }
+.mi-md :deep(.mi-view-card) { display: flex; align-items: center; gap: var(--sp-8); margin: var(--sp-4) 0; padding: var(--sp-8) var(--sp-12); border: 1px solid var(--bd-ctl); border-radius: 8px; background: var(--bg-card); color: var(--c-1f2329); cursor: pointer; text-decoration: none; }
+.mi-md :deep(.mi-view-card:hover), .mi-md :deep(.mi-view-card:focus-visible) { background: var(--ov-05); border-color: var(--accent); }
+.mi-md :deep(.mi-view-card svg) { flex: none; }
+.mi-md :deep(.mi-view-text) { display: flex; flex-direction: column; min-width: 0; }
+.mi-md :deep(.mi-view-name) { font-weight: 600; }
+.mi-md :deep(.mi-view-line) { font-size: calc(11.5px * var(--font-scale, 1)); color: var(--c-5b5f6b); }
+.mi-md :deep(.mi-ent-slot:has(.mi-belief)) { display: inline-block; vertical-align: middle; max-width: 100%; margin: var(--sp-2, 2px) var(--sp-4); line-height: 1.4; }
+.mi-md :deep(.mi-ent-cycle) { background: var(--ov-08); color: var(--c-1f2329); }
+.mi-md :deep(.mi-ent-belief), .mi-md :deep(.mi-chip-belief) { background: var(--c-e2f6e2); color: var(--c-0a6a0a); }
+.mi-md :deep(.mi-ent-intention) { background: var(--c-e4d3f7); color: var(--c-6d3aa6); }
+.mi-md :deep(.mi-ent-intendedMeans), .mi-md :deep(.mi-chip-goal), .mi-md :deep(.mi-chip-test) { background: var(--c-fbe3ef); color: var(--c-b0306f); }
+.mi-md :deep(.mi-ent-event) { background: var(--c-ffe8d3); color: var(--c-b4540a); }
+.mi-md :deep(.mi-ent-message) { background: var(--c-e6f0fb); color: var(--c-1d4f91); }
+.mi-md :deep(.mi-ent-plan) { background: var(--c-fdf1d6); color: var(--c-8a5a00); }
+.mi-md :deep(.mi-ent-action), .mi-md :deep(.mi-chip-action) { background: var(--c-fde8e6); color: var(--c-b42318); }
+.mi-md :deep(.mi-h) { margin: var(--sp-12) 0 var(--sp-4); font-weight: 600; color: var(--c-1f2329); line-height: 1.3; }
+.mi-md :deep(.mi-h:first-child) { margin-top: 0; }
+.mi-md :deep(.mi-h1) { font-size: calc(15px * var(--font-scale, 1)); font-weight: 700; padding-bottom: var(--sp-4); border-bottom: 1px solid var(--bd-card); }
+.mi-md :deep(.mi-h2) { font-size: calc(14px * var(--font-scale, 1)); font-weight: 700; }
+.mi-md :deep(.mi-h3) { font-size: calc(13px * var(--font-scale, 1)); }
+.mi-md :deep(.mi-h4), .mi-md :deep(.mi-h5), .mi-md :deep(.mi-h6) { font-size: calc(12.5px * var(--font-scale, 1)); color: var(--c-5b5f6b); }
+.mi-md :deep(hr) { border: 0; border-top: 1px solid var(--bd-card); margin: var(--sp-12) 0; }
+.mi-md :deep(blockquote) { margin: 0 0 var(--sp-8); padding: var(--sp-4) var(--sp-12); border-left: 3px solid var(--bd-ctl); color: var(--c-5b5f6b); }
+.mi-md :deep(.mi-callout) { margin: 0 0 var(--sp-8); padding: var(--sp-8) var(--sp-12); border-left: 3px solid var(--accent); border-radius: 0 6px 6px 0; background: var(--ov-05); }
+.mi-md :deep(.mi-callout-title) { font-weight: 600; font-size: calc(11.5px * var(--font-scale, 1)); text-transform: uppercase; letter-spacing: .04em; margin-bottom: var(--sp-4); color: var(--accent); }
+.mi-md :deep(.mi-callout-tip) { border-left-color: var(--c-0a6a0a); }
+.mi-md :deep(.mi-callout-tip .mi-callout-title) { color: var(--c-0a6a0a); }
+.mi-md :deep(.mi-callout-important) { border-left-color: var(--c-6d3aa6); }
+.mi-md :deep(.mi-callout-important .mi-callout-title) { color: var(--c-6d3aa6); }
+.mi-md :deep(.mi-callout-warning) { border-left-color: var(--c-8a5a00); }
+.mi-md :deep(.mi-callout-warning .mi-callout-title) { color: var(--c-8a5a00); }
+.mi-md :deep(.mi-callout-caution) { border-left-color: var(--c-b42318); }
+.mi-md :deep(.mi-callout-caution .mi-callout-title) { color: var(--c-b42318); }
+.mi-md :deep(.mi-callout > :last-child) { margin-bottom: 0; }
+.mi-md :deep(.mi-code-block) { margin: 0 0 var(--sp-8); border: 1px solid var(--bd-card); border-radius: 8px; overflow: hidden; }
+.mi-md :deep(.mi-code-head) { display: flex; align-items: center; justify-content: space-between; padding: var(--sp-4) var(--sp-8); background: var(--ov-05); font-size: calc(11px * var(--font-scale, 1)); color: var(--c-8a8f99); }
+.mi-md :deep(.mi-code-copy) { font: inherit; color: inherit; background: none; border: 0; border-radius: 4px; padding: 0 var(--sp-4); cursor: pointer; }
+.mi-md :deep(.mi-code-copy:hover) { background: var(--ov-08); color: var(--c-1f2329); }
+.mi-md :deep(.mi-code-block pre) { margin: 0; border-radius: 0; }
+.mi-md :deep(.mi-code-block code) { background: none; padding: 0; }
 .mi-md :deep(.mi-mind-link:hover) { text-decoration-style: solid; }
 .mi-md :deep(.mi-table-wrap) { margin: 0 0 var(--sp-8); overflow-x: auto; border: 1px solid var(--bd-card); border-radius: 8px; }
 .mi-md :deep(table) { width: 100%; border-collapse: collapse; font-size: calc(12px * var(--font-scale, 1)); font-variant-numeric: tabular-nums; }

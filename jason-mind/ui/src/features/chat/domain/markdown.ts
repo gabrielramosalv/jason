@@ -1,4 +1,40 @@
+import { highlightCode } from './code-highlight'
 import { parseMindLink } from './mind-link'
+import { ICONS } from '@/shared/ui/icons'
+import { VIEW_BY_ID } from './view-catalog'
+
+/**
+ * O ponto onde a interface monta o próprio chip da entidade (EntityChip), com o rótulo real buscado no Mind API.
+ * O texto dentro dele é só o que aparece enquanto o chip não monta, ou se a entidade não existe mais.
+ */
+function entitySlot(agent: string, id: string, type: string, text: string): string {
+  return `<span class="mi-ent-slot" data-ent-agent="${agent}" data-ent-id="${id}" data-ent-type="${type}">${text}</span>`
+}
+
+/** O id cru e a palavra de tipo que o modelo escreve junto ao link de uma entidade (`message m233 [chip]`, `(m290 [chip])`): o chip já mostra os dois. */
+const ENTITY_NOISE = /(\()?(?:\b(belief|intention|event|message|action|plan)\s+)?(?:\b((?:im|[a-z])\d{1,12})\s+)?(\[[^\]\n]+\]\(mind:\/\/[A-Za-z0-9_.-]+\/entity\/((?:im|[a-z])\d{1,12})\))(?:\s*\(\s*((?:im|[a-z])\d{1,12})\s*\))?(\))?/gi
+
+/** O modelo escreve o nome da entidade e depois o link com o mesmo nome (`the time(2000) belief [time(2000)](…)`): fica só o link. */
+function dropRepeatedName(text: string): string {
+  const link = /\[([^\]\n]+)\]\(mind:\/\/[A-Za-z0-9_.-]+\/entity\/(?:im|[a-z])\d{1,12}\)/g
+  let out = ''
+  let last = 0
+  for (const m of text.matchAll(link)) {
+    const name = m[1]!.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const head = text.slice(last, m.index).replace(new RegExp(`(?:the\\s+)?${name}\\s+(?:(?:belief|intention|event|message|action|plan)\\s+)?$`, 'i'), '')
+    out += head + m[0]
+    last = m.index! + m[0].length
+  }
+  return out + text.slice(last)
+}
+
+/** O cartão de uma funcionalidade da interface (`mind://view/<id>`): ícone, nome e uma linha do que abre. O texto vem do catálogo, nunca do modelo. */
+function viewCard(href: string, view: string): string {
+  const entry = VIEW_BY_ID.get(view)!
+  const icon = ICONS[entry.icon]
+  const svg = `<svg width="${icon.width}" height="${icon.width}" viewBox="${icon.viewBox}" fill="none" aria-hidden="true">${icon.body}</svg>`
+  return `<a class="mi-view-card" role="link" tabindex="0" data-mind="${href}" title="Open ${entry.name}">${svg}<span class="mi-view-text"><span class="mi-view-name">${entry.name}</span><span class="mi-view-line">${entry.line}</span></span></a>`
+}
 
 /** Markdown mínimo e seguro para as respostas do chat: negrito, itálico, código em linha, listas, títulos e tabelas. O texto é escapado antes. */
 const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
@@ -7,17 +43,42 @@ function inline(raw: string): string {
   const codes: string[] = []
   let s = escapeHtml(raw).replace(/`([^`\n]+)`/g, (_, c: string) => `\u0000${codes.push(c) - 1}\u0000`)
   /** As referências `mind://` saem do texto antes do negrito e do itálico, para o `_` de um nome de agente não virar itálico. */
+  /** Imagem não é carregada: a saída do modelo não é confiável e uma URL remota levaria dados; fica só o texto alternativo. */
+  s = s.replace(/!\[([^\]\n]*)\]\(([^)\n]*)\)/g, (_, alt: string) => alt)
+  s = s.replace(ENTITY_NOISE, (whole, open: string | undefined, typeWord: string | undefined, preId: string | undefined, link: string, id: string, postId: string | undefined, close: string | undefined) => {
+    const type = parseMindLink(link.slice(link.indexOf('(') + 1, -1))
+    if (type?.kind !== 'entity') return whole
+    const dropPre = preId === id
+    const dropType = typeWord !== undefined && (dropPre || preId === undefined) && typeWord.toLowerCase() === type.type.toLowerCase()
+    const dropPost = postId === id
+    const bare = open !== undefined && close !== undefined && (dropPre || preId === undefined)
+    const before = bare ? '' : `${open ?? ''}${dropType ? '' : (typeWord !== undefined ? `${typeWord} ` : '')}`
+    const middle = dropPre || preId === undefined ? '' : `${preId} `
+    const after = dropPost ? '' : (postId !== undefined ? ` (${postId})` : '')
+    return `${before}${bare && !dropType && typeWord !== undefined ? `${typeWord} ` : ''}${middle}${link}${after}${bare ? '' : (close ?? '')}`
+  })
+  s = dropRepeatedName(s)
   const links: string[] = []
   s = s.replace(/\[([^\]\n]+)\]\((mind:\/\/[^\s)]+)\)/g, (_, t: string, u: string) => {
-    if (!parseMindLink(u)) return t
-    return `\u0001${links.push(`<a class="mi-mind-link" role="link" tabindex="0" data-mind="${u}" title="Go there">${t}</a>`) - 1}\u0001`
+    const target = parseMindLink(u)
+    if (!target) return t
+    if (target.kind === 'view') return `\u0001${links.push(viewCard(u, target.view)) - 1}\u0001`
+    if (target.kind === 'entity') return `\u0001${links.push(entitySlot(target.agent, target.id, target.type, t)) - 1}\u0001`
+    const kind = 'cycle'
+    return `\u0001${links.push(`<a class="mi-mind-link mi-ent mi-ent-${kind}" role="link" tabindex="0" data-mind="${u}" title="Go there">${t}</a>`) - 1}\u0001`
   })
   s = s.replace(/\*\*([^*\n]+?)\*\*|__([^_\n]+?)__/g, (_, a: string, b: string) => `<strong>${a ?? b}</strong>`)
   s = s.replace(/(^|[^*\w])\*([^*\s][^*\n]*?)\*(?!\*)/g, (_, p: string, t: string) => `${p}<em>${t}</em>`)
   s = s.replace(/(^|[^_\w])_([^_\s][^_\n]*?)_(?![_\w])/g, (_, p: string, t: string) => `${p}<em>${t}</em>`)
   s = s.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, t: string, u: string) => `<a href="${u}" target="_blank" rel="noopener noreferrer">${t}</a>`)
   s = s.replace(/\u0001(\d+)\u0001/g, (_, i: string) => links[Number(i)]!)
-  return s.replace(/\u0000(\d+)\u0000/g, (_, i: string) => `<code>${codes[Number(i)]}</code>`)
+  return s.replace(/\u0000(\d+)\u0000/g, (_, i: string) => codeSpan(codes[Number(i)]!))
+}
+
+/** O código em linha que é um gatilho, objetivo ou ação do AgentSpeak vira um chip com a cor da entidade. */
+function codeSpan(code: string): string {
+  const kind = /^[+-]?!!?[a-z]/.test(code) ? 'goal' : /^[+-]?\?[a-z]/.test(code) ? 'test' : /^[+-][a-z]\w*(\(|$)/.test(code) ? 'belief' : /^(?:[a-z]\w*)?\.[a-z]\w*/.test(code) ? 'action' : ''
+  return kind ? `<code class="mi-chip mi-chip-${kind}">${code}</code>` : `<code>${code}</code>`
 }
 
 /** Células de uma linha de tabela `| a | b |`. */
@@ -37,17 +98,37 @@ function renderTable(header: string, separator: string, rows: string[]): string 
 /** A largura da indentação de uma linha, com a tabulação valendo quatro espaços. */
 const indentOf = (line: string) => (/^[ \t]*/.exec(line)![0]).replace(/\t/g, '    ').length
 
-const RENDERED_MAX = 64
+const RENDERED_MAX = 256
 const rendered = new Map<string, string>()
 
-/** Guarda os últimos textos renderizados: o chat chama `renderMarkdown` a cada render, e só o texto que cresce no stream muda. */
+/** Quebra o texto nos pontos em que o Markdown recomeça: linha em branco fora de bloco de código, depois da qual vem uma linha que não é de lista nem recuada. */
+function chunks(text: string): string[] {
+  const out: string[] = []
+  const lines = text.split('\n')
+  let start = 0
+  let fenced = false
+  for (let i = 0; i < lines.length; i++) {
+    if (/^\s*```/.test(lines[i]!)) fenced = !fenced
+    if (fenced || lines[i]!.trim() || i + 1 >= lines.length) continue
+    const next = lines[i + 1]!
+    if (!next.trim() || /^\s/.test(next) || /^\s*(?:[-*+]|\d+[.)])\s/.test(next) || /^\s*>/.test(next)) continue
+    out.push(lines.slice(start, i + 1).join('\n'))
+    start = i + 1
+  }
+  out.push(lines.slice(start).join('\n'))
+  return out
+}
+
+/** Renderiza por trecho e guarda o HTML de cada um: no stream só o último trecho, o que ainda cresce, é reprocessado. */
 export function renderMarkdown(text: string): string {
-  const hit = rendered.get(text)
-  if (hit !== undefined) return hit
-  const html = renderUncached(text)
-  if (rendered.size >= RENDERED_MAX) rendered.delete(rendered.keys().next().value as string)
-  rendered.set(text, html)
-  return html
+  return chunks(text).map((chunk) => {
+    const hit = rendered.get(chunk)
+    if (hit !== undefined) return hit
+    const html = renderUncached(chunk)
+    if (rendered.size >= RENDERED_MAX) rendered.delete(rendered.keys().next().value as string)
+    rendered.set(chunk, html)
+    return html
+  }).join('')
 }
 
 function renderUncached(text: string): string {
@@ -55,6 +136,8 @@ function renderUncached(text: string): string {
   /** As listas abertas, da mais externa para a mais interna; o `<li>` de cada uma continua aberto até o próximo item ou o fim. */
   const stack: { kind: 'ul' | 'ol'; indent: number }[] = []
   let inCode = false
+  let language = ''
+  let code: string[] = []
   /** Houve linha em branco desde a última linha de lista: ela só encerra a lista se a próxima linha não for da lista. */
   let blank = false
   const closeLevel = () => {
@@ -68,14 +151,33 @@ function renderUncached(text: string): string {
   const lines = text.split('\n')
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!
-    if (/^\s*```/.test(line)) {
+    const fence = /^\s*```\s*([\w+-]*)/.exec(line)
+    if (fence) {
       close()
-      out.push(inCode ? '</pre>' : '<pre>')
+      if (inCode) out.push(codeBlock(language, code))
+      else {
+        language = fence[1]!
+        code = []
+      }
       inCode = !inCode
       continue
     }
     if (inCode) {
-      out.push(`${escapeHtml(line)}\n`)
+      code.push(line)
+      continue
+    }
+    if (/^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/.test(line)) {
+      close()
+      out.push('<hr>')
+      continue
+    }
+    if (/^\s*>/.test(line)) {
+      close()
+      const quoted: string[] = []
+      let j = i
+      while (j < lines.length && /^\s*>/.test(lines[j]!)) quoted.push(lines[j++]!.replace(/^\s*> ?/, ''))
+      i = j - 1
+      out.push(quote(quoted))
       continue
     }
     if (line.includes('|') && isSeparator(lines[i + 1])) {
@@ -120,13 +222,30 @@ function renderUncached(text: string): string {
       out.push(`<br>${inline(line.trim())}`)
     } else if (heading) {
       close()
-      out.push(`<p><strong>${inline(heading[1]!)}</strong></p>`)
+      const level = /^\s*(#{1,6})/.exec(line)![1]!.length
+      out.push(`<div class="mi-h mi-h${level}" role="heading" aria-level="${level}">${inline(heading[1]!)}</div>`)
     } else {
       close()
       out.push(`<p>${inline(line)}</p>`)
     }
   }
   close()
-  if (inCode) out.push('</pre>')
+  if (inCode) out.push(codeBlock(language, code))
   return out.join('')
+}
+
+const CALLOUTS: Record<string, string> = { NOTE: 'Note', TIP: 'Tip', IMPORTANT: 'Important', WARNING: 'Warning', CAUTION: 'Caution' }
+
+/** Citação; quando a primeira linha é `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` ou `[!CAUTION]`, vira um aviso com título. */
+function quote(lines: string[]): string {
+  const marker = /^\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*$/i.exec(lines[0] ?? '')
+  if (!marker) return `<blockquote>${renderUncached(lines.join('\n'))}</blockquote>`
+  const kind = marker[1]!.toUpperCase()
+  return `<div class="mi-callout mi-callout-${kind.toLowerCase()}"><div class="mi-callout-title">${CALLOUTS[kind]}</div>${renderUncached(lines.slice(1).join('\n'))}</div>`
+}
+
+/** Bloco de código com o nome da linguagem e o botão de copiar; o texto a copiar é o do próprio `<pre>`. */
+function codeBlock(language: string, lines: string[]): string {
+  const label = language ? escapeHtml(language) : 'text'
+  return `<div class="mi-code-block"><div class="mi-code-head"><span>${label}</span><button type="button" class="mi-code-copy" data-copy>Copy</button></div><pre><code>${highlightCode(language, lines)}</code></pre></div>`
 }

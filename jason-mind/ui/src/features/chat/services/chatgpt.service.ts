@@ -162,7 +162,7 @@ export const chatGptService = {
     const res = await httpClient.get<{ questions: string[] }>('ai/chatgpt/suggestions', {
       query: { model, agent: agent ?? undefined, refresh: refresh ? 'true' : undefined },
     })
-    return res.data?.questions ?? []
+    return (res.data?.questions ?? []).map((question) => question.replace(/`/g, ''))
   },
 
   async models(): Promise<ChatGptModel[]> {
