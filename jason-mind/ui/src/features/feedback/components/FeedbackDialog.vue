@@ -23,7 +23,7 @@ watch(
 </script>
 
 <template>
-  <div style="position: absolute; inset: 0; z-index: 40; background: rgba(6, 8, 12, 0.35)" @click="close" />
+  <div style="position: absolute; inset: 0; z-index: 40; background: var(--scrim)" @click="close" />
   <!-- as teclas digitadas aqui não são atalhos da tela de trás -->
   <div ref="dialog" role="dialog" :aria-label="TEXT.title" tabindex="-1" class="mi-dialog mi-feedback" @keydown.stop @keydown.esc="close">
     <div class="mi-ph"><h2 style="display: inline-flex; align-items: center; gap: var(--sp-4)"><Icon name="feedback" />{{ TEXT.title }}</h2><button type="button" class="mi-btn mi-icon" :title="TEXT.close" :aria-label="TEXT.close" style="margin-left: auto; border-color: transparent; color: var(--c-8a8f99)" @click="close"><Icon name="close" /></button></div>
@@ -206,9 +206,9 @@ watch(
   background: var(--sel-hover);
 }
 .mi-fbscale button[aria-pressed='true'] {
-  border-color: var(--c-4338ca, #4338ca);
-  background: var(--c-4338ca, #4338ca);
-  color: #fff;
+  border-color: var(--btn-primary-bg);
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-fg);
 }
 .mi-fbends {
   display: flex;

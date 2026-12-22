@@ -58,8 +58,8 @@ const MESSAGES = [
         <g v-for="a in AGENTS" :key="a.name" :transform="`translate(${a.x} ${a.y})`">
           <circle :r="RADIUS" :fill="agentColor(a.hue)" />
           <!-- o brilho da bolha -->
-          <path d="M -26 -6 A 27 27 0 0 1 8 -26 A 40 40 0 0 0 -26 -6 Z" fill="#fff" opacity="0.28" />
-          <circle cx="6" cy="10" r="16" fill="#fff" opacity="0.07" />
+          <path d="M -26 -6 A 27 27 0 0 1 8 -26 A 40 40 0 0 0 -26 -6 Z" fill="var(--orb-hi)" opacity="0.28" />
+          <circle cx="6" cy="10" r="16" fill="var(--orb-hi)" opacity="0.07" />
           <g :transform="`rotate(${a.gaze}) translate(13 0)`"><ellipse rx="6.5" ry="11" :fill="`hsl(${a.hue} 100% 98%)`" /></g>
           <circle v-if="a.goal" :r="RADIUS + 7" fill="none" stroke-width="2" stroke-dasharray="9 7" style="stroke: var(--c-b0306f)" />
           <text y="48" text-anchor="middle" style="fill: var(--c-1f2329); font-size: 12.5px">{{ a.name }}</text>

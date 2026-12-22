@@ -7,7 +7,7 @@ const props = defineProps<{ percent: number; title: string; label: string; expan
 const R = 7
 const C = 2 * Math.PI * R
 const offset = computed(() => C * (1 - Math.min(100, Math.max(0, props.percent)) / 100))
-const color = computed(() => (props.percent >= 90 ? '#e24b4a' : props.percent >= 75 ? '#ef9f27' : 'var(--c-8a8f99)'))
+const color = computed(() => (props.percent >= 90 ? 'var(--ring-bad)' : props.percent >= 75 ? 'var(--ring-warn)' : 'var(--c-8a8f99)'))
 </script>
 
 <template>

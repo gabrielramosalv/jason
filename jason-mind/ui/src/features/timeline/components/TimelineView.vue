@@ -163,7 +163,7 @@ const lockBtn = (on: boolean) => ({ flexShrink: 0, position: 'relative' as const
         <TransitionGroup tag="div" name="mi-tlc" style="position: relative; display: flex; align-items: flex-start" @before-leave="pinLeaving">
           <button v-for="c in cells" :key="c" type="button" class="mi-tlcell" :style="{ width: `${cell}px`, '--tl-delay': delayOf(c) }" :title="`Cycle ${c}`" :aria-label="`Select cycle ${c}`" :aria-pressed="c === current" @click="session.goToCycle(c)">
           <span class="mi-tlicons"><span v-for="p in PH" :key="p.key" :style="{ color: 'var(--tl-icon)', opacity: (phases.get(c) as Record<string, boolean> | undefined)?.[p.key] ? 1 : 0.18 }"><Icon :name="p.icon" /></span></span>
-          <span class="mi-tldot" :style="{ borderColor: c === current ? 'var(--c-4338ca)' : 'transparent' }"><span :style="{ background: isHit(c) ? '#e5b800' : c === current ? 'var(--c-4338ca)' : 'var(--tl-on)' }" /></span>
+          <span class="mi-tldot" :style="{ borderColor: c === current ? 'var(--c-4338ca)' : 'transparent' }"><span :style="{ background: isHit(c) ? 'var(--hit)' : c === current ? 'var(--c-4338ca)' : 'var(--tl-on)' }" /></span>
           <span class="mi-tlnum">{{ c }}</span>
           </button>
         </TransitionGroup>

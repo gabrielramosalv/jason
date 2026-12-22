@@ -507,7 +507,7 @@ const OLDER_MARGIN = 20
 const sprouts = shallowRef<Sprout[]>([])
 const rings = shallowRef<{ id: string; agent: string; start: number }[]>([])
 const flashes = shallowRef<{ id: string; agent: string; start: number; color: string }[]>([])
-const OUTCOME_COLORS: Record<string, string> = { goal_achieved: CONCEPT_COLORS.goal.fg, goal_failed: '#8a8f99', goal_dropped: '#8a8f99' }
+const OUTCOME_COLORS: Record<string, string> = { goal_achieved: CONCEPT_COLORS.goal.fg, goal_failed: 'var(--c-8a8f99)', goal_dropped: 'var(--c-8a8f99)' }
 
 /** Crença: aparece e some perto do agente. */
 const blips = shallowRef<{ id: string; agent: string; start: number; angle: number; distance: number; label: string; icon: IconName }[]>([])
@@ -818,7 +818,7 @@ const sensed = computed(() => {
     // a ondinha é da ação, já fora do agente: na saída ele não faz onda
     const rippled = age - ORB_OUT
     if (rippled >= 0 && rippled < RING) halos.push({ id: `${o.id}-out`, agent: o.agent, x: node.x + Math.cos(o.angle) * ORB_REACH, y: node.y + Math.sin(o.angle) * ORB_REACH, r: 5 + (1 - (1 - rippled / RING) ** 2) * 13, opacity: WAVE_OPACITY * 1.4 * (1 - rippled / RING) })
-    balls.push({ id: o.id, agent: o.agent, x: node.x + Math.cos(o.angle) * away, y: node.y + Math.sin(o.angle) * away, r: 5, icon: 'chip-action', label: short(o.content, 30), color: o.failed && back > 0 ? '#8a8f99' : CONCEPT_COLORS.action.fg, opacity: Math.max(0, Math.min(1, (away - RADIUS) / 20)) })
+    balls.push({ id: o.id, agent: o.agent, x: node.x + Math.cos(o.angle) * away, y: node.y + Math.sin(o.angle) * away, r: 5, icon: 'chip-action', label: short(o.content, 30), color: o.failed && back > 0 ? 'var(--c-8a8f99)' : CONCEPT_COLORS.action.fg, opacity: Math.max(0, Math.min(1, (away - RADIUS) / 20)) })
   }
   return still ? { balls, waves: [], halos: [] } : { balls, waves, halos }
 })
@@ -1302,7 +1302,7 @@ onBeforeUnmount(() => {
           </linearGradient>
           <path :d="l.d" pathLength="1" fill="none" :stroke="`url(#mi-trail-${l.id})`" :stroke-width="l.width" :stroke-dasharray="l.dash" :stroke-dashoffset="l.offset" />
         </g>
-        <circle v-for="h in sensed.halos" :key="h.id" class="mi-dim" :style="{ opacity: dim(h.agent) }" :cx="h.x" :cy="h.y" :r="h.r" fill="none" stroke="#fff" stroke-width="2" :stroke-opacity="h.opacity" />
+        <circle v-for="h in sensed.halos" :key="h.id" class="mi-dim" :style="{ opacity: dim(h.agent) }" :cx="h.x" :cy="h.y" :r="h.r" fill="none" stroke="var(--orb-hi)" stroke-width="2" :stroke-opacity="h.opacity" />
         <g v-for="b in flights.balls" :key="`${b.id}-label`" class="mi-dim" :style="{ opacity: dim(...b.ends) }">
           <text :x="b.x" :y="b.y + 21" text-anchor="middle" :style="{ fill: b.color, stroke: 'var(--bg-main)', strokeWidth: '4px', paintOrder: 'stroke', fontSize: '11.5px', pointerEvents: 'none' }" :opacity="b.opacity">{{ b.label }}</text>
         </g>
@@ -1323,7 +1323,7 @@ onBeforeUnmount(() => {
           <g class="mi-breathe" :style="{ animationDelay: `-${noise(n.name) * 4}s` }">
           <circle :r="RADIUS" :style="{ fill: n.color }" />
           <g clip-path="url(#mi-agent-clip)">
-            <circle v-for="w in [...flights.waves, ...sensed.waves].filter((wave) => wave.to === n.name)" :key="w.id" :cx="w.x" :cy="w.y" :r="w.r" fill="#fff" :fill-opacity="w.opacity" />
+            <circle v-for="w in [...flights.waves, ...sensed.waves].filter((wave) => wave.to === n.name)" :key="w.id" :cx="w.x" :cy="w.y" :r="w.r" fill="var(--orb-hi)" :fill-opacity="w.opacity" />
           </g>
           <g :transform="`rotate(${n.gaze}) translate(13 0)`">
             <g class="mi-lid" :class="{ 'mi-shut': dragging?.name === n.name }">
@@ -1514,7 +1514,7 @@ onBeforeUnmount(() => {
   color: var(--c-8a8f99);
 }
 .mi-caption.mi-active .mi-who {
-  color: #fff;
+  color: var(--c-1f2329);
 }
 .mi-caption > * {
   flex-shrink: 0;
@@ -1705,7 +1705,7 @@ onBeforeUnmount(() => {
   transition: background 0.3s ease;
 }
 .mi-live-on {
-  background: #e5484d;
+  background: var(--live);
 }
 .mi-goal {
   animation: mi-spin 8s linear infinite;

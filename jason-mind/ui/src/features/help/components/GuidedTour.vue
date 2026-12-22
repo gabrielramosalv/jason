@@ -107,7 +107,7 @@ onBeforeUnmount(() => {
     <div style="display: flex; align-items: center; gap: var(--sp-8)">
       <span style="flex: 1; font-size: 11.5px; color: var(--c-8a8f99); font-variant-numeric: tabular-nums">{{ index + 1 }} / {{ TOUR_STEPS.length }}</span>
       <button type="button" class="mi-btn" :style="{ opacity: index === 0 ? 0.4 : 1 }" @click="go(index - 1)">Back</button>
-      <button type="button" class="mi-btn" style="background: var(--accent); border-color: var(--accent); color: #fff" @click="go(index + 1)">{{ index === TOUR_STEPS.length - 1 ? 'Done' : 'Next' }}</button>
+      <button type="button" class="mi-btn" style="background: var(--btn-primary-bg); border-color: var(--btn-primary-bg); color: var(--btn-primary-fg)" @click="go(index + 1)">{{ index === TOUR_STEPS.length - 1 ? 'Done' : 'Next' }}</button>
     </div>
     </div>
   </div>

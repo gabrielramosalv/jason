@@ -52,7 +52,7 @@ function startDrag(e: PointerEvent) {
 </script>
 
 <template>
-  <div class="mi-zoombox" role="search" aria-label="Search cycles" style="position: absolute; z-index: 6; opacity: 1; gap: var(--sp-4); padding: var(--sp-4) var(--sp-4) var(--sp-4) var(--sp-12)" :style="{ left: `${pos.x}px`, top: `${pos.y}px`, boxShadow: pos.dragging ? '0 8px 24px rgba(0,0,0,.3)' : '0 2px 10px rgba(0,0,0,.1)' }" @pointerdown="startDrag">
+  <div class="mi-zoombox" role="search" aria-label="Search cycles" style="position: absolute; z-index: 6; opacity: 1; gap: var(--sp-4); padding: var(--sp-4) var(--sp-4) var(--sp-4) var(--sp-12)" :style="{ left: `${pos.x}px`, top: `${pos.y}px`, boxShadow: pos.dragging ? 'var(--shadow-lg)' : 'var(--shadow-sm)' }" @pointerdown="startDrag">
     <Icon name="search-small" />
     <span v-if="mode === 'deed'" class="mi-bchip" :title="query" aria-label="Searched deed" :style="{ flex: '0 1 auto', minWidth: 0, maxWidth: '520px', margin: '0 var(--sp-4)', display: 'inline-flex', alignItems: 'center', gap: 'var(--sp-4)', background: CONCEPT_COLORS.action.bg, color: CONCEPT_COLORS.action.fg, whiteSpace: 'normal', overflowWrap: 'anywhere' }"><Icon name="chip-action" /><span style="min-width: 0">{{ query }}</span></span>
     <template v-else>

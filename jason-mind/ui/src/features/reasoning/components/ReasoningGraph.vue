@@ -300,7 +300,7 @@ const edges = computed<Edge[]>(() =>
       data: { badge: e.badge, index: e.index, count: e.count, mode, lane: lanes.value.get(`${e.source}>${e.target}`)?.lane ?? 0, side: lanes.value.get(`${e.source}>${e.target}`)?.side ?? 'right', flow, open: e.badge ? () => emit('lifecycleAt', e.badge!.at) : undefined },
       class: `mi-gedge-${e.role}${flow ? ` mi-gflow-${flow}` : ''}`,
       selectable: false,
-      markerEnd: { type: MarkerType.ArrowClosed, color: '#9aa1ae', width: 14, height: 14 },
+      markerEnd: { type: MarkerType.ArrowClosed, color: 'var(--g-edge)', width: 14, height: 14 },
     }
   }),
 )

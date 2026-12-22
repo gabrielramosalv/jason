@@ -291,12 +291,22 @@ const needsSignIn = computed(() => (chat.chatgpt !== null || chat.chatgptError !
 </template>
 
 <style scoped>
-.mi-chat { position: relative; box-sizing: border-box; flex: 1 1 0; min-height: 0; min-width: 0; display: flex; flex-direction: column; font-size: 12.5px; color: var(--c-1f2329); }
-.mi-chat-sub { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--c-8a8f99); font-size: 11.5px; }
-/* Popover de configuração, preso ao canto do painel. */
-.mi-chat-settings { top: 40px; right: var(--sp-8); width: min(280px, calc(100% - 16px)); gap: var(--sp-8); padding: var(--sp-12); }
-.mi-chat-settings label { display: flex; flex-direction: column; gap: var(--sp-4); font-size: 11.5px; color: var(--c-5b5f6b); }
-.mi-chat-settings input { font: inherit; color: inherit; background: transparent; border: 1px solid var(--c-e1e3e8, #e1e3e8); border-radius: 6px; padding: var(--sp-4) var(--sp-8); }
+.mi-chat-load { color: var(--btn-primary-bg); }
+.mi-chat-head { flex: none; display: flex; align-items: center; gap: var(--sp-8); padding: var(--sp-4); border-bottom: 1px solid var(--bd-card); }
+.mi-chat-title { flex: 1; min-width: 0; margin: 0; font-size: calc(12.5px * var(--font-scale, 1)); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mi-chat-suggestions { display: flex; flex-direction: column; gap: var(--sp-4); margin-bottom: var(--sp-8); }
+.mi-chat-suggestions-head { display: flex; align-items: center; justify-content: space-between; font-size: calc(11.5px * var(--font-scale, 1)); color: var(--c-8a8f99); }
+.mi-chat-suggestions-wait { display: flex; align-items: center; gap: var(--sp-8); margin: 0; padding: var(--sp-8) var(--sp-12); font-size: calc(11.5px * var(--font-scale, 1)); color: var(--c-8a8f99); }
+.mi-chat-convs { display: flex; flex-direction: column; gap: var(--sp-8); }
+.mi-chat-convs ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border: 1px solid var(--bd-card); border-radius: 8px; overflow: hidden; }
+.mi-chat-convs li { display: flex; align-items: center; padding: 0 var(--sp-8); }
+.mi-chat-convs li + li { border-top: 1px solid var(--bd-card); }
+.mi-chat-convs li:hover { background: var(--sel-hover); }
+.mi-chat-conv { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: var(--sp-8); padding: var(--sp-8) 0; border: none; background: transparent; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.mi-chat-conv-title { flex: 1; min-width: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mi-chat-conv-meta { flex: none; display: inline-flex; align-items: center; gap: var(--sp-4); white-space: nowrap; font-size: calc(10.5px * var(--font-scale, 1)); color: var(--c-8a8f99); }
+.mi-chat { position: relative; box-sizing: border-box; flex: 1 1 0; min-height: 0; min-width: 0; display: flex; flex-direction: column; font-size: calc(12.5px * var(--font-scale, 1)); color: var(--c-1f2329); }
+.mi-chat-sub { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--c-8a8f99); font-size: calc(11.5px * var(--font-scale, 1)); }
 .mi-chat-list { flex: 1 1 0; min-height: 0; overflow-y: auto; padding: var(--sp-12); display: flex; flex-direction: column; gap: var(--sp-12); }
 .mi-chat-empty { display: flex; flex-direction: column; gap: var(--sp-8); color: var(--c-5b5f6b); }
 .mi-chat-suggest { height: auto; min-height: 28px; padding: var(--sp-8) var(--sp-12); text-align: left; white-space: normal; justify-content: flex-start; }
@@ -305,15 +315,18 @@ const needsSignIn = computed(() => (chat.chatgpt !== null || chat.chatgptError !
 .mi-chat-user { align-self: flex-end; }
 .mi-chat-user .mi-chat-text { background: var(--sel-bg); }
 .mi-chat-assistant .mi-chat-text { background: var(--bg-card, #eceef2); }
-.mi-chat-failed .mi-chat-text { border: 1px solid #d9534f; }
+.mi-chat-manage { align-self: flex-start; margin: var(--sp-8) 0 0; text-decoration: none; }
+.mi-chat-plan { margin: var(--sp-8) 0 0; text-align: center; font-size: calc(10.5px * var(--font-scale, 1)); color: var(--c-8a8f99); }
+.mi-chat-plan a { color: inherit; text-decoration: underline; }
+.mi-chat-failed .mi-chat-text { border: 1px solid var(--c-b42318); }
 .mi-chat-text { white-space: pre-wrap; word-break: break-word; line-height: 1.45; padding: var(--sp-8) var(--sp-12); border-radius: 8px; }
 .mi-chat-meta { font-size: 10.5px; color: var(--c-8a8f99); padding: 0 var(--sp-4); }
 .mi-chat-tool { font-size: 11px; color: var(--c-8a8f99); padding: 0 var(--sp-4); }
 .mi-chat-caret { opacity: 0.6; }
-.mi-chat-error { color: #d9534f; font-size: 11px; margin: 0 0 var(--sp-4); }
-.mi-chat-composer-wrap { padding: 0 var(--sp-12) var(--sp-8); }
+.mi-chat-error { color: var(--c-b42318); font-size: calc(11px * var(--font-scale, 1)); margin: 0 0 var(--sp-4); }
+.mi-chat-composer-wrap { padding: 0 var(--sp-12) var(--sp-12); }
 /* Caixa no estilo do Claude: cantos bem arredondados, respiro grande, texto em cima e ações embaixo. */
-.mi-chat-composer { display: flex; flex-direction: column; gap: var(--sp-8); padding: var(--sp-12); border: 1px solid var(--c-e1e3e8, #e1e3e8); border-radius: 10px; background: var(--bg-card, #fff); }
+.mi-chat-composer { display: flex; flex-direction: column; gap: var(--sp-8); padding: var(--sp-8); border: 1px solid var(--bd-ctl); border-radius: 10px; background: var(--bg-card, #fff); }
 .mi-chat-composer textarea:hover, .mi-chat-composer textarea:focus { background: transparent; box-shadow: none; outline: none; }
 .mi-chat-composer textarea { width: 100%; box-sizing: border-box; min-height: 44px; max-height: 180px; resize: none; border: none; outline: none; background: transparent; font: inherit; font-size: 13.5px; line-height: 1.5; color: inherit; padding: 0; }
 .mi-chat-chips { display: flex; flex-wrap: wrap; gap: var(--sp-4); }

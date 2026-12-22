@@ -37,7 +37,7 @@ const liveOld = computed(() => (s.settings.value?.liveBeyondHorizon ?? []).filte
 </script>
 
 <template>
-  <div style="position: absolute; inset: 0; z-index: 40; background: rgba(6, 8, 12, 0.35)" @click="ui.popover = null" />
+  <div style="position: absolute; inset: 0; z-index: 40; background: var(--scrim)" @click="ui.popover = null" />
   <div role="dialog" aria-label="Settings" class="mi-dialog mi-settings mi-settings-lg mi-settings-nav">
     <div class="mi-ph"><h2 style="display: inline-flex; align-items: center; gap: var(--sp-4)"><Icon name="settings" />Settings</h2><button type="button" class="mi-btn mi-icon" title="Close" aria-label="Close" style="margin-left: auto; border-color: transparent; color: var(--c-8a8f99)" @click="ui.popover = null"><Icon name="close" /></button></div>
     <div class="mi-setframe">
