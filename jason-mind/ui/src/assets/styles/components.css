@@ -344,7 +344,7 @@ button:focus-visible{outline:2px solid var(--c-4338ca,#4338ca);outline-offset:2p
 .mi-body-scroll:has(> .mi-empty-c){position:relative;flex:1 1 auto}
 select.mi-numin{appearance:none;-webkit-appearance:none;padding-right:var(--sp-24);cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 10 10' fill='none' stroke='%238a8f99' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 3.75 5 6.75 8 3.75'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right var(--sp-8) center;background-size:10px 10px}
 select.mi-numin:hover,select.mi-numin:focus-visible{background-color:var(--sel-hover)}
-.mi-root.mi-reduce *:not(.mi-spinner),.mi-root.mi-reduce *::before,.mi-root.mi-reduce *::after{animation:none !important;transition:none !important}
+.mi-root.mi-reduce *,.mi-root.mi-reduce *::before,.mi-root.mi-reduce *::after{animation:none !important;transition:none !important}
 .mi-setframe{display:flex;flex:1 1 auto;min-height:0}
 .mi-setnav{flex:0 0 176px;box-sizing:border-box;display:flex;flex-direction:column;gap:var(--sp-4);margin:0 0 var(--sp-4) var(--sp-4);padding:var(--sp-4);background:var(--bg-code);border-radius:10px;overflow-y:auto}
 .mi-setnav button{display:flex;align-items:center;gap:var(--sp-8);height:28px;padding:0 var(--sp-8);border:none;border-radius:6px;background:transparent;color:var(--c-8a8f99,#8a8f99);font:inherit;font-size: calc(12.8px * var(--font-scale, 1));text-align:left;cursor:pointer}

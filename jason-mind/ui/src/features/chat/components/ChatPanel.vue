@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import Spinner from '@/shared/ui/Spinner.vue'
+import { CHATGPT_USAGE_URL } from '../services/chatgpt.service'
+import JsonCode from './JsonCode.vue'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { Button, Icon, IconButton, RingButton } from '@/shared/ui'
 import { agentDot } from '@/features/agents/domain/agent-status'
@@ -182,9 +185,9 @@ const needsSignIn = computed(() => (chat.chatgpt !== null || chat.chatgptError !
     <div ref="scroller" class="mi-chat-list">
       <div v-if="needsSignIn" class="mi-chat-empty mi-chat-choose">
         <img v-if="!logoFailed" :src="logoSrc" alt="ChatGPT" width="40" height="40" class="mi-chat-logo" referrerpolicy="no-referrer" @error="logoFailed = true" />
-        <p v-if="chat.chatgpt && !chat.chatgpt.storageAvailable" class="mi-chat-error">This machine cannot protect the credentials, so sign-in is disabled.</p>
-        <Button variant="primary" class="mi-chat-signin-btn" :disabled="waiting || (!!chat.chatgpt && !chat.chatgpt.storageAvailable)" @click="connectChatGpt()">
-          <span v-if="waiting" class="mi-chat-spinner" aria-hidden="true" />{{ waiting ? 'Waiting for the browser…' : 'Continue with ChatGPT' }}
+        <p v-if="ai.chatgpt && !ai.chatgpt.storageAvailable" class="mi-chat-error">This machine cannot protect the credentials, so sign-in is disabled.</p>
+        <Button variant="primary" class="mi-chat-signin-btn" :loading="waiting ? true : undefined" :disabled="!!ai.chatgpt && !ai.chatgpt.storageAvailable" @click="connectChatGpt()">
+          {{ waiting ? 'Waiting for the browser…' : 'Continue with ChatGPT' }}
         </Button>
         <div v-if="waiting" class="mi-chat-signin-row">
           <Button class="mi-chat-signin-btn" @click="connectChatGpt()">Open the sign-in page again</Button>
@@ -199,16 +202,47 @@ const needsSignIn = computed(() => (chat.chatgpt !== null || chat.chatgptError !
         <p v-else>Ask about the system. Each question carries a summary of every agent, and the model queries the Mind API for the details.</p>
         <Button v-for="s in suggestions" :key="s" class="mi-chat-suggest" :disabled="chat.busy" @click="submit(s)">{{ s }}</Button>
       </div>
-      <div v-for="(t, i) in needsSignIn ? [] : chat.turns" :key="i" class="mi-chat-turn" :class="[`mi-chat-${t.role}`, { 'mi-chat-failed': t.error }]">
-        <div v-for="(c, k) in t.tools ?? []" :key="`tool-${k}`" class="mi-chat-tool">Queried {{ toolLabel(c) }}</div>
-        <div v-if="t.role === 'assistant' && !t.error && t.content" class="mi-chat-text mi-md" v-html="renderMarkdown(t.content)" />
-        <ThinkingIndicator v-else-if="t.role === 'assistant' && !t.content && chat.busy && i === chat.turns.length - 1" :slow="slow" />
-        <div v-else class="mi-chat-text">{{ t.content }}</div>
+      <div v-for="(t, i) in needsSignIn || chat.view === 'list' ? [] : chat.turns" :key="i" class="mi-chat-turn" :class="[`mi-chat-${t.role}`, { 'mi-chat-failed': t.error }]">
+        <section v-if="t.tools?.length" class="mi-chat-tools" aria-label="Mind API queries">
+          <ul>
+            <li v-for="(u, k) in t.tools" :key="`tool-${k}`" :class="{ 'mi-chat-tool-failed': u.status === 'failed' }">
+              <button type="button" class="mi-chat-tool-row" :aria-expanded="openTools.has(`${i}-${k}`)" @click="toggleTool(`${i}-${k}`)">
+                <span class="mi-chat-tool-state">
+                  <Spinner v-if="u.status === 'running'" :size="12" class="mi-chat-load" />
+                  <Icon v-else-if="u.status === 'failed'" name="close" :size="12" />
+                </span>
+                <span class="mi-chat-tool-text"><code>{{ u.name }}</code> {{ toolSubject(u.name, u.arguments) }}<em v-if="u.status === 'failed'"> · failed</em></span>
+                <Icon name="chevron-down" :size="12" class="mi-chat-tool-chev" :class="{ 'mi-chat-tool-open': openTools.has(`${i}-${k}`) }" />
+              </button>
+              <div v-if="openTools.has(`${i}-${k}`)" class="mi-chat-tool-detail">
+                <p>Parameters</p>
+                <JsonCode :text="prettyJson(u.arguments)" />
+                <p>Result</p>
+                <pre v-if="u.status === 'running'">Running…</pre>
+                <div v-else-if="u.output && !isJson(u.output)" class="mi-chat-tool-md mi-md" v-html="renderMarkdown(u.output)" />
+                <JsonCode v-else-if="u.output" :text="prettyJson(u.output)" />
+                <pre v-else>{{ u.error ?? 'No result.' }}</pre>
+              </div>
+            </li>
+          </ul>
+        </section>
+        <div v-if="t.role === 'assistant' && !t.error && t.content" class="mi-chat-text mi-md" @click="onAnswerClick" @keydown="onAnswerClick" v-html="renderMarkdown(t.content)" />
+        <div v-else-if="!(t.role === 'assistant' && chat.busy && isLast(i) && t.phase !== 'writing')" class="mi-chat-text">{{ t.content }}</div>
+        <ThinkingIndicator v-if="t.role === 'assistant' && chat.busy && isLast(i) && t.phase && t.phase !== 'writing'" :phase="t.phase" :subject="runningSubject(t)" />
+        <a v-if="t.limit" class="mi-btn primary mi-chat-manage" :href="CHATGPT_USAGE_URL" target="_blank" rel="noopener noreferrer">Manage usage</a>
         <div v-if="t.stats" class="mi-chat-meta">{{ t.agents?.join(', ') }} · {{ (t.stats.totalMs / 1000).toFixed(1) }} s · {{ t.stats.promptEvalCount }} + {{ t.stats.evalCount }} tokens</div>
       </div>
     </div>
 
-    <div v-if="chat.chatgpt?.connected" class="mi-chat-composer-wrap">
+    <div v-if="ai.chatgpt?.connected" class="mi-chat-composer-wrap">
+      <div v-if="chat.view === 'list' && !chat.busy" class="mi-chat-suggestions" aria-label="Suggested questions">
+        <div class="mi-chat-suggestions-head">
+          <span>Suggestions</span>
+          <IconButton icon="reload" label="Suggest other questions" muted :disabled="chat.suggestionsLoading" @click="chat.loadSuggestions(followed, true)" />
+        </div>
+        <p v-if="chat.suggestionsLoading" class="mi-chat-suggestions-wait"><Spinner :size="12" class="mi-chat-load" />Writing questions about this system…</p>
+        <template v-else><Button v-for="s in shownSuggestions" :key="s" class="mi-chat-suggest" @click="submit(s)">{{ s }}</Button></template>
+      </div>
       <p v-if="notice" class="mi-chat-error">{{ notice }}</p>
       <div class="mi-chat-composer">
         <textarea ref="field" v-model="draft" rows="2" :placeholder="scoped ? `Ask about ${scoped.name}…` : 'Ask about the agents…'" @input="grow" @keydown="onKey" />
@@ -339,10 +373,7 @@ const needsSignIn = computed(() => (chat.chatgpt !== null || chat.chatgptError !
 .mi-chat-model { border-color: transparent; color: var(--c-8a8f99); }
 .mi-chat-logo { width: 40px; height: 40px; margin-bottom: var(--sp-4); }
 .mi-chat-signin-row { display: flex; align-items: center; gap: var(--sp-8); }
-.mi-chat-plan-note { max-width: 280px; font-size: 11px; line-height: 1.45; text-align: center; }
-.mi-chat-spinner { width: 10px; height: 10px; border: 1.5px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: mi-chat-spin 0.9s linear infinite; }
-@keyframes mi-chat-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .mi-chat-spinner { animation: none; } }
+.mi-chat-plan-note { max-width: 280px; font-size: calc(11px * var(--font-scale, 1)); line-height: 1.45; text-align: center; }
 .mi-chat-signin-btn { width: fit-content; align-self: flex-start; }
 .mi-chat-choose { flex: 1; align-items: center; justify-content: center; text-align: center; }
 .mi-chat-choose .mi-chat-signin-btn { align-self: center; }
