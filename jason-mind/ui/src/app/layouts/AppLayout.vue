@@ -33,7 +33,7 @@ const VIEWS: { key: View; icon: IconName; label: string }[] = [
   { key: 'cycle', icon: 'agents', label: 'Agent view' },
   { key: 'timeline', icon: 'timeline-off', label: 'Timeline view' },
 ]
-const view = computed<View | null>(() => (session.overview ? null : session.allAgents ? 'agents' : layout.view))
+const view = computed<View | null>(() => (session.allAgents ? 'agents' : layout.view))
 /** Sob o ponteiro, o botão da visão aberta mostra o ícone da barra, que o clique esconde ou mostra. */
 const hovered = ref<View | null>(null)
 /** Troca de visão, com a barra de agentes como a pessoa a deixou; clicar na visão já aberta a esconde ou mostra. */
@@ -75,15 +75,15 @@ usePolling(() => session.refreshMas(), 1000)
         />
         <IconButton icon="feedback" label="Feedback" :pressed="ui.popover === 'feedback'" style="margin-top: auto" @click="ui.popover = ui.popover === 'feedback' ? null : 'feedback'" />
       </aside>
-      <AgentSidebar v-if="layout.agentsOpen || session.overview" />
+      <AgentSidebar v-if="layout.agentsOpen" />
       <main class="mi-agent" style="flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; overflow: hidden; background: var(--bg-main)">
-        <div v-if="!session.overview && !session.allAgents" class="mi-bar">
+        <div v-if="!session.allAgents" class="mi-bar">
           <AgentSwitcher />
           <CycleControls />
         </div>
         <div class="mi-below" style="flex: 1 1 0; min-height: 0; min-width: 0; display: flex">
           <RouterView />
-          <PanelRail v-if="!session.overview && !session.allAgents" />
+          <PanelRail v-if="!session.allAgents" />
         </div>
       </main>
       <SettingsPopover v-if="ui.popover === 'settings'" />

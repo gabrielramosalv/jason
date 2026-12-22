@@ -18,7 +18,6 @@ export const useSessionStore = defineStore('session', () => {
   const masError = ref<string | null>(null)
   const selectedAgent = ref<string | null>(null)
   /** Visão geral: só o Console, com todos os agentes. */
-  const overview = ref(false)
   /** Módulo "All agents": a visão do MAS inteiro, a inicial; a seta do agente aberto volta para ela. */
   const allAgents = ref(true)
   /** Agente em foco no "All agents", escolhido no canvas ou na barra de agentes. */
@@ -74,12 +73,10 @@ export const useSessionStore = defineStore('session', () => {
 
   /** Abre um agente (a ação do usuário): sai da visão geral e mostra o layout do agente. */
   function openAgent(name: string) {
-    overview.value = false
     allAgents.value = false
     selectAgent(name)
   }
   function openAllAgents() {
-    overview.value = false
     allAgents.value = true
   }
   function selectAgent(name: string | null) {
@@ -110,5 +107,5 @@ export const useSessionStore = defineStore('session', () => {
     goToCycle(base + delta)
   }
 
-  return { mas, masError, agents, selected, selectedAgent, overview, allAgents, focused, toggleFocus, sidePanels, agentWindows, hideWindow, toggleWindow, activateWindow, cycle, shown, isLive, refreshMas, openAgent, openAllAgents, selectAgent, goToCycle, goLive, step }
+  return { arrival, openAgentAt, mas, masError, agents, selected, selectedAgent, allAgents, focused, toggleFocus, sidePanels, agentWindows, hideWindow, toggleWindow, activateWindow, cycle, shown, isLive, refreshMas, openAgent, openAllAgents, selectAgent, goToCycle, goLive, step }
 })

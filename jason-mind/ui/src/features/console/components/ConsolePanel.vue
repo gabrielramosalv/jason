@@ -20,11 +20,11 @@ const filters = usePanelFiltersStore()
 const { selectedAgent, isLive, shown } = storeToRefs(session)
 
 const scroller = ref<HTMLElement | null>(null)
-const agents = computed(() => (filters.console.agents.length ? filters.console.agents : session.overview || props.everyone ? session.agents.map((a) => a.name) : selectedAgent.value ? [selectedAgent.value] : []))
+const agents = computed(() => (filters.console.agents.length ? filters.console.agents : props.everyone ? session.agents.map((a) => a.name) : selectedAgent.value ? [selectedAgent.value] : []))
 const showAgent = computed(() => agents.value.length > 1)
-const until = computed(() => (session.overview || props.everyone ? null : (shown.value?.sequenceEnd ?? null)))
-const live = computed(() => session.overview || props.everyone || isLive.value)
-const enabled = computed(() => (props.everyone ? true : session.allAgents ? !!session.sidePanels.console || dock.shown.has('console') : layout.visible.console || session.overview))
+const until = computed(() => (props.everyone ? null : (shown.value?.sequenceEnd ?? null)))
+const live = computed(() => props.everyone || isLive.value)
+const enabled = computed(() => (props.everyone ? true : session.allAgents ? !!session.sidePanels.console || dock.shown.has('console') : layout.visible.console))
 
 const { lines, error, loading, behind, hasOlder, gaps, fillGap, loadOlder } = useConsole({ agents, until, live, enabled })
 
@@ -37,7 +37,7 @@ const { atBottom, pending, onScroll, toBottom } = useStickyScroll(scroller, comp
 
 /** O chip de ciclo leva ao ciclo da linha no agente dela, com o Reasoning à vista. */
 function goTo(agent: string, cycle: number) {
-  if (session.overview || agent !== session.selectedAgent) session.openAgent(agent)
+  if (agent !== session.selectedAgent) session.openAgent(agent)
   session.goToCycle(cycle)
   layout.show('reason')
   layout.activate('reason')

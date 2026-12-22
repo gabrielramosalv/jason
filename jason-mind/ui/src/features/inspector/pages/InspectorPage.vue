@@ -66,7 +66,7 @@ function resizeDock(e: PointerEvent) {
 </script>
 
 <template>
-  <aside v-if="!session.overview && !session.allAgents" class="mi-rail mi-rail-l" aria-label="Timeline tools" data-tour="tools">
+  <aside v-if="!session.allAgents" class="mi-rail mi-rail-l" aria-label="Timeline tools" data-tour="tools">
     <IconButton icon="search-cycles" strong label="Search cycles" :dot="novelty.isNew('search')" :pressed="ui.searchOpen" :selected="ui.searchOpen" @click="novelty.markSeen('search'); ui.searchOpen = !ui.searchOpen" />
     <IconButton icon="relevant-cycles" strong :label="ui.relevantOnly ? 'Show all cycles' : 'Show only relevant cycles'" :dot="novelty.isNew('relevant')" :pressed="ui.relevantOnly" :selected="ui.relevantOnly" @click="novelty.markSeen('relevant'); ui.relevantOnly = !ui.relevantOnly" />
   </aside>
@@ -74,18 +74,6 @@ function resizeDock(e: PointerEvent) {
     <SearchBox v-if="ui.searchOpen && !session.allAgents" @close="ui.searchOpen = false" />
     <p v-if="!session.selectedAgent" class="mi-emptybig" style="margin: auto">Waiting for the first agent of the MAS…</p>
     <AllAgentsView v-else-if="session.allAgents" />
-    <div v-else-if="session.overview" class="mi-grid">
-      <div class="mi-dockin">
-      <section class="mi-panel mi-card mi-dock" data-k="console" aria-label="Console" style="position: absolute; left: 2px; top: 2px; width: calc(100% - 4px); height: calc(100% - 4px)">
-        <div class="mi-ph">
-          <span style="color: var(--c-1f2329, #1c2024); display: inline-grid; margin-left: var(--sp-8)"><Icon name="console" /></span>
-          <h2>Console</h2>
-          <span style="margin-left: auto; display: inline-flex; align-items: center; gap: var(--sp-4)"><ConsoleActions /></span>
-        </div>
-        <ConsolePanel />
-      </section>
-      </div>
-    </div>
     <template v-else>
       <template v-if="timeline">
         <div style="position: relative; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column">
@@ -150,7 +138,7 @@ function resizeDock(e: PointerEvent) {
       </DockHost>
     </template>
   </div>
-  <ChatSideColumn v-if="timeline && layout.chatSide && !session.overview && !session.allAgents" />
+  <ChatSideColumn v-if="timeline && layout.chatSide && !session.allAgents" />
 </template>
 
 <style scoped>

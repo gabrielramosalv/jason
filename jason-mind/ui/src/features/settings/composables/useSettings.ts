@@ -13,7 +13,7 @@ const MIB = 1024 * 1024
 
 /**
  * Settings do inspetor: retenção do MAS e por agente, orçamento de memória, poda manual e o monitoramento leve
- * (métricas só enquanto a tela de Settings está aberta, D-022). As escritas mandam JSON e tratam 403 e 415 [D-155].
+ * (as métricas vêm do store de métricas, que o botão do cabeçalho lê a cada 5 s, D-022). As escritas mandam JSON e tratam 403 e 415 [D-155].
  */
 export function useSettings() {
   const session = useSessionStore()

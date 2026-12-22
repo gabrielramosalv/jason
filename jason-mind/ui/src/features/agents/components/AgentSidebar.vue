@@ -34,7 +34,7 @@ function startResize(e: PointerEvent) {
         :key="a.name"
         type="button"
         class="mi-row"
-        :style="{ ...((session.allAgents ? a.name === session.focused : !session.overview && a.name === selectedAgent) ? { background: 'var(--sel-bg)' } : {}), flexDirection: 'column', alignItems: 'stretch', justifyContent: 'center', height: '28px', flex: '0 0 auto', gap: 'var(--sp-4)', padding: '0 var(--sp-12)' }"
+        :style="{ ...((session.allAgents ? a.name === session.focused : a.name === selectedAgent) ? { background: 'var(--sel-bg)' } : {}), flexDirection: 'column', alignItems: 'stretch', justifyContent: 'center', height: '28px', flex: '0 0 auto', gap: 'var(--sp-4)', padding: '0 var(--sp-12)' }"
         @click="session.allAgents ? session.toggleFocus(a.name) : session.openAgent(a.name)"
       >
         <span style="display: flex; align-items: center; gap: var(--sp-8)">
