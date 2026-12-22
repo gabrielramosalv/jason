@@ -7,6 +7,7 @@ import jason.mind.api.core.ports.in.chatgpt.ChatGptStream;
 import jason.mind.api.core.ports.in.chatgpt.ConnectChatGptIn;
 import jason.mind.api.core.ports.in.chatgpt.DeleteChatConversationPort;
 import jason.mind.api.core.ports.in.chatgpt.FindChatConversationPort;
+import jason.mind.api.core.ports.in.chatgpt.FindChatGptUsagePort;
 import jason.mind.api.core.ports.in.chatgpt.GenerateChatSuggestionsIn;
 import jason.mind.api.core.ports.in.chatgpt.GenerateChatSuggestionsPort;
 import jason.mind.api.core.ports.in.chatgpt.ListChatConversationsPort;
@@ -52,6 +53,8 @@ public class ChatGptController {
 
     private final FindChatGptStatusPort status;
 
+    private final FindChatGptUsagePort usage;
+
     private final ListChatGptModelsPort models;
 
     private final StreamChatGptResponsePort responses;
@@ -84,6 +87,11 @@ public class ChatGptController {
     @Mapping("/status")
     public Response status() {
         return WebExchange.handle("chatgptStatus", () -> guarded(() -> Responses.ok(this.status.execute())));
+    }
+
+    @Mapping("/usage")
+    public Response usage() {
+        return WebExchange.handle("chatgptUsage", () -> guarded(() -> Responses.ok(this.usage.execute())));
     }
 
     @Mapping("/models")

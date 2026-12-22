@@ -7,7 +7,9 @@ import jason.mind.api.core.application.chatgpt.ConnectChatGptUseCase;
 import jason.mind.api.core.application.chatgpt.DeleteChatConversationUseCase;
 import jason.mind.api.core.application.chatgpt.DisconnectChatGptUseCase;
 import jason.mind.api.core.application.chatgpt.FindChatConversationUseCase;
+import jason.mind.api.core.application.chatgpt.FindChatGptUsageUseCase;
 import jason.mind.api.core.application.chatgpt.GenerateChatSuggestionsUseCase;
+import jason.mind.api.core.application.chatgpt.MeteredChatGptApi;
 import jason.mind.api.core.application.chatgpt.GenerateChatTitleUseCase;
 import jason.mind.api.core.application.chatgpt.ListChatConversationsUseCase;
 import jason.mind.api.core.application.chatgpt.FindChatGptStatusUseCase;
@@ -19,8 +21,10 @@ import jason.mind.api.core.ports.out.chat.ChatToolsPort;
 import jason.mind.api.infrastructure.adapters.out.chat.MindApiToolsAdapter;
 import jason.mind.api.infrastructure.adapters.out.chat.ChatConversationMemoryAdapter;
 import jason.mind.api.infrastructure.adapters.out.chat.ChatSuggestionsMemoryAdapter;
+import jason.mind.api.infrastructure.adapters.out.chatgpt.ChatGptUsageFileAdapter;
 import jason.mind.api.infrastructure.adapters.out.chat.ClasspathChatHarnessAdapter;
 import jason.mind.api.core.ports.out.chatgpt.ChatGptApiPort;
+import jason.mind.api.core.ports.out.chatgpt.ChatGptUsagePort;
 import jason.mind.api.core.ports.out.chatgpt.ChatGptAuthPort;
 import jason.mind.api.core.ports.out.chatgpt.ChatGptCredentialStorePort;
 import jason.mind.api.core.ports.out.chatgpt.ChatGptPendingSignInPort;
@@ -171,7 +175,8 @@ public record MindApiModule(List<Object> controllers, JasonCaptureRegistry captu
 
         ChatGptCredentialStorePort chatGptStore = new ProtectedFileCredentialStoreAdapter();
         ChatGptAuthPort chatGptAuth = new OpenAiAuthAdapter(clock);
-        ChatGptApiPort chatGptApi = new OpenAiApiAdapter();
+        ChatGptUsagePort chatGptUsage = new ChatGptUsageFileAdapter();
+        ChatGptApiPort chatGptApi = new MeteredChatGptApi(new OpenAiApiAdapter(), chatGptUsage, clock);
         ChatGptPendingSignInPort chatGptPending = new PendingSignInMemoryAdapter(clock);
         ChatGptSessionService chatGptSession = new ChatGptSessionService(chatGptStore, chatGptAuth, clock);
         FindChatGptStatusUseCase chatGptStatus = new FindChatGptStatusUseCase(chatGptStore, chatGptPending, clock);
@@ -206,6 +211,7 @@ public record MindApiModule(List<Object> controllers, JasonCaptureRegistry captu
                 new AgentSettingsController(new UpdateAgentSettingsUseCase(settings, historyQuery)),
                 new ChatGptController(new ConnectChatGptUseCase(chatGptStore, chatGptAuth, chatGptPending,
                         new SecretGeneratorAdapter(), new BrowserLauncherAdapter(), clock), chatGptStatus,
+                        new FindChatGptUsageUseCase(chatGptUsage, clock),
                         new ListChatGptModelsUseCase(chatGptSession, chatGptApi),
                         new StreamChatGptResponseUseCase(chatGptSession, chatGptApi, chatContext,
                                 harness, new ChatPromptDomainService(), chatConversations, chatTools,
