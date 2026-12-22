@@ -66,6 +66,16 @@ public class ClasspathChatHarnessAdapter implements ChatHarnessPort {
     }
 
     @Override
+    public String titleInstructions() {
+        return this.resource("title.md").strip();
+    }
+
+    @Override
+    public String suggestionInstructions() {
+        return this.resource("suggestions.md").strip();
+    }
+
+    @Override
     public List<HarnessPart> parts() {
         List<HarnessPart> read = this.parts;
         if (read == null) {

@@ -1,9 +1,15 @@
 package jason.mind.api.infrastructure.adapters.in.web.chatgpt;
 
+import jason.mind.api.core.application.chatgpt.ChatConversationNotFoundException;
 import jason.mind.api.core.application.chatgpt.ChatGptNotConnectedException;
 import jason.mind.api.core.ports.in.chatgpt.CancelChatGptSignInPort;
 import jason.mind.api.core.ports.in.chatgpt.ChatGptStream;
 import jason.mind.api.core.ports.in.chatgpt.ConnectChatGptIn;
+import jason.mind.api.core.ports.in.chatgpt.DeleteChatConversationPort;
+import jason.mind.api.core.ports.in.chatgpt.FindChatConversationPort;
+import jason.mind.api.core.ports.in.chatgpt.GenerateChatSuggestionsIn;
+import jason.mind.api.core.ports.in.chatgpt.GenerateChatSuggestionsPort;
+import jason.mind.api.core.ports.in.chatgpt.ListChatConversationsPort;
 import jason.mind.api.core.ports.in.chatgpt.ConnectChatGptPort;
 import jason.mind.api.core.ports.in.chatgpt.DisconnectChatGptPort;
 import jason.mind.api.core.ports.in.chatgpt.FindChatGptStatusPort;
@@ -54,6 +60,14 @@ public class ChatGptController {
 
     private final CancelChatGptSignInPort cancel;
 
+    private final ListChatConversationsPort conversations;
+
+    private final FindChatConversationPort conversation;
+
+    private final DeleteChatConversationPort deleteConversation;
+
+    private final GenerateChatSuggestionsPort suggestions;
+
     private final IntSupplier serverPort;
 
     @Mapping(value = "/connect", method = HttpMethod.POST)
@@ -77,6 +91,13 @@ public class ChatGptController {
         return WebExchange.handle("chatgptModels", () -> guarded(() -> Responses.ok(this.models.execute())));
     }
 
+    @Mapping("/suggestions")
+    public Response suggestions(Request request) {
+        return WebExchange.handle("chatgptSuggestions", () -> guarded(() -> Responses.ok(this.suggestions.execute(
+                new GenerateChatSuggestionsIn(request.getParameter("model"), request.getParameter("agent"),
+                        "true".equals(request.getParameter("refresh")))))));
+    }
+
     @Mapping(value = "/responses", method = HttpMethod.POST)
     public Response responses(Request request) {
         return WebExchange.write("chatgptResponses", request, () -> guarded(() -> {
@@ -95,9 +116,29 @@ public class ChatGptController {
         return WebExchange.write("chatgptCancel", request, () -> guarded(() -> Responses.ok(this.cancel.execute())));
     }
 
+    @Mapping("/conversations")
+    public Response conversations() {
+        return WebExchange.handle("chatgptConversations", () -> guarded(() -> Responses.ok(this.conversations.execute())));
+    }
+
+    @Mapping("/conversations/{id}")
+    public Response conversation(Request request) {
+        return WebExchange.handle("chatgptConversation", () -> guarded(() -> Responses.ok(this.conversation.execute(request.getPathVariable("id")))));
+    }
+
+    @Mapping(value = "/conversations/{id}", method = HttpMethod.DELETE)
+    public Response deleteConversation(Request request) {
+        return WebExchange.write("chatgptConversationDelete", request, () -> guarded(() -> {
+            this.deleteConversation.execute(request.getPathVariable("id"));
+            return Responses.ok(Map.of("deleted", true));
+        }));
+    }
+
     static Response guarded(Supplier<Response> route) {
         try {
             return route.get().header("Cache-Control", "no-store");
+        } catch (ChatConversationNotFoundException e) {
+            return failure(HttpResponseCode.NOT_FOUND, "conversation_not_found", e.getMessage());
         } catch (ChatGptNotConnectedException e) {
             return failure(HttpResponseCode.UNAUTHORIZED, "not_connected", e.getMessage());
         } catch (ChatGptStorageException e) {

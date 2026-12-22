@@ -8,6 +8,7 @@ import jason.mind.api.core.ports.out.chatgpt.ChatGptApiPort;
 
 import javax.json.Json;
 import javax.json.JsonException;
+import javax.json.JsonNumber;
 import javax.json.JsonObject;
 import javax.json.JsonReader;
 import javax.json.JsonValue;
@@ -66,11 +67,25 @@ public class OpenAiApiAdapter implements ChatGptApiPort {
                 if (value instanceof JsonObject model && "list".equals(model.getString("visibility", ""))
                         && !model.getString("slug", "").isBlank()) {
                     String slug = model.getString("slug");
-                    models.add(new ChatGptModelOut(slug, model.getString("display_name", slug)));
+                    models.add(new ChatGptModelOut(slug, model.getString("display_name", slug), contextWindow(model)));
                 }
             }
         }
         return models;
+    }
+
+    /**
+     * Reads the context window OpenAI reports for a model.
+     *
+     * @param model model entry of {@code /models}
+     * @return tokens, or {@code null} when the field is missing or not a positive number
+     */
+    private static Integer contextWindow(JsonObject model) {
+        JsonValue value = model.get("context_window");
+        if (value instanceof JsonNumber number && number.intValue() > 0) {
+            return number.intValue();
+        }
+        return null;
     }
 
     @Override

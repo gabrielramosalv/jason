@@ -39,7 +39,7 @@ public class ChatPromptDomainService {
     public ChatPrompt build(List<HarnessPart> harness, List<AgentDocument> documents, List<ChatMessage> history,
                             String question) {
         List<PromptPart> stateParts = documents.stream()
-                .map(document -> new PromptPart(document.agent() + " · ciclo " + document.cycle(), PromptPartKind.STATE,
+                .map(document -> new PromptPart(document.agent() + " · cycle " + document.cycle(), PromptPartKind.STATE,
                         document.text().length()))
                 .toList();
         String text = documents.size() > 1
@@ -73,7 +73,7 @@ public class ChatPromptDomainService {
             }
         }
         String text = summary.toString();
-        return this.write(harness, text, List.of(new PromptPart("Resumo do SMA", PromptPartKind.STATE, text.length())),
+        return this.write(harness, text, List.of(new PromptPart("System summary", PromptPartKind.STATE, text.length())),
                 history, question, documents.stream().map(AgentDocument::agent).toList());
     }
 
@@ -92,18 +92,20 @@ public class ChatPromptDomainService {
                              List<ChatMessage> history, String text, List<String> agents) {
         List<PromptPart> parts = new ArrayList<>();
         List<String> sections = new ArrayList<>();
+        int instructions = 0;
         for (HarnessPart part : harness) {
             if (part.text().isBlank()) {
                 continue;
             }
             sections.add(part.text().strip());
-            parts.add(new PromptPart(part.label(), PromptPartKind.HARNESS, part.text().strip().length()));
+            instructions += part.text().strip().length();
         }
+        parts.add(new PromptPart("Instructions", PromptPartKind.HARNESS, instructions));
         sections.add(state);
         parts.addAll(stateParts);
-        parts.add(new PromptPart("Conversa (" + history.size() + " mensagens)", PromptPartKind.HISTORY,
+        parts.add(new PromptPart("Previous messages (" + history.size() + ")", PromptPartKind.HISTORY,
                 history.stream().mapToInt(message -> message.content().length()).sum()));
-        parts.add(new PromptPart("Pergunta", PromptPartKind.QUESTION, text.length()));
+        parts.add(new PromptPart("Current question", PromptPartKind.QUESTION, text.length()));
         List<ChatMessage> input = new ArrayList<>(history);
         input.add(new ChatMessage(ChatRole.USER, text));
         return new ChatPrompt(String.join(SECTION, sections), input, parts, agents);

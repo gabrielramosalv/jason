@@ -6,12 +6,17 @@ import jason.mind.api.core.domain.model.chat.AgentDocument;
 import jason.mind.api.core.domain.model.chat.ChatMessage;
 import jason.mind.api.core.domain.model.chat.ChatPrompt;
 import jason.mind.api.core.domain.model.chat.ChatRole;
+import jason.mind.api.core.domain.model.chat.ChatToolRun;
+import jason.mind.api.core.domain.model.chat.ChatTurn;
+import jason.mind.api.core.domain.model.chat.ChatTurnStats;
+import jason.mind.api.core.domain.model.chat.ChatTurnTarget;
 import jason.mind.api.core.domain.model.chat.PromptPart;
 import jason.mind.api.core.domain.service.chat.ChatPromptDomainService;
 import jason.mind.api.core.ports.in.chat.ChatContextOut;
 import jason.mind.api.core.ports.in.chat.FindChatContextIn;
 import jason.mind.api.core.ports.in.chat.FindChatContextPort;
 import jason.mind.api.core.ports.in.chatgpt.ChatGptStream;
+import jason.mind.api.core.ports.in.chatgpt.GenerateChatTitlePort;
 import jason.mind.api.core.ports.in.chatgpt.StreamChatGptResponseIn;
 import jason.mind.api.core.ports.in.chatgpt.StreamChatGptResponsePort;
 import jason.mind.api.core.ports.out.chat.ChatConversationPort;
@@ -40,6 +45,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 /**
  * Use case that answers a question about the mental state of agents with a ChatGPT model and streams the answer. The
@@ -70,6 +79,15 @@ public class StreamChatGptResponseUseCase implements StreamChatGptResponsePort {
 
     /** Event of the Mind API that tells which tool the model called. */
     public static final String TOOL_EVENT = "mind.tool";
+
+    /** Name of the event that announces the end of a tool call, with {@code ok}, the {@code output} and, on failure, the {@code error}. */
+    public static final String TOOL_DONE_EVENT = "mind.tool.done";
+
+    /** Name of the event that gives the conversation its title, with {@code conversationId} and {@code title}. */
+    public static final String TITLE_EVENT = "mind.title";
+
+    /** Longest wait for the title after the answer ended, in seconds. */
+    private static final int TITLE_WAIT_SECONDS = 10;
 
     /** Layers of the state read for the summary of the system. */
     private static final Set<String> SUMMARY_LAYERS = Set.of(FindChatContextUseCase.NOW);
@@ -104,6 +122,9 @@ public class StreamChatGptResponseUseCase implements StreamChatGptResponsePort {
     /** Port that finds the system and its agents. */
     private final FindMasPort findMas;
 
+    /** Asks the model for the title of a new conversation. */
+    private final GenerateChatTitlePort titles;
+
     @Override
     public ChatGptStream execute(StreamChatGptResponseIn in) {
         if (in.model() == null || in.model().isBlank()) {
@@ -115,9 +136,8 @@ public class StreamChatGptResponseUseCase implements StreamChatGptResponsePort {
         if (in.targets() != null && in.targets().size() > MAX_TARGETS) {
             throw new InvalidQueryException("at most " + MAX_TARGETS + " agents are accepted");
         }
-        String conversation = this.conversations.exists(in.conversationId())
-                ? in.conversationId()
-                : this.conversations.create();
+        boolean fresh = !this.conversations.exists(in.conversationId());
+        String conversation = fresh ? this.conversations.create() : in.conversationId();
         ChatPrompt prompt = in.targets() == null || in.targets().isEmpty()
                 ? this.summaryPrompt(this.history(conversation), in.question().strip())
                 : this.prompts.build(this.harness.parts(), this.documents(in.targets(), null), this.history(conversation),
@@ -127,9 +147,18 @@ public class StreamChatGptResponseUseCase implements StreamChatGptResponsePort {
         String body = this.body(in.model(), prompt, tools, List.of(), false);
         String context = this.context(conversation, prompt, tools);
         ChatGptStream first = this.session.withAccessToken(token -> this.api.openResponse(token, body));
+        this.conversations.addTurn(conversation, new ChatTurn(ChatRole.USER, in.question().strip(), this.targets(in), List.of(),
+                null, false));
+        CompletableFuture<String> title = fresh ? this.title(conversation, in.model(), in.question().strip()) : null;
         return sink -> {
-            sink.emit(CONTEXT_EVENT, context);
-            this.run(sink, first, in.model(), prompt, tools, catalog.namespace(), conversation);
+            TurnRecorder recorder = new TurnRecorder(title);
+            try {
+                sink.emit(CONTEXT_EVENT, context);
+                this.run(sink, first, in.model(), prompt, tools, catalog.namespace(), conversation, recorder);
+                this.emitTitle(sink, conversation, recorder, TITLE_WAIT_SECONDS);
+            } finally {
+                this.conversations.addTurn(conversation, recorder.turn(prompt.agents()));
+            }
         };
     }
 
@@ -145,11 +174,12 @@ public class StreamChatGptResponseUseCase implements StreamChatGptResponsePort {
      * @param tools        tools offered to the model
      * @param namespace    namespace of the tools
      * @param conversation id of the conversation
+     * @param recorder     collects what the person sees, to keep it in the conversation
      * @throws IOException when the client or the connection to OpenAI is gone
      */
     private void run(ChatGptEventSink sink, ChatGptStream first, String model, ChatPrompt prompt, JsonArray tools,
-                     String namespace, String conversation) throws IOException {
-        StringBuilder answer = new StringBuilder();
+                     String namespace, String conversation, TurnRecorder recorder) throws IOException {
+        StringBuilder answer = recorder.answer;
         List<JsonValue> extra = new ArrayList<>();
         ChatGptStream stream = first;
         for (int round = 1; ; round++) {
@@ -161,13 +191,16 @@ public class StreamChatGptResponseUseCase implements StreamChatGptResponsePort {
                 } else if (COMPLETED_EVENT.equals(event)) {
                     completed[0] = true;
                     calls.addAll(this.calls(data));
+                    recorder.usage(data);
                 }
                 sink.emit(event, data);
+                this.emitTitle(sink, conversation, recorder, 0);
             });
             if (!completed[0]) {
                 return;
             }
             if (calls.isEmpty()) {
+                recorder.completed = true;
                 this.conversations.append(conversation, List.of(prompt.input().get(prompt.input().size() - 1),
                         new ChatMessage(ChatRole.ASSISTANT, answer.toString())));
                 return;
@@ -175,13 +208,24 @@ public class StreamChatGptResponseUseCase implements StreamChatGptResponsePort {
             for (JsonObject call : calls) {
                 String name = this.toolName(call.getString("name", ""), namespace);
                 String arguments = call.getString("arguments", "{}");
-                sink.emit(TOOL_EVENT, Json.createObjectBuilder().add("name", name).add("arguments", arguments)
-                        .build().toString());
+                String callId = call.getString("call_id", "");
+                sink.emit(TOOL_EVENT, Json.createObjectBuilder().add("id", callId).add("name", name)
+                        .add("arguments", arguments).build().toString());
+                String output = this.toolsPort.call(name, arguments);
+                boolean failed = output.startsWith("Falha:");
+                JsonObjectBuilder done = Json.createObjectBuilder().add("id", callId).add("name", name).add("ok", !failed)
+                        .add("output", output);
+                if (failed) {
+                    done.add("error", output.length() > 200 ? output.substring(0, 200) : output);
+                }
+                sink.emit(TOOL_DONE_EVENT, done.build().toString());
+                recorder.tools.add(new ChatToolRun(name, arguments, output, failed,
+                        failed ? output.substring(0, Math.min(output.length(), 200)) : null));
                 extra.add(this.withoutId(call));
                 extra.add(Json.createObjectBuilder()
                         .add("type", "function_call_output")
-                        .add("call_id", call.getString("call_id", ""))
-                        .add("output", this.toolsPort.call(name, arguments))
+                        .add("call_id", callId)
+                        .add("output", output)
                         .build());
             }
             String next = this.body(model, prompt, tools, extra, round >= MAX_TOOL_ROUNDS);
@@ -193,6 +237,136 @@ public class StreamChatGptResponseUseCase implements StreamChatGptResponsePort {
                         .add("message", e.getMessage() == null ? code : e.getMessage()).build().toString());
                 return;
             }
+        }
+    }
+
+    /**
+     * Asks the model for the title of a conversation without delaying the answer, and keeps it with the conversation as
+     * soon as it arrives.
+     *
+     * @param conversation id of the conversation
+     * @param model        slug of the model
+     * @param question     first question of the conversation
+     * @return the pending title
+     */
+    private CompletableFuture<String> title(String conversation, String model, String question) {
+        return CompletableFuture.supplyAsync(() -> {
+            String title = this.titles.execute(model, question);
+            if (!title.isEmpty()) {
+                this.conversations.rename(conversation, title);
+            }
+            return title;
+        }, Thread::startVirtualThread);
+    }
+
+    /**
+     * Tells the client the title of the conversation, once, when it is ready.
+     *
+     * @param sink         receiver of the events
+     * @param conversation id of the conversation
+     * @param recorder     holds the pending title
+     * @param waitSeconds  how long to wait for it when it is not ready; zero checks only
+     * @throws IOException when the client is gone
+     */
+    private void emitTitle(ChatGptEventSink sink, String conversation, TurnRecorder recorder, int waitSeconds)
+            throws IOException {
+        CompletableFuture<String> pending = recorder.title;
+        if (pending == null || recorder.titleSent || (waitSeconds == 0 && !pending.isDone())) {
+            return;
+        }
+        String title;
+        try {
+            title = pending.get(waitSeconds, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return;
+        } catch (ExecutionException | TimeoutException e) {
+            return;
+        }
+        recorder.titleSent = true;
+        if (!title.isEmpty()) {
+            sink.emit(TITLE_EVENT, Json.createObjectBuilder().add("conversationId", conversation).add("title", title)
+                    .build().toString());
+        }
+    }
+
+    /**
+     * Lists the agents of a question as they are kept in the conversation.
+     *
+     * @param in question being asked
+     * @return the agents with their cycles, empty for a question with no agent
+     */
+    private List<ChatTurnTarget> targets(StreamChatGptResponseIn in) {
+        return in.targets() == null ? List.of()
+                : in.targets().stream().map(target -> new ChatTurnTarget(target.agent(), target.cycle())).toList();
+    }
+
+    /** Collects the answer, the queries and the usage of a response while it streams. */
+    private static final class TurnRecorder {
+
+        /** Title being generated, or {@code null} when the conversation already had one. */
+        private final CompletableFuture<String> title;
+
+        /** Whether the title went to the client. */
+        private boolean titleSent;
+
+        private TurnRecorder(CompletableFuture<String> title) {
+            this.title = title;
+        }
+
+        /** Text of the answer. */
+        private final StringBuilder answer = new StringBuilder();
+
+        /** Queries the model made. */
+        private final List<ChatToolRun> tools = new ArrayList<>();
+
+        /** Moment the response began. */
+        private final long started = System.nanoTime();
+
+        /** Whether the final answer finished. */
+        private boolean completed;
+
+        private long promptTokens;
+
+        private long answerTokens;
+
+        private long lastPrompt;
+
+        private long lastAnswer;
+
+        /**
+         * Adds the usage reported by a completed round.
+         *
+         * @param data JSON of the {@code response.completed} event
+         */
+        private void usage(String data) {
+            try (JsonReader reader = Json.createReader(new StringReader(data))) {
+                JsonObject response = reader.readObject().getJsonObject("response");
+                JsonObject usage = response == null ? null : response.getJsonObject("usage");
+                if (usage != null) {
+                    this.lastPrompt = usage.getJsonNumber("input_tokens") == null ? 0 : usage.getJsonNumber("input_tokens").longValue();
+                    this.lastAnswer = usage.getJsonNumber("output_tokens") == null ? 0 : usage.getJsonNumber("output_tokens").longValue();
+                    this.promptTokens += this.lastPrompt;
+                    this.answerTokens += this.lastAnswer;
+                }
+            } catch (JsonException | IllegalStateException | ClassCastException ignored) {
+            }
+        }
+
+        /**
+         * Builds the turn of the answer.
+         *
+         * @param agents agents the answer is about
+         * @return the turn, marked as failed when the answer did not finish
+         */
+        private ChatTurn turn(List<String> agents) {
+            ChatTurnStats stats = this.completed
+                    ? new ChatTurnStats((System.nanoTime() - this.started) / 1_000_000, this.promptTokens, this.answerTokens,
+                    this.lastPrompt, this.lastAnswer)
+                    : null;
+            return new ChatTurn(ChatRole.ASSISTANT, this.answer.toString(),
+                    agents.stream().map(agent -> new ChatTurnTarget(agent, null)).toList(), List.copyOf(this.tools), stats,
+                    !this.completed);
         }
     }
 
@@ -215,7 +389,7 @@ public class StreamChatGptResponseUseCase implements StreamChatGptResponsePort {
                     calls.add(object);
                 }
             }
-        } catch (JsonException | IllegalStateException | ClassCastException e) {
+        } catch (JsonException | IllegalStateException | ClassCastException ignored) {
             return calls;
         }
         return calls;
@@ -288,7 +462,7 @@ public class StreamChatGptResponseUseCase implements StreamChatGptResponsePort {
     private String delta(String data) {
         try (JsonReader reader = Json.createReader(new StringReader(data))) {
             return reader.readObject().getString("delta", "");
-        } catch (JsonException | IllegalStateException | ClassCastException e) {
+        } catch (JsonException | IllegalStateException | ClassCastException ignored) {
             return "";
         }
     }
