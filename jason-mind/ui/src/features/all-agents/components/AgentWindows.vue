@@ -36,7 +36,7 @@ const events = computed(() => inspector.state?.events?.length ?? null)
 </script>
 
 <template>
-  <FloatingHost class="mi-fl" :source="source">
+  <FloatingHost class="mi-fl" :source="source" group="agents">
     <template #count-int><Count>{{ intentions }}</Count></template>
     <template #count-ev><Count>{{ events }}</Count></template>
     <template #actions-bel><BeliefsActions /></template>

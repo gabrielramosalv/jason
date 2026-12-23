@@ -7,7 +7,7 @@ import ChatPanel from './ChatPanel.vue'
 
 /**
  * Chat como janela flutuante, disponível em qualquer visão: arrasta-se pelo cabeçalho, redimensiona-se pelo canto e
- * volta ao lugar ancorado pelo botão do cabeçalho. A posição e o tamanho valem até redefinir o layout.
+ * volta ao lugar ancorado pelo botão do cabeçalho. A posição e o tamanho ficam guardados até redefinir o layout.
  */
 const layout = useLayoutStore()
 const EDGE = 8
@@ -17,7 +17,15 @@ function place() {
   const h = Math.min(520, window.innerHeight - 2 * EDGE)
   box.value = { x: Math.max(EDGE, window.innerWidth - w - 56), y: Math.max(EDGE, 56), w, h }
 }
-onMounted(place)
+/** Volta ao lugar em que a pessoa deixou, sem sair da janela do navegador. */
+function restore() {
+  const saved = layout.chatBox
+  if (!saved) return place()
+  const w = Math.min(saved.w, window.innerWidth - 2 * EDGE)
+  const h = Math.min(saved.h, window.innerHeight - 2 * EDGE)
+  box.value = { x: Math.max(EDGE, Math.min(saved.x, window.innerWidth - EDGE - w)), y: Math.max(EDGE, Math.min(saved.y, window.innerHeight - EDGE - 40)), w, h }
+}
+onMounted(restore)
 watch(() => layout.resetCount, place)
 
 function drag(e: PointerEvent, mode: 'move' | 'size') {
@@ -37,6 +45,7 @@ function drag(e: PointerEvent, mode: 'move' | 'size') {
   const up = () => {
     window.removeEventListener('pointermove', move)
     window.removeEventListener('pointerup', up)
+    layout.chatBox = { ...box.value }
   }
   window.addEventListener('pointermove', move)
   window.addEventListener('pointerup', up)

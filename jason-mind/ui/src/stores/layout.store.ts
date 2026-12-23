@@ -28,6 +28,7 @@ const THEME_KEY = 'mind-inspector:theme'
 const MOTION_KEY = 'mind-inspector:reduce-motion'
 const TEXT_SIZE_KEY = 'mind-inspector:text-size'
 const CHAT_AUTO_KEY = 'mind-ui.chat-width-auto'
+const MAP_SHOWN_KEY = 'mind-inspector:map-shown'
 
 /** A parte da janela que o chat ocupa por padrão. */
 export const CHAT_WIDTH_SHARE = 0.3
@@ -55,17 +56,65 @@ function loadReduceMotion(): boolean {
   return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
+/** O que o mapa de todos os agentes mostra (os tipos ligados na barra e os logs) e como os organiza. */
+function loadMapShown(): { types: string[]; logs: boolean; performative: string } {
+  const fallback = { types: ['message', 'goal', 'percept', 'belief', 'action'], logs: true, performative: '' }
+  try {
+    const saved = JSON.parse(localStorage.getItem(MAP_SHOWN_KEY) ?? 'null') as Partial<typeof fallback> | null
+    return {
+      types: Array.isArray(saved?.types) ? saved.types : fallback.types,
+      logs: typeof saved?.logs === 'boolean' ? saved.logs : fallback.logs,
+      performative: typeof saved?.performative === 'string' ? saved.performative : fallback.performative,
+    }
+  } catch {
+    return fallback
+  }
+}
+
 interface Persisted {
   tree: DockNode | null
   floating: Leaf[]
   bottomTree: DockNode | null
   timelineHeight: number
-  agentsOpen: boolean
   agentsWidth: number
   varsWidth: number
   /** Largura da coluna do chat ajustada à mão; nulo enquanto vale o padrão de 30% da janela. */
   chatWidth: number | null
+  agentsOpen: boolean
+  chatSide: boolean
+  chatFloatOpen: boolean
+  /** Posição e tamanho do chat flutuante; nulo enquanto vale o padrão. */
+  chatBox: ChatBox | null
+  /** Onde a pessoa deixou cada janela flutuante, por grupo de janelas. */
+  windows: Record<WindowGroup, Partial<Record<PanelKey, WindowPlace>>>
 }
+
+export interface ChatBox {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+export type WindowGroup = 'timeline' | 'agents'
+
+export interface WindowPlace {
+  x: number
+  y: number
+  w: number
+  h: number
+  z: number
+  /** Tamanho que a pessoa quer; a janela só encolhe abaixo dele quando a área útil não comporta. */
+  w0: number
+  h0: number
+  /** Borda da área útil a que a janela está ancorada (a mais próxima) e a distância dela. É daqui que x/y são recalculados. */
+  ax: 'l' | 'r'
+  ay: 't' | 'b'
+  mx: number
+  my: number
+}
+
+const noWindows = (): Persisted['windows'] => ({ timeline: {}, agents: {} })
 
 const onlyFloating = (leaves: Leaf[]): Leaf[] =>
   leaves.flatMap((l) => {
@@ -77,7 +126,7 @@ const onlyFloating = (leaves: Leaf[]): Leaf[] =>
 function initial(): Persisted {
   let tree = defaultTree()
   for (const key of DEFAULT_HIDDEN) tree = removeLeaf(tree, key) ?? tree
-  return { tree, floating: floatingPanels(), bottomTree: bottomPanels(), timelineHeight: 260, agentsOpen: true, agentsWidth: 200, varsWidth: 200, chatWidth: null }
+  return { tree, floating: floatingPanels(), bottomTree: bottomPanels(), timelineHeight: 260, agentsWidth: 200, varsWidth: 200, chatWidth: null, agentsOpen: true, chatSide: false, chatFloatOpen: false, chatBox: null, windows: noWindows() }
 }
 
 function load(): Persisted {
@@ -109,7 +158,7 @@ export const useLayoutStore = defineStore('layout', () => {
   const agentsWidth = ref(saved.agentsWidth)
   const varsWidth = ref(saved.varsWidth)
   /** Coluna do chat na Timeline e no "All agents" (na visão do agente o chat é uma folha da árvore). */
-  const chatSide = ref(false)
+  const chatSide = ref(saved.chatSide)
   const chatWidth = ref<number | null>(saved.chatWidth)
   /** A largura da janela, para o padrão de 30% acompanhar o redimensionamento. */
   const windowWidth = ref(window.innerWidth)
@@ -118,7 +167,9 @@ export const useLayoutStore = defineStore('layout', () => {
   const chatColumnWidth = computed(() => chatWidth.value ?? Math.max(CHAT_WIDTH_MIN, Math.round(windowWidth.value * CHAT_WIDTH_SHARE)))
   /** O chat como janela flutuante (em qualquer visão) em vez de ancorado; a escolha fica salva. */
   const chatFloating = ref(localStorage.getItem(CHAT_FLOAT_KEY) === 'true')
-  const chatFloatOpen = ref(false)
+  const chatFloatOpen = ref(saved.chatFloatOpen)
+  const chatBox = ref<ChatBox | null>(saved.chatBox)
+  const windows = ref(saved.windows)
   /**
    * O painel Variables do Source: `null` é automático (aberto só quando há valores a mostrar); abrir ou fechar na mão
    * guarda a escolha. Ausente no armazenamento é automático, nunca uma escolha.
@@ -134,7 +185,7 @@ export const useLayoutStore = defineStore('layout', () => {
   const resetCount = ref(0)
   const theme = ref<Theme>((localStorage.getItem(THEME_KEY) as Theme | null) ?? 'dark')
 
-  watch([tree, floating, timelineTree, timelineHeight, agentsOpen, agentsWidth, varsWidth, chatWidth], () => localStorage.setItem(LAYOUT_KEY, JSON.stringify({ chatWidth: chatWidth.value, tree: tree.value, floating: floating.value, bottomTree: timelineTree.value, timelineHeight: timelineHeight.value, agentsOpen: agentsOpen.value, agentsWidth: agentsWidth.value, varsWidth: varsWidth.value })), { deep: true })
+  watch([tree, floating, timelineTree, timelineHeight, agentsWidth, varsWidth, chatWidth, agentsOpen, chatSide, chatFloatOpen, chatBox, windows], () => localStorage.setItem(LAYOUT_KEY, JSON.stringify({ chatWidth: chatWidth.value, tree: tree.value, floating: floating.value, bottomTree: timelineTree.value, timelineHeight: timelineHeight.value, agentsWidth: agentsWidth.value, varsWidth: varsWidth.value, agentsOpen: agentsOpen.value, chatSide: chatSide.value, chatFloatOpen: chatFloatOpen.value, chatBox: chatBox.value, windows: windows.value })), { deep: true })
   watch(theme, (value) => localStorage.setItem(THEME_KEY, value))
   const reduceMotion = ref(loadReduceMotion())
   /** Tamanho do texto da UI toda, aplicado na hora em `--font-scale` e lembrado entre as visitas. */
@@ -149,10 +200,21 @@ export const useLayoutStore = defineStore('layout', () => {
     localStorage.setItem(MOTION_KEY, String(reduceMotion.value))
   }
 
+  const shownOnMap = loadMapShown()
+  const mapTypes = ref<string[]>(shownOnMap.types)
+  const mapLogs = ref(shownOnMap.logs)
+  /** A performativa que conta para aproximar os agentes no mapa; vazia conta todas. */
+  const mapPerformative = ref(shownOnMap.performative)
+  watch([mapTypes, mapLogs, mapPerformative], () => localStorage.setItem(MAP_SHOWN_KEY, JSON.stringify({ types: mapTypes.value, logs: mapLogs.value, performative: mapPerformative.value })))
+
   const timeline = computed(() => view.value === 'timeline')
 
   /** Devolve as janelas flutuantes à posição e ao tamanho originais. */
-  const resetWindows = () => resetCount.value++
+  function resetWindows() {
+    windows.value = noWindows()
+    chatBox.value = null
+    resetCount.value++
+  }
 
   /** Painéis à vista na visão atual: os ancorados (ciclo) ou as janelas flutuantes (Timeline). */
   const visible = computed(() => {
@@ -277,7 +339,8 @@ export const useLayoutStore = defineStore('layout', () => {
     chatSide.value = false
     chatFloating.value = false
     chatFloatOpen.value = false
-    resetCount.value++
+    agentsOpen.value = fresh.agentsOpen
+    resetWindows()
   }
 
   function applyTextSize(size: TextSize) {
@@ -289,5 +352,5 @@ export const useLayoutStore = defineStore('layout', () => {
     theme.value = theme.value === 'dark' ? 'light' : 'dark'
   }
 
-  return { tree, floating, timelineTree, timelineHeight, agentsOpen, agentsWidth, varsWidth, varsChoice, chatSide, chatWidth, chatColumnWidth, chatFloating, chatFloatOpen, chatOpen, toggleChat, setChatFloating, view, resetCount, theme, reduceMotion, toggleReduceMotion, textSize, resetWindows, visible, show, hide, toggle, activate, move, moveBetweenPanels, resize, reset, toggleTheme }
+  return { tree, floating, timelineTree, timelineHeight, agentsOpen, agentsWidth, varsWidth, varsChoice, chatSide, chatWidth, chatColumnWidth, chatFloating, chatFloatOpen, chatBox, windows, chatOpen, toggleChat, setChatFloating, view, resetCount, theme, reduceMotion, toggleReduceMotion, mapTypes, mapLogs, mapPerformative, textSize, resetWindows, visible, show, hide, toggle, activate, move, moveBetweenPanels, resize, reset, toggleTheme }
 })

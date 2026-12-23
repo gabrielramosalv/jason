@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useLayoutStore } from '@/stores/layout.store'
+import type { WindowGroup, WindowPlace } from '@/stores/layout.store'
 import type { Leaf, PanelKey } from '../domain/dock-tree'
 import { PANELS } from '../domain/panels'
 import PanelHeader from './PanelHeader.vue'
@@ -13,6 +14,8 @@ const layout = useLayoutStore()
 /** Sem `source`, mostra as janelas da Timeline; com ele, as de quem usa, na posição inicial que `place` der. */
 const props = defineProps<{
   source?: { leaves: Leaf[]; hide: (key: PanelKey) => void; activate: (key: PanelKey) => void }
+  /** O grupo em que as posições são guardadas. */
+  group?: WindowGroup
   place?: (key: PanelKey, leaves: Leaf[], width: number, height: number) => { x: number; y: number; w: number; h: number } | undefined
 }>()
 const hide = (key: PanelKey) => (props.source ? props.source.hide(key) : layout.hide(key))
@@ -34,21 +37,7 @@ onMounted(() => {
 })
 onBeforeUnmount(() => observer?.disconnect())
 
-interface Win {
-  x: number
-  y: number
-  w: number
-  h: number
-  z: number
-  /** Tamanho que a pessoa quer; a janela só encolhe abaixo dele quando a área útil não comporta. */
-  w0: number
-  h0: number
-  /** Borda da área útil a que a janela está ancorada (a mais próxima) e a distância dela. É daqui que x/y são recalculados. */
-  ax: 'l' | 'r'
-  ay: 't' | 'b'
-  mx: number
-  my: number
-}
+type Win = WindowPlace
 const wins = reactive<Partial<Record<PanelKey, Win>>>({})
 let top = 1
 /** Redefinir o layout devolve cada janela à posição e ao tamanho originais. */
@@ -98,17 +87,20 @@ function anchor(w: Win, resized = false) {
 function reflow() {
   const stage = host.value
   if (!stage || !stage.clientWidth) return
+  for (const w of Object.values(wins)) if (w) fit(w)
+}
+
+function fit(w: Win) {
+  const stage = host.value
+  if (!stage || !stage.clientWidth) return
   const W = stage.clientWidth
   const H = stage.clientHeight
-  for (const w of Object.values(wins)) {
-    if (!w) continue
-    w.w = Math.min(w.w0, Math.max(MIN_W, W - 2 * EDGE))
-    w.h = Math.min(w.h0, Math.max(MIN_H, H - 2 * EDGE))
-    const x = w.ax === 'l' ? w.mx : W - w.mx - w.w
-    const y = w.ay === 't' ? w.my : H - w.my - w.h
-    w.x = Math.max(EDGE, Math.min(x, W - EDGE - w.w))
-    w.y = Math.max(EDGE, Math.min(y, H - EDGE - w.h))
-  }
+  w.w = Math.min(w.w0, Math.max(MIN_W, W - 2 * EDGE))
+  w.h = Math.min(w.h0, Math.max(MIN_H, H - 2 * EDGE))
+  const x = w.ax === 'l' ? w.mx : W - w.mx - w.w
+  const y = w.ay === 't' ? w.my : H - w.my - w.h
+  w.x = Math.max(EDGE, Math.min(x, W - EDGE - w.w))
+  w.y = Math.max(EDGE, Math.min(y, H - EDGE - w.h))
 }
 
 /** A janela de um grupo tem uma chave estável (a primeira aba), qualquer que seja a aba ativa. */
@@ -139,6 +131,12 @@ function place(key: PanelKey): { x: number; y: number; w: number; h: number } {
 }
 
 function win(key: PanelKey): Win {
+  const saved = layout.windows[props.group ?? 'timeline'][key]
+  if (!wins[key] && saved) {
+    const restored: Win = { ...saved, z: ++top }
+    fit(restored)
+    wins[key] = restored
+  }
   if (!wins[key]) {
     const base = props.place?.(key, leaves.value, width.value, host.value?.clientHeight ?? 0) ?? place(key)
     const created: Win = { ...base, z: ++top, w0: base.w, h0: base.h, ax: 'l', ay: 't', mx: base.x, my: base.y }
@@ -206,6 +204,7 @@ function drag(key: PanelKey, e: PointerEvent, mode: 'move' | 'se' | 'e' | 's') {
     window.removeEventListener('pointermove', move)
     window.removeEventListener('pointerup', up)
     anchor(w, mode !== 'move')
+    layout.windows[props.group ?? 'timeline'][key] = { ...w }
   }
   window.addEventListener('pointermove', move)
   window.addEventListener('pointerup', up)

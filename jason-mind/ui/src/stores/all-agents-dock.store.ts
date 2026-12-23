@@ -6,11 +6,35 @@ import { useSessionStore } from '@/stores/session.store'
 
 const DOCKABLE: PanelKey[] = ['console', 'activity', 'code', 'reason', 'msgs']
 
-/** O dock de baixo do "All agents": as mesmas operações do dock da visão do agente, numa árvore só dele; sem foco começa vazio; com um agente em foco, abre os painéis dele. */
+const DOCK_KEY = 'mind-inspector:agents-dock:v2'
+
+interface Arrangement {
+  tree: DockNode | null
+  windows: Leaf[]
+}
+
+function load(): { overview?: Arrangement; focus?: Arrangement; height?: number } {
+  try {
+    return JSON.parse(localStorage.getItem(DOCK_KEY) ?? '{}') ?? {}
+  } catch {
+    return {}
+  }
+}
+
+/** O dock de baixo do "All agents": as mesmas operações do dock da visão do agente, numa árvore só dele; sem foco começa com o Console, as Messages do sistema e a Activity; com um agente em foco, abre os painéis dele. */
 export const useAllAgentsDockStore = defineStore('all-agents-dock', () => {
-  const tree = ref<DockNode | null>(null)
+  const overviewTree = (): DockNode => ({ k: 'console', t: ['console', 'msgs', 'activity'] })
+  const session = useSessionStore()
+  const defaultOverview = (): Arrangement => ({ tree: overviewTree(), windows: [] })
+  const defaultFocus = (): Arrangement => ({ tree: { ...bottomPanels(), t: ['console', 'reason', 'msgs', 'code', 'activity'] } as DockNode, windows: floatingPanels() })
+  const saved = load()
+  let overview = saved.overview ?? defaultOverview()
+  let focus = saved.focus ?? defaultFocus()
+  const start = session.focused !== null ? focus : overview
+  session.agentWindows = start.windows
+  const tree = ref<DockNode | null>(start.tree)
   /** Altura do dock, em pixels. */
-  const height = ref(260)
+  const height = ref(saved.height ?? 260)
 
   const shown = computed(() => new Set(layoutOf(tree.value).leaves.map(({ leaf }) => leaf.k)))
   const hidden = computed(() => DOCKABLE.filter((k) => !leavesOf(tree.value).includes(k)))
@@ -35,17 +59,9 @@ export const useAllAgentsDockStore = defineStore('all-agents-dock', () => {
   }
 
   /** O layout de cada estado (sem foco e com foco) é guardado ao trocar, e volta como o usuário o deixou. */
-  const session = useSessionStore()
-  interface Arrangement {
-    tree: DockNode | null
-    windows: Leaf[]
-  }
-  let overview: Arrangement = { tree: null, windows: [] }
-  const defaultFocus = (): Arrangement => ({ tree: { ...bottomPanels(), t: ['console', 'reason', 'msgs', 'code', 'activity'] } as DockNode, windows: floatingPanels() })
-  let focus = defaultFocus()
   /** Volta os painéis, com e sem foco, ao padrão. */
   function reset() {
-    overview = { tree: null, windows: [] }
+    overview = defaultOverview()
     focus = defaultFocus()
     const next = session.focused !== null ? focus : overview
     tree.value = next.tree
@@ -62,6 +78,16 @@ export const useAllAgentsDockStore = defineStore('all-agents-dock', () => {
       tree.value = next.tree
       session.agentWindows = next.windows
     },
+  )
+
+  watch(
+    [tree, height, () => session.agentWindows],
+    () => {
+      const current: Arrangement = { tree: tree.value, windows: session.agentWindows }
+      const focused = session.focused !== null
+      localStorage.setItem(DOCK_KEY, JSON.stringify({ overview: focused ? overview : current, focus: focused ? current : focus, height: height.value }))
+    },
+    { deep: true },
   )
 
   return { tree, height, reset, shown, hidden, show, hide, toggle, activate, move, moveBetweenPanels, resize }
