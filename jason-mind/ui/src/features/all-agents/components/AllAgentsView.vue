@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ChatActions from '@/features/chat/components/ChatActions.vue'
 import ChatSideColumn from '@/features/chat/components/ChatSideColumn.vue'
 import { nextTick, computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue'
 import type { StepChip } from '../domain/step-chip'
