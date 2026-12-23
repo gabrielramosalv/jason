@@ -436,3 +436,6 @@ select.mi-grid [data-k]{animation:mi-panel-in var(--dur) var(--ease)}@keyframes 
 .mi-btn.ghost[aria-expanded="true"]:not(:disabled){background:var(--st-press)}
 .mi-btn.mi-icon[aria-expanded="true"]:not(:disabled){background:var(--st-press)}
 .mi-root b,.mi-root strong,.mi-root th{font-weight:var(--fw-strong)}
+body{-webkit-user-select:none;user-select:none}
+input,textarea,[contenteditable="true"],.mi-code,.mi-ecode,.mi-bubble,.mi-chat-text,.mi-chat-tool-md,.mi-notebox,.mi-selectable{-webkit-user-select:text;user-select:text}
+.mi-code .mi-logtime,.mi-code button{-webkit-user-select:none;user-select:none}
