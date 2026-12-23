@@ -304,7 +304,7 @@ button:focus-visible,a:focus-visible,[role="link"]:focus-visible,[role="button"]
 .mi-gchev{display:inline-grid;transition:transform var(--dur-fast)}
 .mi-gchev-open{transform:rotate(180deg)}
 .mi-gflowlog{position:absolute;z-index:var(--z-sticky)}
-.mi-gflowlog .mi-ph{gap:var(--sp-8);padding-right:var(--sp-8)}
+.mi-gflowlog .mi-ph{container:none;gap:var(--sp-8);padding-right:var(--sp-8)}
 .mi-gflowlog .mi-ph h2,.mi-gflowlog .mi-ph .mi-count{white-space:nowrap;flex-shrink:0}
 .mi-gflowlog-rule{flex:0 0 auto;height:1px;background:var(--bd)}
 .mi-gflowlog-list{flex:1 1 0;min-height:0;margin:0;padding:0;list-style:none;overflow:auto}
