@@ -637,7 +637,7 @@ const needsSignIn = computed(() => (ai.chatgpt !== null || ai.chatgptError !== n
 .mi-chat-conv-meta { flex: none; display: inline-flex; align-items: center; gap: var(--sp-4); white-space: nowrap; font-size: var(--fs-caption); color: var(--text-muted); }
 .mi-chat { position: relative; box-sizing: border-box; flex: 1 1 0; min-height: 0; min-width: 0; display: flex; flex-direction: column; font-size: var(--fs-body); color: var(--text); }
 .mi-chat-sub { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); font-size: var(--fs-small); }
-.mi-chat-list { flex: 1 1 0; min-height: 0; overflow-y: auto; background: var(--bg-main); padding: var(--sp-12); display: flex; flex-direction: column; gap: var(--sp-12); }
+.mi-chat-list { flex: 1 1 0; min-height: 0; overflow-y: auto; background: var(--bg-card); padding: var(--sp-12); display: flex; flex-direction: column; gap: var(--sp-12); }
 .mi-chat-empty { display: flex; flex-direction: column; gap: var(--sp-8); color: var(--text-muted); }
 .mi-chat-suggest { height: auto; min-height: var(--ctl-h); padding: var(--sp-8) var(--sp-12); text-align: left; white-space: normal; justify-content: flex-start; }
 .mi-chat-turn { display: flex; flex-direction: column; gap: var(--sp-4); max-width: 92%; }
