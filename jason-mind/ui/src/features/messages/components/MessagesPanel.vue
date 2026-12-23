@@ -120,7 +120,7 @@ void counts
       <div v-if="!isMas" style="display: flex; align-items: center; justify-content: space-between; gap: var(--sp-8); min-height: 31px; margin-top: var(--sp-4); padding: 0 var(--sp-12); flex-wrap: wrap; background: var(--bg-card)"><strong style="font-weight: var(--fw-medium); font-size: var(--fs-body)">{{ title }}</strong></div>
       <Notice v-if="error">{{ error }}</Notice>
       <div v-if="mode === 'time'" style="position: relative; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column">
-      <div ref="scroller" style="flex: 1 1 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column" @scroll.passive="onScroll">
+      <div ref="scroller" style="flex: 1 1 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; background: var(--bg-main)" @scroll.passive="onScroll">
         <div style="display: flex; flex-direction: column; justify-content: flex-end; flex: 1 0 auto; gap: var(--sp-8); padding: var(--sp-12) var(--sp-12)">
           <div v-if="hasOlder" style="text-align: center"><Button @click="loadOlder">Earlier messages</Button></div>
           <EmptyState v-if="!conversation.length && !loading" icon="panel-messages" text="No messages exchanged" />
