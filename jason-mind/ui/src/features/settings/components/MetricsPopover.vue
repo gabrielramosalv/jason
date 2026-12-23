@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DialogHeader from '@/shared/components/DialogHeader.vue'
 import { onBeforeUnmount, onMounted } from 'vue'
 import { formatBytes } from '@/shared/domain/entities'
 import { Icon } from '@/shared/ui'
@@ -16,9 +17,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 </script>
 
 <template>
-  <div style="position: absolute; inset: 0; z-index: 40" @click="ui.popover = null" />
+  <div style="position: absolute; inset: 0; z-index: calc(var(--z-dialog) - 1)" @click="ui.popover = null" />
   <div role="dialog" aria-label="Usage" class="mi-dialog mi-settings" style="right: 44px; top: 6px">
-    <div class="mi-ph"><h2 style="display: inline-flex; align-items: center; gap: var(--sp-4)">Usage</h2><button type="button" class="mi-btn mi-icon" title="Close" aria-label="Close" style="margin-left: auto; border-color: transparent; color: var(--text-muted)" @click="ui.popover = null"><Icon name="close" /></button></div>
+    <DialogHeader title="Usage" @close="ui.popover = null" />
     <div class="mi-setbody" style="padding-top: var(--sp-8)">
       <section v-if="store.metrics" class="mi-setsec" style="border-top: none; margin-top: 0; padding-top: 0; gap: var(--sp-16)">
         <div style="display: flex; flex-direction: column; gap: var(--sp-8)">
@@ -37,7 +38,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
           </div>
         </div>
         </div>
-        <div class="mi-muted" style="line-height: 1.45; padding-top: var(--sp-4)">The capture time is the delay the inspector imposes on the agent per cycle (mean of the last 100).</div>
+        <div class="mi-muted" style="line-height: var(--lh-body); padding-top: var(--sp-4)">The capture time is the delay the inspector imposes on the agent per cycle (mean of the last 100).</div>
       </section>
       <p v-else class="mi-muted" role="status">Loading usage…</p>
     </div>

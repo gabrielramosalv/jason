@@ -54,10 +54,10 @@ const annotated = computed(() => /\[[^\]]*\]$/.test(text.value))
       :style="{ background: colors.bg, color: colors.fg, ...(annotated ? { maxWidth: '100%' } : {}), ...(icon || idBadge != null || prefix || suffix ? { display: 'inline-flex', alignItems: 'center', gap: 'var(--sp-4)' } : {}), boxShadow: selected ? '0 0 0 2px var(--blue)' : undefined }"
     >
       <Icon v-if="icon" :name="iconName ?? CONCEPT_ICON[kind]" />
-      <span v-if="prefix" style="opacity: 0.9; white-space: nowrap">{{ prefix }}</span>
+      <span v-if="prefix" style="opacity: var(--op-soft); white-space: nowrap">{{ prefix }}</span>
       <span :style="annotated ? { whiteSpace: 'nowrap', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' } : undefined">{{ text }}</span>
-      <span v-if="suffix" style="opacity: 0.65; white-space: nowrap">{{ suffix }}</span>
-      <span v-if="idBadge != null" style="opacity: 0.9; white-space: nowrap; flex-shrink: 0">#{{ idBadge }}</span>
+      <span v-if="suffix" style="opacity: var(--op-dim); white-space: nowrap">{{ suffix }}</span>
+      <span v-if="idBadge != null" style="opacity: var(--op-soft); white-space: nowrap; flex-shrink: 0">#{{ idBadge }}</span>
     </span>
     <span v-if="change" class="mi-cbadge"><ChangeBadge :icon="change === 'new' ? 'badge-new' : 'badge-removed'" :label="change" /></span>
   </button>

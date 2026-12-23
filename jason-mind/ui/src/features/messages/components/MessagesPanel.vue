@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import Notice from '@/shared/components/Notice.vue'
+import Count from '@/shared/components/Count.vue'
 import { computed, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { formatTime } from '@/shared/domain/entities'
@@ -8,7 +10,7 @@ import CycleLink from '@/shared/components/CycleLink.vue'
 import EmptyState from '@/shared/components/EmptyState.vue'
 import EntityChip from '@/shared/components/EntityChip.vue'
 import PanelSection from '@/shared/components/PanelSection.vue'
-import { Icon } from '@/shared/ui'
+import { Icon, Button } from '@/shared/ui'
 import { useInspectorStore } from '@/stores/inspector.store'
 import { useLayoutStore } from '@/stores/layout.store'
 import { useLifecycleStore } from '@/stores/lifecycle.store'
@@ -74,7 +76,7 @@ const groupKey = (section: string, peer: string) => `msg-${section}:${peer}`
 const isOut = (m: MasMessage) => m.sender === me.value
 const mode = computed(() => (isMas.value ? 'time' : filters.messages.mode))
 /** No MAS não há um agente de referência: a bolha ocupa a largura toda, arredondada dos quatro lados. */
-const bubble = (m: MasMessage) => (isMas.value ? { alignSelf: 'stretch', maxWidth: '100%', background: 'var(--msg-in-bg)', borderColor: 'var(--msg-in-bd)', borderRadius: '12px' } : { alignSelf: isOut(m) ? 'flex-end' : 'flex-start', background: isOut(m) ? 'var(--msg-out-bg)' : 'var(--msg-in-bg)', borderColor: isOut(m) ? 'var(--msg-out-bd)' : 'var(--msg-in-bd)', borderRadius: isOut(m) ? '12px 12px 3px 12px' : '12px 12px 12px 3px' })
+const bubble = (m: MasMessage) => (isMas.value ? { alignSelf: 'stretch', maxWidth: '100%', background: 'var(--msg-in-bg)', borderColor: 'var(--msg-in-bd)', borderRadius: 'var(--r-lg)' } : { alignSelf: isOut(m) ? 'flex-end' : 'flex-start', background: isOut(m) ? 'var(--msg-out-bg)' : 'var(--msg-in-bg)', borderColor: isOut(m) ? 'var(--msg-out-bd)' : 'var(--msg-in-bd)', borderRadius: isOut(m) ? 'var(--r-lg) var(--r-lg) 3px var(--r-lg)' : 'var(--r-lg) var(--r-lg) var(--r-lg) 3px' })
 
 const chipColors = (m: MasMessage) => performativeColors(m.performative)
 
@@ -101,37 +103,37 @@ void counts
 <template>
   <div style="flex: 1 1 0; min-height: 0; display: flex; gap: var(--sp-4); padding: 0 var(--sp-4) var(--sp-4)">
     <nav v-if="!isMas" aria-label="Contacts" class="mi-contacts">
-      <button type="button" class="mi-row mi-ct" :aria-selected="isAll" :style="{ ...(isAll ? { background: 'var(--sel-code)' } : {}), padding: 'var(--sp-8)', gap: 'var(--sp-4)' }" @click="filters.messages.contact = '*'"><strong style="font-weight: 500; flex: 1 1 auto">All</strong>
-        <span style="display: inline-flex; flex-shrink: 0; gap: var(--sp-4); color: var(--text-muted); font-size: var(--fs-xs)">
+      <button type="button" class="mi-row mi-ct" :aria-selected="isAll" :style="{ ...(isAll ? { background: 'var(--sel-code)' } : {}), padding: 'var(--sp-8)', gap: 'var(--sp-4)' }" @click="filters.messages.contact = '*'"><strong style="font-weight: var(--fw-medium); flex: 1 1 auto">All</strong>
+        <span style="display: inline-flex; flex-shrink: 0; gap: var(--sp-4); color: var(--text-muted); font-size: var(--fs-small)">
           <span title="Sent" style="display: inline-flex; align-items: center; gap: var(--sp-4)"><Icon name="sent" />{{ totalSent }}</span>
           <span title="Received" style="display: inline-flex; align-items: center; gap: var(--sp-4)"><Icon name="received" />{{ totalReceived }}</span>
         </span></button>
       <button v-for="p in peers" :key="p" type="button" class="mi-row mi-ct" :aria-selected="filters.messages.contact === p" :style="{ ...(filters.messages.contact === p ? { background: 'var(--sel-code)' } : {}), padding: 'var(--sp-8)', gap: 'var(--sp-4)' }" @click="filters.messages.contact = p">
-        <strong style="font-weight: 500; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{ p }}</strong>
-        <span style="display: inline-flex; flex-shrink: 0; gap: var(--sp-4); color: var(--text-muted); font-size: var(--fs-xs)">
+        <strong style="font-weight: var(--fw-medium); flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{ p }}</strong>
+        <span style="display: inline-flex; flex-shrink: 0; gap: var(--sp-4); color: var(--text-muted); font-size: var(--fs-small)">
           <span title="Sent" style="display: inline-flex; align-items: center; gap: var(--sp-4)"><Icon name="sent" />{{ sentTo(p) }}</span>
           <span title="Received" style="display: inline-flex; align-items: center; gap: var(--sp-4)"><Icon name="received" />{{ recvFrom(p) }}</span>
         </span>
       </button>
     </nav>
     <div style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column">
-      <div v-if="!isMas" style="display: flex; align-items: center; justify-content: space-between; gap: var(--sp-8); min-height: 31px; margin-top: var(--sp-4); padding: 0 var(--sp-12); flex-wrap: wrap; background: var(--bg-card)"><strong style="font-weight: 500; font-size: var(--fs-md)">{{ title }}</strong></div>
-      <p v-if="error" class="mi-warnbox">{{ error }}</p>
+      <div v-if="!isMas" style="display: flex; align-items: center; justify-content: space-between; gap: var(--sp-8); min-height: 31px; margin-top: var(--sp-4); padding: 0 var(--sp-12); flex-wrap: wrap; background: var(--bg-card)"><strong style="font-weight: var(--fw-medium); font-size: var(--fs-body)">{{ title }}</strong></div>
+      <Notice v-if="error">{{ error }}</Notice>
       <div v-if="mode === 'time'" style="position: relative; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column">
       <div ref="scroller" style="flex: 1 1 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column" @scroll.passive="onScroll">
         <div style="display: flex; flex-direction: column; justify-content: flex-end; flex: 1 0 auto; gap: var(--sp-8); padding: var(--sp-12) var(--sp-12)">
-          <div v-if="hasOlder" style="text-align: center"><button type="button" class="mi-btn" @click="loadOlder">Earlier messages</button></div>
+          <div v-if="hasOlder" style="text-align: center"><Button @click="loadOlder">Earlier messages</Button></div>
           <EmptyState v-if="!conversation.length && !loading" icon="panel-messages" text="No messages exchanged" />
           <template v-for="row in rows" :key="row.kind === 'gap' ? row.id : row.message.id">
-            <div v-if="row.kind === 'gap'" class="mi-gap"><span>{{ row.omitted }} messages omitted: the flow outran the screen</span><button type="button" class="mi-btn" @click="fillGap(row)">Load</button></div>
+            <div v-if="row.kind === 'gap'" class="mi-gap"><span>{{ row.omitted }} messages omitted: the flow outran the screen</span><Button @click="fillGap(row)">Load</Button></div>
             <div v-else-if="conversation.includes(row.message)" class="mi-bubble" role="button" tabindex="0" :title="`Life cycle of this message`" :style="bubble(row.message)" @click="openLife(row.message, $event)" @keydown.enter.prevent="openLife(row.message, $event)">
-              <span style="color: var(--text-muted); font-size: var(--fs-xs)">
-                <template v-if="isAll"><span style="color: var(--text); font-weight: 500">{{ row.message.sender }}</span> {{ row.message.performative }} <span style="color: var(--text); font-weight: 500">{{ row.message.receiver }}</span></template>
+              <span style="color: var(--text-muted); font-size: var(--fs-small)">
+                <template v-if="isAll"><span style="color: var(--text); font-weight: var(--fw-medium)">{{ row.message.sender }}</span> {{ row.message.performative }} <span style="color: var(--text); font-weight: var(--fw-medium)">{{ row.message.receiver }}</span></template>
                 <template v-else>{{ row.message.performative }}</template>
               </span>
               <div style="display: flex; align-items: flex-end; gap: var(--sp-12)">
                 <span class="mi-bchip" :style="{ background: chipColors(row.message).bg, color: chipColors(row.message).fg, border: 'none' }">{{ row.message.content }}</span>
-                <span style="margin-left: auto; color: var(--text-muted); font-size: var(--fs-xs); white-space: nowrap; display: inline-flex; align-items: center; gap: var(--sp-4)">
+                <span style="margin-left: auto; color: var(--text-muted); font-size: var(--fs-small); white-space: nowrap; display: inline-flex; align-items: center; gap: var(--sp-4)">
                   <span v-if="row.message.sent">{{ formatTime(row.message.sent.timeMilliseconds) }}</span>
                   <CycleLink v-if="row.message.sent" :cycle="row.message.sent.cycle" :title="`Go to cycle ${row.message.sent.cycle} of ${row.message.sender}`" @click.stop="goTo(row.message)" />
                   <CycleLink v-if="row.message.read" icon="received" :cycle="row.message.read.cycle" :title="`Go to cycle ${row.message.read.cycle} of ${row.message.receiver}, where the message was read`" @click.stop="goTo(row.message, 'read')" />
@@ -149,9 +151,9 @@ void counts
           <PanelSection v-for="g in [{ key: 'recvOpen', label: 'Received', list: received, icon: 'received' }, { key: 'sentOpen', label: 'Sent', list: sent, icon: 'sent' }] as const" :key="g.key" :label="g.label" :icon="g.icon" :count="g.list.length" :open="filters.messages[g.key]" @toggle="filters.messages[g.key] = !filters.messages[g.key]">
             <template v-if="isAll">
               <template v-for="[peer, items] in byPeer(g.list, (g.key === 'recvOpen') !== !!isMas ? 'sender' : 'receiver')" :key="peer">
-                <button type="button" class="mi-sechead" style="padding: var(--sp-4) 0" :aria-expanded="inspector.isOpen(groupKey(g.key, peer))" @click="inspector.toggleSection(groupKey(g.key, peer))">
+                <button type="button" class="mi-sechead mi-sechead-sub" style="padding: var(--sp-4) 0" :aria-expanded="inspector.isOpen(groupKey(g.key, peer))" @click="inspector.toggleSection(groupKey(g.key, peer))">
                   <span :style="{ display: 'inline-grid', transform: inspector.isOpen(groupKey(g.key, peer)) ? 'none' : 'rotate(-90deg)' }"><svg width="12" height="12" viewBox="0 0 14 14" fill="none"><path d="M3.5 5.5L7 9l3.5-3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
-                  <span>{{ peer }}</span><span class="mi-count">{{ items.length }}</span>
+                  <span>{{ peer }}</span><Count>{{ items.length }}</Count>
                 </button>
                 <div v-if="inspector.isOpen(groupKey(g.key, peer))" class="mi-chips" style="padding-left: var(--sp-16)">
                   <EntityChip v-for="m in items" :key="m.id" type="message" :id="m.id" :label="`${m.performative}(${m.content})`" icon />

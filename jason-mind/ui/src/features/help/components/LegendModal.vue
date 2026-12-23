@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DialogHeader from '@/shared/components/DialogHeader.vue'
 import EntityChip from '@/shared/components/EntityChip.vue'
 import { CONCEPT_ICON } from '@/shared/domain/entities'
 import { Icon } from '@/shared/ui'
@@ -69,6 +70,7 @@ const SECTIONS: { title: string; rows: Row[] }[] = [
     rows: [
       { icon: 'chat', label: 'Colored chips', desc: 'A cycle, belief, intention, event, message, plan or action cited by the answer. Click one to open it in its cycle.' },
       { icon: 'chip-goal', label: 'Code in answers', desc: 'Goals (!g), tests (?t), beliefs (+b) and actions (.act) in the text get the color of the matching chip.' },
+      { icon: 'code', label: 'Source references', desc: 'A file with its lines (leader.asl:55–58), or a snippet that exists in the code of an agent, is one neutral chip. Click it to open the Source code of that agent at those lines, highlighted.' },
     ],
   },
   {
@@ -91,19 +93,19 @@ const SECTIONS: { title: string; rows: Row[] }[] = [
 <template>
   <div class="mi-legscrim" @click="ui.legend = false">
     <div role="dialog" aria-label="Legend" class="mi-legend" @click.stop>
-      <div class="mi-ph"><h2>Legend</h2><button type="button" class="mi-btn mi-icon" title="Close legend" aria-label="Close legend" style="margin-left: auto; border-color: transparent; color: var(--text-muted)" @click="ui.legend = false"><Icon name="close" /></button></div>
+      <DialogHeader title="Legend" close-label="Close legend" @close="ui.legend = false" />
       <div style="overflow: auto; padding: 0 var(--sp-12) var(--sp-12); display: flex; flex-direction: column; gap: var(--sp-12)">
         <div v-for="it in ITEMS" :key="it.type" style="flex-shrink: 0; display: flex; align-items: center; gap: var(--sp-16); min-height: 28px">
           <span style="width: 230px; flex-shrink: 0; min-width: 0; display: flex; align-items: center"><EntityChip :type="it.type" :label="it.label" :id-badge="it.badge ?? null" icon static /></span>
-          <span style="flex: 1; min-width: 0; font-size: var(--fs-sm); line-height: 1.45; color: var(--text-muted)" v-html="it.desc" />
+          <span style="flex: 1; min-width: 0; font-size: var(--fs-body); line-height: var(--lh-body); color: var(--text-muted)" v-html="it.desc" />
         </div>
         <template v-for="sec in SECTIONS" :key="sec.title">
-          <strong style="flex-shrink: 0; margin-top: var(--sp-8); font-size: var(--fs-sm); font-weight: 600">{{ sec.title }}</strong>
+          <strong style="flex-shrink: 0; margin-top: var(--sp-8); font-size: var(--fs-body); font-weight: var(--fw-strong)">{{ sec.title }}</strong>
           <div v-for="r in sec.rows" :key="sec.title + r.label" style="flex-shrink: 0; display: flex; align-items: center; gap: var(--sp-16); min-height: 28px">
-            <span style="width: 230px; flex-shrink: 0; min-width: 0; display: flex; align-items: center; gap: var(--sp-8); font-size: var(--fs-sm)">
+            <span style="width: 230px; flex-shrink: 0; min-width: 0; display: flex; align-items: center; gap: var(--sp-8); font-size: var(--fs-body)">
               <span style="display: inline-grid; place-items: center; width: 20px; height: 20px"><Icon :name="r.icon" /></span>{{ r.label }}
             </span>
-            <span style="flex: 1; min-width: 0; font-size: var(--fs-sm); line-height: 1.45; color: var(--text-muted)">{{ r.desc }}</span>
+            <span style="flex: 1; min-width: 0; font-size: var(--fs-body); line-height: var(--lh-body); color: var(--text-muted)">{{ r.desc }}</span>
           </div>
         </template>
       </div>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Count from '@/shared/components/Count.vue'
 import ChatPanel from '@/features/chat/components/ChatPanel.vue'
 import ChatActions from '@/features/chat/components/ChatActions.vue'
 import { computed, reactive } from 'vue'
@@ -36,8 +37,8 @@ const events = computed(() => inspector.state?.events?.length ?? null)
 
 <template>
   <FloatingHost class="mi-fl" :source="source">
-    <template #count-int><span class="mi-count">{{ intentions }}</span></template>
-    <template #count-ev><span class="mi-count">{{ events }}</span></template>
+    <template #count-int><Count>{{ intentions }}</Count></template>
+    <template #count-ev><Count>{{ events }}</Count></template>
     <template #actions-bel><BeliefsActions /></template>
     <template #actions-code><SourceActions /></template>
     <template #actions-console><ConsoleActions /></template>

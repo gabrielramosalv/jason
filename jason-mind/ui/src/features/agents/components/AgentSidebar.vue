@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StatusDot from '@/shared/components/StatusDot.vue'
 import { storeToRefs } from 'pinia'
 import { Icon } from '@/shared/ui'
 import { useLayoutStore } from '@/stores/layout.store'
@@ -34,14 +35,14 @@ function startResize(e: PointerEvent) {
         :key="a.name"
         type="button"
         class="mi-row"
-        :style="{ ...((session.allAgents ? a.name === session.focused : a.name === selectedAgent) ? { background: 'var(--sel-bg)' } : {}), flexDirection: 'column', alignItems: 'stretch', justifyContent: 'center', height: '28px', flex: '0 0 auto', gap: 'var(--sp-4)', padding: '0 var(--sp-12)' }"
+        :style="{ ...((session.allAgents ? a.name === session.focused : a.name === selectedAgent) ? { background: 'var(--sel-bg)' } : {}), flexDirection: 'column', alignItems: 'stretch', justifyContent: 'center', height: 'var(--ctl-h)', flex: '0 0 auto', gap: 'var(--sp-4)', padding: '0 var(--sp-12)' }"
         @click="session.allAgents ? session.toggleFocus(a.name) : session.openAgent(a.name)"
       >
         <span style="display: flex; align-items: center; gap: var(--sp-8)">
-          <span class="mi-dot" style="flex-shrink: 0" :style="{ background: agentDot(a) }" title="state" />
+          <StatusDot style="flex-shrink: 0" title="state" :color="agentDot(a)" />
           
-          <strong style="font-weight: 500; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{ a.name }}</strong>
-          <span style="flex-shrink: 0; margin-left: auto; color: var(--text-muted); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: var(--sp-4)" title="cycles"><Icon name="cycle" :size="11" />{{ a.newestCycle ?? 0 }}</span>
+          <strong style="font-weight: var(--fw-medium); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{ a.name }}</strong>
+          <span style="flex-shrink: 0; margin-left: auto; color: var(--text-muted); font-size: var(--fs-small); font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: var(--sp-4)" title="cycles"><Icon name="cycle" :size="11" />{{ a.newestCycle ?? 0 }}</span>
         </span>
       </button>
       <p v-if="!agents.length" class="mi-empty">No agents registered yet</p>

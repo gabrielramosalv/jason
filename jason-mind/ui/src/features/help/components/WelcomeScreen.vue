@@ -45,7 +45,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
       </div>
       <div class="mi-in mi-welcome-actions" style="--i: 12">
         <Button variant="primary" @click="ui.closeWelcome()">Get started</Button>
-        <Button @click="ui.closeWelcome(); ui.startTour()">Take the tour</Button>
+        <Button variant="ghost" @click="ui.closeWelcome(); ui.startTour()">Take the tour</Button>
       </div>
       <p class="mi-in mi-credit mi-welcome-credit" style="--i: 13">Developed by <a href="https://github.com/gabrielramosalv" target="_blank" rel="noopener noreferrer">Gabriel Lima</a> · Built on <a href="https://jason-lang.github.io/" target="_blank" rel="noopener noreferrer">Jason</a>, by Jomi F. Hübner and Rafael H. Bordini</p>
     </div>
@@ -53,17 +53,17 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
 </template>
 
 <style scoped>
-.mi-welcome { position: fixed; inset: 0; z-index: 1100; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; overflow: auto; padding: var(--sp-24, 24px); background: var(--bg-main); color: var(--text); }
-.mi-welcome-body { position: relative; z-index: 1; width: 960px; max-width: 100%; display: flex; flex-direction: column; gap: var(--sp-12); }
-.mi-welcome-hello { margin: 0; display: flex; align-items: center; gap: var(--sp-8); font-size: var(--fs-4xl); font-weight: 600; letter-spacing: -0.01em; color: var(--accent); }
-.mi-welcome-wave { display: inline-block; font-size: var(--fs-5xl); line-height: 1; transform-origin: 70% 75%; animation: mi-welcome-wave 900ms ease-in-out 500ms 1 both; }
-.mi-welcome h1 { margin: 0; font-size: var(--fs-3xl); font-weight: 600; letter-spacing: -0.01em; }
-.mi-welcome-lead { margin: 0; max-width: 720px; font-size: var(--fs-md); line-height: 1.5; color: var(--text-muted); }
+.mi-welcome { position: fixed; inset: 0; z-index: calc(var(--z-tour) + 3); display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; overflow: auto; padding: var(--sp-24); background: var(--bg-main); color: var(--text); }
+.mi-welcome-body { position: relative; z-index: var(--z-raised); width: 960px; max-width: 100%; display: flex; flex-direction: column; gap: var(--sp-12); }
+.mi-welcome-hello { margin: 0; display: flex; align-items: center; gap: var(--sp-8); font-size: var(--fs-display); font-weight: var(--fw-strong); letter-spacing: -0.01em; color: var(--text); }
+.mi-welcome-wave { display: inline-block; font-size: var(--fs-display); line-height: var(--lh-none); transform-origin: 70% 75%; animation: mi-welcome-wave 900ms ease-in-out 500ms 1 both; }
+.mi-welcome h1 { margin: 0; font-size: var(--fs-title); font-weight: var(--fw-strong); letter-spacing: -0.01em; }
+.mi-welcome-lead { margin: 0; max-width: 720px; font-size: var(--fs-body); line-height: var(--lh-body); color: var(--text-muted); }
 .mi-welcome-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-8); margin: var(--sp-4) 0; }
-.mi-welcome-part { display: flex; gap: var(--sp-8); padding: var(--sp-8) var(--sp-12); border: 1px solid var(--bd-card); border-radius: 12px; background: var(--bg-card); }
+.mi-welcome-part { display: flex; gap: var(--sp-8); padding: var(--sp-8) var(--sp-12); border: 1px solid var(--bd); border-radius: var(--r-lg); background: var(--bg-card); }
 .mi-welcome-icon { flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; color: var(--text); }
-.mi-welcome-part strong { font-size: var(--fs-sm); font-weight: 600; }
-.mi-welcome-part p { margin: var(--sp-2, 2px) 0 0; font-size: var(--fs-s); line-height: 1.4; color: var(--text-muted); }
+.mi-welcome-part strong { font-size: var(--fs-body); font-weight: var(--fw-strong); }
+.mi-welcome-part p { margin: var(--sp-2) 0 0; font-size: var(--fs-small); line-height: var(--lh-snug); color: var(--text-muted); }
 .mi-welcome-actions { display: flex; gap: var(--sp-8); }
 .mi-welcome-credit { margin: var(--sp-4) 0 0; }
 @media (max-width: 860px) { .mi-welcome-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

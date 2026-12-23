@@ -43,7 +43,7 @@ function startResize(e: PointerEvent) {
 </template>
 
 <style scoped>
-.mi-chatcol { position: relative; flex: 0 0 auto; min-height: 0; align-self: stretch; display: flex; flex-direction: column; }
+.mi-chatcol { position: relative; margin-left: calc(var(--sp-4) * -1); flex: 0 0 auto; min-height: 0; align-self: stretch; display: flex; flex-direction: column; }
 .mi-chatcol :deep(.mi-grid) { flex: 1 1 0; min-height: 0; }
-.mi-chatcol-grip { position: absolute; left: -2px; top: 0; bottom: 0; width: 8px; cursor: col-resize; z-index: 5; }
+.mi-chatcol-grip { position: absolute; left: -2px; top: 0; bottom: 0; width: 8px; cursor: col-resize; z-index: var(--z-sticky); }
 </style>

@@ -30,7 +30,7 @@ import { performativeColors } from '@/features/messages/domain/performative'
 import type { MasMessage } from '@/features/messages/types/message.types'
 import { agentColor, eyeColor, hash } from '@/shared/domain/agent-color'
 import { usePolling } from '@/shared/composables/usePolling'
-import { Button, Icon, IconButton } from '@/shared/ui'
+import { Button, Icon, IconButton, MenuItem } from '@/shared/ui'
 import { CONCEPT_COLORS, CONCEPT_ICON, conceptOf } from '@/shared/domain/entities'
 import type { IconName } from '@/shared/ui/icons'
 import { useLayoutStore } from '@/stores/layout.store'
@@ -1257,8 +1257,8 @@ onBeforeUnmount(() => {
     <AgentSwitcher />
     <div class="mi-cyc">
     <div class="mi-cycgroup">
-      <IconButton icon="first" label="First step" :style="{ opacity: atFirst ? 0.6 : 1 }" @click="goToStart" />
-      <IconButton icon="previous" label="Previous step" :style="{ opacity: atFirst ? 0.6 : 1 }" @click="stepBy(-1)" />
+      <IconButton icon="first" label="First step" :style="{ opacity: atFirst ? 'var(--op-dim)' : 1 }" @click="goToStart" />
+      <IconButton icon="previous" label="Previous step" :style="{ opacity: atFirst ? 'var(--op-dim)' : 1 }" @click="stepBy(-1)" />
       <IconButton :icon="running ? 'pause' : 'play'" :size="14" :label="running ? 'Pause' : 'Play'" @click="togglePlay" />
       <IconButton icon="next" label="Next step" :style="{ opacity: mode === 'live' ? 0.6 : 1 }" @click="stepBy(1)" />
       <IconButton icon="last" label="Go to the last step (live)" :style="{ opacity: mode === 'live' ? 0.6 : 1 }" @click="goLive" />
@@ -1275,14 +1275,14 @@ onBeforeUnmount(() => {
       </div>
     </div>
     <div style="position: relative; display: inline-flex; margin-left: auto">
-      <Button style="padding: 0 var(--sp-4)" title="Playback speed" aria-label="Playback speed" aria-haspopup="menu" :aria-expanded="speedMenu" @click="speedMenu = !speedMenu">
+      <Button variant="ghost" style="padding: 0 var(--sp-4)" title="Playback speed" aria-label="Playback speed" aria-haspopup="menu" :aria-expanded="speedMenu" @click="speedMenu = !speedMenu">
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M2.5 12a6 6 0 1 1 11 0" /><path d="M8 9.5l3-3" /><circle cx="8" cy="9.5" r="1" /></svg>
         {{ speed }}x
       </Button>
       <template v-if="speedMenu">
         <div class="mi-scrim" @click="speedMenu = false" />
         <div role="menu" aria-label="Playback speed" class="mi-pop mi-speeds">
-          <button v-for="s in SPEEDS" :key="s" type="button" role="menuitemradio" class="mi-row" :aria-checked="s === speed" :style="s === speed ? { background: 'var(--sel-bg)' } : {}" @click="pickSpeed(s)">{{ s }}x</button>
+          <MenuItem v-for="s in SPEEDS" :key="s" role="menuitemradio" :selected="s === speed" @click="pickSpeed(s)">{{ s }}x</MenuItem>
         </div>
       </template>
     </div>
@@ -1302,10 +1302,10 @@ onBeforeUnmount(() => {
         </g>
         <circle v-for="h in sensed.halos" :key="h.id" class="mi-dim" :style="{ opacity: dim(h.agent) }" :cx="h.x" :cy="h.y" :r="h.r" fill="none" stroke="var(--orb-hi)" stroke-width="2" :stroke-opacity="h.opacity" />
         <g v-for="b in flights.balls" :key="`${b.id}-label`" class="mi-dim" :style="{ opacity: dim(...b.ends) }">
-          <text :x="b.x" :y="b.y + 21" text-anchor="middle" :style="{ fill: b.color, stroke: 'var(--bg-main)', strokeWidth: '4px', paintOrder: 'stroke', fontSize: '11.5px', pointerEvents: 'none' }" :opacity="b.opacity">{{ b.label }}</text>
+          <text :x="b.x" :y="b.y + 21" text-anchor="middle" :style="{ fill: b.color, stroke: 'var(--bg-main)', strokeWidth: '4px', paintOrder: 'stroke', fontSize: 'var(--fs-small)', pointerEvents: 'none' }" :opacity="b.opacity">{{ b.label }}</text>
         </g>
         <g v-for="b in sensed.balls" :key="`${b.id}-label`" class="mi-dim" :style="{ opacity: dim(b.agent) }">
-          <text :x="b.x" :y="b.y + 21" text-anchor="middle" :style="{ fill: b.color, stroke: 'var(--bg-main)', strokeWidth: '4px', paintOrder: 'stroke', fontSize: '11.5px', pointerEvents: 'none' }" :opacity="b.opacity">{{ b.label }}</text>
+          <text :x="b.x" :y="b.y + 21" text-anchor="middle" :style="{ fill: b.color, stroke: 'var(--bg-main)', strokeWidth: '4px', paintOrder: 'stroke', fontSize: 'var(--fs-small)', pointerEvents: 'none' }" :opacity="b.opacity">{{ b.label }}</text>
         </g>
         <g v-for="b in flights.balls" :key="b.id" class="mi-dim" :style="{ opacity: dim(...b.ends) }">
           <title>{{ b.title }}</title>
@@ -1345,26 +1345,26 @@ onBeforeUnmount(() => {
             </g>
           </Transition>
           <circle v-if="selected === n.name || hovered === n.name || dragging?.name === n.name" :r="RADIUS + 13" fill="none" style="stroke: var(--text)" stroke-width="1.5" stroke-opacity="0.7" />
-          <text text-anchor="middle" :y="RADIUS + 18" style="fill: var(--text); font-size: var(--fs-sm)">{{ n.name }}</text>
+          <text text-anchor="middle" :y="RADIUS + 18" style="fill: var(--text); font-size: var(--fs-body)">{{ n.name }}</text>
         </g>
         <g v-for="g in bubbleGroups" :key="`${g.agent}-bubbles`" class="mi-dim" :style="{ opacity: dim(g.agent), pointerEvents: 'none' }">
           <g v-for="(b, i) in g.items" :key="b.id" :opacity="Math.max(0, b.opacity) * (i === 0 ? 1 : i === 1 ? 0.55 : 0.3)" style="pointer-events: all; cursor: pointer" @click.stop="openLog(g.agent, b, $event)">
-            <path :d="bubblePath(g.side > 0 ? g.x : g.x - b.w, b.y, b.w, i === 0 ? g.side : 0)" style="fill: var(--bg-card); stroke: var(--bd-card)" />
-            <text :x="(g.side > 0 ? g.x : g.x - b.w) + 11" :y="b.y + 18.5" style="fill: var(--text); font-size: var(--fs-md)">{{ b.text }}</text>
+            <path :d="bubblePath(g.side > 0 ? g.x : g.x - b.w, b.y, b.w, i === 0 ? g.side : 0)" style="fill: var(--bg-card); stroke: var(--bd)" />
+            <text :x="(g.side > 0 ? g.x : g.x - b.w) + 11" :y="b.y + 18.5" style="fill: var(--text); font-size: var(--fs-body)">{{ b.text }}</text>
           </g>
         </g>
         </g>
       </svg>
       <AgentWindows :agent="selected" />
       <template v-if="logPop">
-        <div style="position: absolute; inset: 0; z-index: 30" @click="closeLog()" />
-        <div role="dialog" :aria-label="`Log of ${logPop.agent}`" class="mi-pop" :style="{ left: `${logPop.x}px`, top: `${logPop.y}px`, width: '320px', maxHeight: '180px', padding: 'var(--sp-8)', gap: 'var(--sp-4)', zIndex: 31 }" @keydown.esc="closeLog()">
+        <div style="position: absolute; inset: 0; z-index: calc(var(--z-popover) - 1)" @click="closeLog()" />
+        <div role="dialog" :aria-label="`Log of ${logPop.agent}`" class="mi-pop" :style="{ left: `${logPop.x}px`, top: `${logPop.y}px`, width: '320px', maxHeight: '180px', padding: 'var(--sp-8)', gap: 'var(--sp-4)', zIndex: 'var(--z-popover)' }" @keydown.esc="closeLog()">
           <div style="display: flex; align-items: center; gap: var(--sp-8); font-size: inherit; color: var(--text)">
             <span title="agent" style="display: inline-flex; align-items: center; gap: var(--sp-4)"><Icon name="agents" :size="12" />{{ logPop.agent }}</span>
             <span title="cycle" style="display: inline-flex; align-items: center; gap: var(--sp-4)"><Icon name="cycle" :size="11" />{{ logPop.cycle }}</span>
-            <button type="button" class="mi-btn mi-icon" title="Close" aria-label="Close" style="margin-left: auto; border-color: transparent; color: var(--text-muted)" @click="closeLog()"><Icon name="close" :size="14" /></button>
+            <IconButton icon="close" label="Close" muted :size="14" style="margin-left: auto; color: var(--text-muted)" @click="closeLog()" />
           </div>
-          <div style="white-space: pre-wrap; overflow-wrap: anywhere; overflow-y: auto; font-size: var(--fs-s); padding: var(--sp-8) 0; color: var(--text); user-select: text">{{ logPop.text }}</div>
+          <div style="white-space: pre-wrap; overflow-wrap: anywhere; overflow-y: auto; font-size: var(--fs-small); padding: var(--sp-8) 0; color: var(--text); user-select: text">{{ logPop.text }}</div>
         </div>
       </template>
       <div class="mi-hud">
@@ -1380,15 +1380,15 @@ onBeforeUnmount(() => {
       </div>
       <div class="mi-tools">
         <div class="mi-zoombox" role="group" aria-label="Zoom" style="opacity: 1">
-          <button type="button" class="mi-zbtn" title="Fit to view" aria-label="Fit to view" @click="fitView"><Icon name="fit" /></button>
-          <button type="button" class="mi-zbtn" title="Zoom out" aria-label="Zoom out" @click="zoomBy(1 / 1.2)"><Icon name="minimize" /></button>
-          <button type="button" class="mi-zbtn" title="Zoom in" aria-label="Zoom in" @click="zoomBy(1.2)"><Icon name="zoom-in" /></button>
+          <IconButton icon="fit" label="Fit to view" muted @click="fitView" />
+          <IconButton icon="minimize" label="Zoom out" muted @click="zoomBy(1 / 1.2)" />
+          <IconButton icon="zoom-in" label="Zoom in" muted @click="zoomBy(1.2)" />
         </div>
       <div role="group" aria-label="Shown entities" class="mi-player">
         <template v-for="f in STEP_TYPES" :key="f.type">
           <!-- os logs ligados por padrão ficam antes dos tipos que começam desligados -->
-          <IconButton v-if="f.type === 'subgoal'" icon="console" :size="15" :label="`${showLogs ? 'Hide' : 'Show'} log bubbles`" :pressed="showLogs" :style="{ color: showLogs ? LOG_COLOR : 'var(--text-muted)', opacity: showLogs ? 1 : 0.45 }" @click="showLogs = !showLogs" />
-          <IconButton :icon="f.icon" :size="15" :label="`${filters.has(f.type) ? 'Hide' : 'Show'} ${f.label.toLowerCase()}`" :pressed="filters.has(f.type)" :style="{ color: filters.has(f.type) ? f.color : 'var(--text-muted)', opacity: filters.has(f.type) ? 1 : 0.45 }" @click="toggleFilter(f.type)" />
+          <IconButton v-if="f.type === 'subgoal'" icon="console" :size="15" :label="`${showLogs ? 'Hide' : 'Show'} log bubbles`" :pressed="showLogs" :style="{ color: showLogs ? LOG_COLOR : 'var(--text-muted)', opacity: showLogs ? 1 : 'var(--op-faint)' }" @click="showLogs = !showLogs" />
+          <IconButton :icon="f.icon" :size="15" :label="`${filters.has(f.type) ? 'Hide' : 'Show'} ${f.label.toLowerCase()}`" :pressed="filters.has(f.type)" :style="{ color: filters.has(f.type) ? f.color : 'var(--text-muted)', opacity: filters.has(f.type) ? 1 : 'var(--op-faint)' }" @click="toggleFilter(f.type)" />
         </template>
       </div>
       </div>
@@ -1431,13 +1431,13 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .mi-glide {
-  transition: transform 0.25s ease;
+  transition: transform var(--dur) var(--ease);
 }
 .mi-tie {
-  transition: stroke-opacity 0.4s ease;
+  transition: stroke-opacity var(--dur-slow) var(--ease);
 }
 .mi-dim {
-  transition: opacity 0.4s ease;
+  transition: opacity var(--dur-slow) var(--ease);
 }
 .mi-agent-node {
   animation: mi-appear 0.5s ease;
@@ -1470,7 +1470,7 @@ onBeforeUnmount(() => {
   }
 }
 .mi-lid {
-  transition: transform 0.2s ease;
+  transition: transform var(--dur) var(--ease);
 }
 .mi-shut {
   transform: scaleY(0.12);
@@ -1488,8 +1488,8 @@ onBeforeUnmount(() => {
   gap: var(--sp-4);
   padding: var(--sp-4);
   background: var(--bg-card);
-  border: 1px solid var(--bd-card);
-  border-radius: var(--r-xl);
+  border: 1px solid var(--bd);
+  border-radius: var(--r-lg);
 }
 .mi-captions {
   flex: 1 1 0;
@@ -1508,7 +1508,7 @@ onBeforeUnmount(() => {
   gap: var(--sp-4);
   flex-wrap: wrap;
   min-height: 24px;
-  font-size: var(--fs-sm);
+  font-size: var(--fs-body);
   color: var(--text-muted);
 }
 .mi-caption.mi-active .mi-who {
@@ -1552,7 +1552,7 @@ onBeforeUnmount(() => {
 }
 .mi-hud {
   position: absolute;
-  z-index: 2;
+  z-index: var(--z-raised);
   left: 12px;
   right: 12px;
   bottom: 12px;
@@ -1569,37 +1569,37 @@ onBeforeUnmount(() => {
 }
 .mi-dockgrip {
   flex: 0 0 8px;
-  margin-top: -4px;
+  margin-top: calc(var(--sp-4) * -1);
   cursor: row-resize;
   position: relative;
-  z-index: 2;
+  z-index: var(--z-raised);
 }
 .mi-dockbox {
   position: relative;
   flex: 0 0 auto;
   display: flex;
-  margin-top: -4px;
+  margin-top: calc(var(--sp-4) * -1);
 }
 .mi-dockbox > .mi-grid {
   flex: 1 1 0;
 }
 .mi-track {
   position: absolute;
-  z-index: 5;
+  z-index: var(--z-sticky);
   top: calc(100% + var(--sp-4));
   left: var(--sp-4);
   right: calc(37px + var(--sp-4));
   box-sizing: border-box;
-  padding: var(--sp-8) var(--sp-12, 12px);
+  padding: var(--sp-8) var(--sp-12);
   display: flex;
   flex-direction: column;
   align-items: stretch;
   background: var(--bg-card);
-  border: 1px solid var(--bd-card);
-  border-radius: var(--r-xl);
+  border: 1px solid var(--bd);
+  border-radius: var(--r-lg);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.15s ease 0.3s;
+  transition: opacity var(--dur-fast) var(--ease) var(--dur);
 }
 .mi-playbar .mi-cyc::after {
   content: '';
@@ -1622,7 +1622,7 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   gap: var(--sp-4);
-  font-size: var(--fs-xs);
+  font-size: var(--fs-small);
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
   white-space: nowrap;
@@ -1661,20 +1661,20 @@ onBeforeUnmount(() => {
 .mi-progress::-webkit-slider-runnable-track {
   height: 2px;
   border-radius: 0;
-  background: linear-gradient(to right, var(--text-muted) var(--p), var(--bd-card) var(--p));
+  background: linear-gradient(to right, var(--text-muted) var(--p), var(--bd) var(--p));
 }
 .mi-progress::-webkit-slider-thumb {
   appearance: none;
   width: 2px;
   height: 14px;
   margin-top: -6px;
-  border-radius: 1px;
+  border-radius: var(--r-sm);
   background: var(--text-muted);
 }
 .mi-progress::-moz-range-track {
   height: 2px;
   border-radius: 0;
-  background: var(--bd-card);
+  background: var(--bd);
 }
 .mi-progress::-moz-range-progress {
   height: 2px;
@@ -1684,12 +1684,12 @@ onBeforeUnmount(() => {
   width: 2px;
   height: 14px;
   border: none;
-  border-radius: 1px;
+  border-radius: var(--r-sm);
   background: var(--text-muted);
 }
 .mi-fade-enter-active,
 .mi-fade-leave-active {
-  transition: opacity 0.25s ease;
+  transition: opacity var(--dur) var(--ease);
 }
 .mi-fade-enter-from,
 .mi-fade-leave-to {
@@ -1700,7 +1700,7 @@ onBeforeUnmount(() => {
   height: 7px;
   border-radius: 50%;
   background: var(--text-muted);
-  transition: background 0.3s ease;
+  transition: background var(--dur) var(--ease);
 }
 .mi-live-on {
   background: var(--live);

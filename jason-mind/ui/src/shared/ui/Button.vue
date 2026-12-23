@@ -5,7 +5,7 @@ import Spinner from './Spinner.vue'
 defineOptions({ inheritAttrs: false })
 
 const props = withDefaults(
-  defineProps<{ variant?: 'default' | 'primary' | 'soft'; disabled?: boolean; pressed?: boolean; loading?: boolean }>(),
+  defineProps<{ variant?: 'default' | 'primary' | 'soft' | 'danger' | 'ghost'; disabled?: boolean; pressed?: boolean; loading?: boolean }>(),
   { variant: 'default', loading: undefined },
 )
 

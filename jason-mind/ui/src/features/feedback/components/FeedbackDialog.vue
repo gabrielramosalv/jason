@@ -1,11 +1,15 @@
 <script setup lang="ts">
+import DialogHeader from '@/shared/components/DialogHeader.vue'
+import Notice from '@/shared/components/Notice.vue'
 import { onMounted, ref, watch } from 'vue'
-import { Button, Icon } from '@/shared/ui'
+import { Button, Icon, Segmented, TextArea, TextField } from '@/shared/ui'
 import { useSessionStore } from '@/stores/session.store'
 import { useUiStore } from '@/stores/ui.store'
 import FeaturePreview from './FeaturePreview.vue'
 import { useFeedback } from '../composables/useFeedback'
 import { FEATURES, SCALE, SUS, TEXT, UX_LITE } from '../domain/questions'
+
+const SCALE_OPTIONS = SCALE.map((n) => ({ value: n, label: String(n) }))
 
 /** O feedback como um roteiro, um passo por vez. */
 const ui = useUiStore()
@@ -23,10 +27,10 @@ watch(
 </script>
 
 <template>
-  <div style="position: absolute; inset: 0; z-index: 40; background: var(--scrim)" @click="close" />
+  <div style="position: absolute; inset: 0; z-index: calc(var(--z-dialog) - 1); background: var(--scrim)" @click="close" />
   <!-- as teclas digitadas aqui não são atalhos da tela de trás -->
   <div ref="dialog" role="dialog" :aria-label="TEXT.title" tabindex="-1" class="mi-dialog mi-feedback" @keydown.stop @keydown.esc="close">
-    <div class="mi-ph"><h2 style="display: inline-flex; align-items: center; gap: var(--sp-4)"><Icon name="feedback" />{{ TEXT.title }}</h2><button type="button" class="mi-btn mi-icon" :title="TEXT.close" :aria-label="TEXT.close" style="margin-left: auto; border-color: transparent; color: var(--text-muted)" @click="close"><Icon name="close" /></button></div>
+    <DialogHeader :title="TEXT.title" icon="feedback" :close-label="TEXT.close" @close="close" />
 
     <div class="mi-fbbody">
       <template v-if="state.step === 0">
@@ -34,7 +38,7 @@ watch(
         <p class="mi-fblead">{{ TEXT.consent }}</p>
         <label class="mi-fbfield mi-fbbottom">
           <span>{{ TEXT.code }}</span>
-          <input v-model="state.code" type="text" maxlength="40" class="mi-fbinput" @keydown.enter="next" />
+          <TextField v-model="state.code" type="text" maxlength="40" style="width: 100%" @keydown.enter="next" />
           <span class="mi-fbhint">{{ TEXT.codeHint }}</span>
         </label>
       </template>
@@ -50,14 +54,12 @@ watch(
           <div class="mi-fbform">
         <fieldset v-for="q in UX_LITE" :key="q.key" class="mi-fbq">
           <legend>{{ q.text }}</legend>
-          <div class="mi-fbscale">
-            <button v-for="n in SCALE" :key="n" type="button" :aria-pressed="answer[q.key] === n" @click="answer[q.key] = n">{{ n }}</button>
-          </div>
+          <Segmented v-model="answer[q.key]" :label="q.text" fill :options="SCALE_OPTIONS" />
           <div class="mi-fbends"><span>Discordo totalmente</span><span>Concordo totalmente</span></div>
         </fieldset>
         <label class="mi-fbfield">
           <span>{{ TEXT.comment }}</span>
-          <textarea v-model="answer.comment" rows="4" class="mi-fbinput" :placeholder="TEXT.commentHint" />
+          <TextArea v-model="answer.comment" rows="4" style="width: 100%" :placeholder="TEXT.commentHint" />
         </label>
           </div>
         </div>
@@ -67,9 +69,7 @@ watch(
         <span class="mi-fbhint">{{ TEXT.whole }} · {{ susIndex + 1 }} {{ TEXT.of }} {{ SUS.length }}</span>
         <fieldset :key="susIndex" class="mi-fbq">
           <legend class="mi-fbtitle">{{ SUS[susIndex] }}</legend>
-          <div class="mi-fbscale">
-            <button v-for="n in SCALE" :key="n" type="button" :aria-pressed="state.sus[susIndex] === n" @click="state.sus[susIndex] = n">{{ n }}</button>
-          </div>
+          <Segmented v-model="state.sus[susIndex]" :label="SUS[susIndex] ?? ''" fill :options="SCALE_OPTIONS" />
           <div class="mi-fbends"><span>Discordo totalmente</span><span>Concordo totalmente</span></div>
         </fieldset>
       </template>
@@ -77,20 +77,20 @@ watch(
       <template v-else>
         <strong class="mi-fbtitle" role="status">{{ state.sending === 'sent' ? TEXT.thanks : TEXT.review }}</strong>
         <p>{{ TEXT.rated }}: {{ rated }} {{ TEXT.of }} {{ FEATURES.length }}<br />{{ TEXT.answered }}: {{ answered }} {{ TEXT.of }} {{ SUS.length }}</p>
-        <p v-if="state.sending === 'failed'" class="mi-warnbox" role="alert">{{ TEXT.failed }}</p>
+        <Notice v-if="state.sending === 'failed'" role="alert">{{ TEXT.failed }}</Notice>
         <p v-else-if="!rated && !answered" class="mi-muted">{{ TEXT.empty }}</p>
         <p v-else-if="state.sending !== 'sent'">{{ TEXT.consent }}</p>
       </template>
     </div>
 
     <div class="mi-fbfoot">
-      <button v-if="state.step > 0 && state.sending !== 'sending' && state.sending !== 'sent'" type="button" class="mi-btn" @click="back">{{ TEXT.back }}</button>
+      <Button v-if="state.step > 0 && state.sending !== 'sending' && state.sending !== 'sent'" @click="back">{{ TEXT.back }}</Button>
       <span style="flex: 1" />
-      <button v-if="feature || susIndex !== null" type="button" class="mi-btn" @click="skip">{{ TEXT.skip }}</button>
-      <button v-if="!done" type="button" class="mi-btn primary" :disabled="!canAdvance" @click="next">{{ TEXT.next }}</button>
+      <Button v-if="feature || susIndex !== null" @click="skip">{{ TEXT.skip }}</Button>
+      <Button v-if="!done" variant="primary" :disabled="!canAdvance" @click="next">{{ TEXT.next }}</Button>
       <template v-else-if="state.sending === 'sent'">
-        <button type="button" class="mi-btn" @click="restart">{{ TEXT.restart }}</button>
-        <button type="button" class="mi-btn primary" @click="close">{{ TEXT.close }}</button>
+        <Button @click="restart">{{ TEXT.restart }}</Button>
+        <Button variant="primary" @click="close">{{ TEXT.close }}</Button>
       </template>
       <Button v-else variant="primary" :loading="state.sending === 'sending'" :disabled="!rated && !answered" @click="send(session.mas?.versions.mind ?? '')">
         {{ state.sending === 'sending' ? TEXT.sending : state.sending === 'failed' ? TEXT.retry : TEXT.send }}
@@ -118,16 +118,13 @@ watch(
   flex-direction: column;
   gap: var(--sp-16);
   padding: var(--sp-16);
-  font-size: var(--fs-xl);
-  line-height: 1.5;
+  font-size: var(--fs-lead);
+  line-height: var(--lh-body);
 }
 .mi-fbhint {
   color: var(--text-muted);
 }
-.mi-fbbody .mi-fbinput,
-.mi-fbbody .mi-fbscale button {
-  font-size: var(--fs-xl);
-}
+.mi-fbbody .mi-field,
 .mi-fbbody p {
   margin: 0;
 }
@@ -152,32 +149,20 @@ watch(
 }
 /* o texto de abertura, do tamanho do título de uma funcionalidade */
 .mi-fblead {
-  font-size: var(--fs-2xl);
+  font-size: var(--fs-title);
 }
 /* o código fica no pé da caixa */
 .mi-fbbottom {
   margin-top: auto;
 }
 .mi-fbtitle {
-  font-size: var(--fs-2xl);
-  font-weight: 500;
+  font-size: var(--fs-title);
+  font-weight: var(--fw-medium);
 }
 .mi-fbfield {
   display: flex;
   flex-direction: column;
   gap: var(--sp-4);
-}
-.mi-fbinput {
-  box-sizing: border-box;
-  width: 100%;
-  padding: var(--sp-8);
-  font: inherit;
-  color: inherit;
-  background: var(--bg-code);
-  border: 1px solid var(--bd-idle);
-  border-radius: var(--r-md);
-  outline: none;
-  resize: vertical;
 }
 .mi-fbq {
   margin: 0;
@@ -188,33 +173,11 @@ watch(
   padding: 0;
   margin-bottom: var(--sp-8);
 }
-.mi-fbscale {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: var(--sp-4);
-}
-.mi-fbscale button {
-  height: 32px;
-  border: 1px solid var(--bd-idle);
-  border-radius: var(--r-md);
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-.mi-fbscale button:hover {
-  background: var(--sel-hover);
-}
-.mi-fbscale button[aria-pressed='true'] {
-  border-color: var(--btn-primary-bg);
-  background: var(--btn-primary-bg);
-  color: var(--btn-primary-fg);
-}
 .mi-fbends {
   display: flex;
   justify-content: space-between;
   margin-top: var(--sp-4);
-  font-size: var(--fs-md);
+  font-size: var(--fs-body);
   color: var(--text-muted);
 }
 .mi-fbfoot {
@@ -222,10 +185,10 @@ watch(
   align-items: center;
   gap: var(--sp-4);
   padding: var(--sp-8) var(--sp-12);
-  border-top: 1px solid var(--bd-card);
+  border-top: 1px solid var(--bd);
 }
 .mi-fbfoot .primary:disabled {
-  opacity: 0.9;
+  opacity: var(--op-soft);
   cursor: default;
 }
 </style>

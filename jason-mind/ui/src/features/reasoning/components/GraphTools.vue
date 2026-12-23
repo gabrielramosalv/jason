@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { useVueFlow } from '@xyflow/vue'
-import { Icon } from '@/shared/ui'
+import { Icon, IconButton } from '@/shared/ui'
 
 /** Zoom e enquadramento do grafo. Fica dentro do VueFlow porque `useVueFlow` só enxerga o grafo do ancestral. */
 const root = ref<HTMLElement | null>(null)
@@ -109,9 +109,9 @@ watch(
 <template>
   <div ref="root" class="mi-gzoom">
     <div class="mi-zoombox" role="group" aria-label="Zoom" style="opacity: 1">
-      <button type="button" class="mi-zbtn" title="Fit to view" aria-label="Fit to view" @click="fitByUser()"><Icon name="fit" /></button>
-      <button type="button" class="mi-zbtn" title="Zoom out" aria-label="Zoom out" @click="zoomOut({ duration: 250 })"><Icon name="minimize" /></button>
-      <button type="button" class="mi-zbtn" title="Zoom in" aria-label="Zoom in" @click="zoomIn({ duration: 250 })"><Icon name="zoom-in" /></button>
+      <IconButton icon="fit" label="Fit to view" muted @click="fitByUser()" />
+      <IconButton icon="minimize" label="Zoom out" muted @click="zoomOut({ duration: 250 })" />
+      <IconButton icon="zoom-in" label="Zoom in" muted @click="zoomIn({ duration: 250 })" />
     </div>
     <slot />
   </div>

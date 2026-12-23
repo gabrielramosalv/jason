@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Count from '@/shared/components/Count.vue'
 import ChatPanel from '@/features/chat/components/ChatPanel.vue'
 import ChatActions from '@/features/chat/components/ChatActions.vue'
 import ChatSideColumn from '@/features/chat/components/ChatSideColumn.vue'
@@ -80,8 +81,8 @@ function resizeDock(e: PointerEvent) {
         <div style="position: relative; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column">
           <TimelineView :relevant-only="ui.relevantOnly" />
           <FloatingHost class="mi-fl">
-            <template #count-int><span class="mi-count">{{ intCount }}</span></template>
-            <template #count-ev><span class="mi-count">{{ evCount }}</span></template>
+            <template #count-int><Count>{{ intCount }}</Count></template>
+            <template #count-ev><Count>{{ evCount }}</Count></template>
             <template #actions-bel><BeliefsActions /></template>
             <template #actions-code><SourceActions /></template>
             <template #actions-console><ConsoleActions /></template>
@@ -101,8 +102,8 @@ function resizeDock(e: PointerEvent) {
           <div class="mi-tldockgrip" role="separator" aria-orientation="horizontal" aria-label="Resize height" @pointerdown.prevent="resizeDock" />
           <div class="mi-tldockbox" :style="{ height: `${layout.timelineHeight}px` }">
             <DockHost :model="timelineDock">
-              <template #count-int><span class="mi-count">{{ intCount }}</span></template>
-              <template #count-ev><span class="mi-count">{{ evCount }}</span></template>
+              <template #count-int><Count>{{ intCount }}</Count></template>
+              <template #count-ev><Count>{{ evCount }}</Count></template>
               <template #actions-bel><BeliefsActions /></template>
               <template #actions-code><SourceActions /></template>
               <template #actions-console><ConsoleActions /></template>
@@ -121,8 +122,8 @@ function resizeDock(e: PointerEvent) {
         </template>
       </template>
       <DockHost v-else>
-        <template #count-int><span class="mi-count">{{ intCount }}</span></template>
-        <template #count-ev><span class="mi-count">{{ evCount }}</span></template>
+        <template #count-int><Count>{{ intCount }}</Count></template>
+        <template #count-ev><Count>{{ evCount }}</Count></template>
         <template #actions-bel><BeliefsActions /></template>
         <template #actions-code><SourceActions /></template>
         <template #actions-console><ConsoleActions /></template>
@@ -147,13 +148,13 @@ function resizeDock(e: PointerEvent) {
   flex: 0 0 8px;
   cursor: row-resize;
   position: relative;
-  z-index: 6;
+  z-index: var(--z-sticky);
 }
 .mi-tldockbox {
   position: relative;
   flex: 0 0 auto;
   display: flex;
-  margin-top: -4px;
+  margin-top: calc(var(--sp-4) * -1);
 }
 .mi-tldockbox > .mi-grid {
   flex: 1 1 0;

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
 import { storeToRefs } from 'pinia'
-import { Icon } from '@/shared/ui'
+import { Icon, TextField, IconButton } from '@/shared/ui'
 import { useSearchStore } from '@/stores/search.store'
 import { useSessionStore } from '@/stores/session.store'
 import { useUiStore } from '@/stores/ui.store'
@@ -80,15 +80,15 @@ const op = (dim: boolean) => (dim ? 0.35 : 1)
 <template>
   <div v-if="selected" class="mi-cyc" data-tour="cycles">
     <div class="mi-cycgroup">
-      <button type="button" class="mi-btn mi-icon" title="First cycle" aria-label="First cycle" :style="{ opacity: op(atFirst) }" @click="session.goToCycle(oldest)"><Icon name="first" /></button>
-      <button type="button" class="mi-btn mi-icon" title="Previous cycle" aria-label="Previous cycle" :style="{ opacity: op(atFirst) }" @click="stepBy(-1)"><Icon name="previous" /></button>
-      <button type="button" class="mi-btn mi-icon" title="Next cycle" aria-label="Next cycle" :style="{ opacity: op(isLive) }" @click="stepBy(1)"><Icon name="next" /></button>
-      <button type="button" class="mi-btn mi-icon" title="Go to the last cycle" aria-label="Go to the last cycle" data-tour="live" :style="{ opacity: op(isLive) }" @click="session.goLive()"><Icon name="last" /></button>
+      <IconButton icon="first" label="First cycle" :style="{ opacity: op(atFirst) }" @click="session.goToCycle(oldest)" />
+      <IconButton icon="previous" label="Previous cycle" :style="{ opacity: op(atFirst) }" @click="stepBy(-1)" />
+      <IconButton icon="next" label="Next cycle" :style="{ opacity: op(isLive) }" @click="stepBy(1)" />
+      <IconButton icon="last" label="Go to the last cycle" data-tour="live" :style="{ opacity: op(isLive) }" @click="session.goLive()" />
     </div>
     <span class="mi-cycinfo" :title="isLive ? undefined : `Current cycle of ${total}`">
       <Icon name="cycle-current" />
-      <input v-if="editing" ref="input" v-model="draft" type="number" class="mi-cycinput" aria-label="Go to cycle" :min="oldest" :max="total" @keydown.enter="commit" @keydown.esc="editing = false" @blur="commit" />
-      <button v-else type="button" class="mi-cyclink" title="Click to go to a specific cycle" aria-label="Go to a specific cycle" style="background: transparent; cursor: text; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; margin: 0" @click="edit">{{ current }}</button>
+      <TextField v-if="editing" ref="input" v-model="draft" type="number" style="width: 64px" aria-label="Go to cycle" :min="oldest" :max="total" @keydown.enter="commit" @keydown.esc="editing = false" @blur="commit" />
+      <button v-else type="button" class="mi-cyclink" title="Click to go to a specific cycle" aria-label="Go to a specific cycle" style="background: transparent; cursor: text; font-size: var(--fs-small); font-variant-numeric: tabular-nums; margin: 0" @click="edit">{{ current }}</button>
       <span v-if="!isLive" style="position: absolute; left: 100%; top: 50%; transform: translateY(-50%); margin-left: calc(var(--sp-8) * -1); white-space: nowrap; color: var(--text-muted)">/ {{ total }}</span>
     </span>
   </div>

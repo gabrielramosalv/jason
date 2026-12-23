@@ -1,13 +1,16 @@
 <script setup lang="ts">
-import Spinner from '@/shared/ui/Spinner.vue'
+import StatusDot from '@/shared/components/StatusDot.vue'
+import AiSparkles from '@/shared/ui/AiSparkles.vue'
 import { CHATGPT_USAGE_URL } from '../services/chatgpt.service'
 import JsonCode from './JsonCode.vue'
 import { computed, getCurrentInstance, h, nextTick, onBeforeUnmount, onMounted, onUpdated, ref, render, watch } from 'vue'
 import AgentTag from '@/shared/components/AgentTag.vue'
 import CycleLink from '@/shared/components/CycleLink.vue'
 import EntityChip from '@/shared/components/EntityChip.vue'
+import SourceChip from '@/shared/components/SourceChip.vue'
+import { planText } from '@/features/reasoning/domain/plan-text'
 import { lifecycleService } from '@/features/lifecycle/services/lifecycle.service'
-import { Button, Icon, IconButton, RingButton } from '@/shared/ui'
+import { Button, Icon, IconButton, RingButton, MenuItem } from '@/shared/ui'
 import { agentDot } from '@/features/agents/domain/agent-status'
 import { renderMarkdown } from '../domain/markdown'
 import ThinkingIndicator from './ThinkingIndicator.vue'
@@ -22,6 +25,9 @@ import { useChatStore } from '@/stores/chat.store'
 import type { ChatTurn } from '@/stores/chat.store'
 import { useSessionStore } from '@/stores/session.store'
 import { useLayoutStore } from '@/stores/layout.store'
+import { useInspectorStore } from '@/stores/inspector.store'
+import { useSourceIndexStore } from '@/stores/source-index.store'
+import type { SourceContext } from '../domain/markdown'
 
 /**
  * Chat com um ou mais agentes. Cada pergunta leva o estado mental de cada agente escolhido (o ciclo mostrado na UI
@@ -34,6 +40,8 @@ const session = useSessionStore()
 const layout = useLayoutStore()
 const ui = useUiStore()
 const lifecycle = useLifecycleStore()
+const inspector = useInspectorStore()
+const sourceIndex = useSourceIndexStore()
 /** Logo oficial do ChatGPT, carregada do site da OpenAI sem alteração (branca no tema escuro, preta no claro); some se não carregar. */
 const SIWC_LOGO = 'https://developers.openai.com/assets/siwc/sign-in-buttons/chatgpt-logo-'
 const logoSrc = computed(() => `${SIWC_LOGO}${layout.theme === 'dark' ? 'white' : 'black'}.svg`)
@@ -154,6 +162,22 @@ function warn(text: string) {
 onBeforeUnmount(() => clearTimeout(noticeTimer))
 
 const agentNames = computed(() => session.agents.map((agent) => agent.name))
+
+/** Os agentes que as respostas citam e os da pergunta atual: o fonte deles é lido para ligar as citações de arquivo, linhas e código ao Source code. */
+const citedAgents = computed(() => [...new Set([...chat.turns.flatMap((t) => t.agents ?? []), ...targets.value])].filter((n) => agentNames.value.includes(n)))
+watch(citedAgents, (agents) => void sourceIndex.ensure(agents), { immediate: true })
+const sourceContextCache = new Map<string, SourceContext>()
+/** O contexto de fonte de uma resposta: o fonte dos agentes dela (ou, sem a lista, dos da pergunta), na ordem em que aparecem. */
+function sourcesOf(t: ChatTurn): SourceContext {
+  const agents = t.agents?.length ? t.agents : targets.value
+  const key = `${agents.join(',')}:${sourceIndex.version}`
+  let ctx = sourceContextCache.get(key)
+  if (!ctx) {
+    ctx = { key, lookup: sourceIndex.lookup(agents), plan: sourceIndex.planOwner(agents) }
+    sourceContextCache.set(key, ctx)
+  }
+  return ctx
+}
 const instance = getCurrentInstance()
 const entityInfo = new Map<string, { type: string; label: string } | null>()
 const mountedChips = new Set<HTMLElement>()
@@ -187,6 +211,30 @@ async function mountChips() {
     }
   }
   const root = instance?.proxy?.$el as HTMLElement | undefined
+  for (const el of root?.querySelectorAll<HTMLElement>('.mi-src-slot:not([data-ready])') ?? []) {
+    el.setAttribute('data-ready', '')
+    const vnode = h(SourceChip, { label: el.textContent ?? '', title: el.getAttribute('data-title') ?? undefined })
+    vnode.appContext = instance?.appContext ?? null
+    el.textContent = ''
+    render(vnode, el)
+    mountedChips.add(el)
+  }
+  for (const el of root?.querySelectorAll<HTMLElement>('.mi-plan-slot:not([data-ready])') ?? []) {
+    const agent = el.getAttribute('data-agent')!
+    const plan = sourceIndex.planOf(agent, el.getAttribute('data-plan')!)
+    if (!plan) continue
+    el.setAttribute('data-ready', '')
+    const last = plan.body.reduce((n, d) => Math.max(n, d.line), plan.source.line)
+    el.setAttribute('data-source', '1')
+    el.setAttribute('data-source-file', plan.source.path.split(/[\\/]/).pop()!)
+    el.setAttribute('data-from', String(plan.source.line))
+    el.setAttribute('data-to', String(last))
+    const vnode = h(EntityChip, { type: 'plan', label: planText(plan), icon: true, static: true })
+    vnode.appContext = instance?.appContext ?? null
+    el.textContent = ''
+    render(vnode, el)
+    mountedChips.add(el)
+  }
   for (const el of root?.querySelectorAll<HTMLElement>('.mi-cycle-slot:not([data-ready]), .mi-agent-slot:not([data-ready])') ?? []) {
     el.setAttribute('data-ready', '')
     const name = el.getAttribute('data-agent-name') ?? el.getAttribute('data-ent-agent')!
@@ -285,10 +333,37 @@ function followLink(el: Element) {
     layout.activate('reason')
     return
   }
-  lifecycle.open({ agent: agent.name, id: link.id, type: link.type, label: link.id })
+  if (link.kind === 'entity') lifecycle.open({ agent: agent.name, id: link.id, type: link.type, label: link.id })
+}
+/** Clique numa citação do código-fonte: abre o Source code do agente certo, rola até a linha e destaca o trecho. */
+async function openSource(el: HTMLElement) {
+  const file = el.dataset.sourceFile ?? null
+  const from = el.dataset.from === undefined ? null : Number(el.dataset.from)
+  const to = el.dataset.to === undefined ? from : Number(el.dataset.to)
+  const holder = el.closest<HTMLElement>('[data-agents]')
+  const asked = el.dataset.agent ? [el.dataset.agent] : (holder?.dataset.agents?.split(',').filter(Boolean) ?? [])
+  const candidates = [...asked, ...(followed.value ? [followed.value] : [])].filter((n) => session.agents.some((a) => a.name === n))
+  await sourceIndex.ensure(candidates)
+  const agent = candidates.find((n) => !file || sourceIndex.has(n, file))
+  if (!agent) {
+    warn(file ? `${file} is not part of the code of ${candidates.join(', ') || 'any agent here'}.` : 'No agent to show this code for.')
+    return
+  }
+  session.openAgent(agent)
+  layout.view = 'cycle'
+  layout.show('code')
+  layout.activate('code')
+  inspector.focusSource(agent, file ? sourceIndex.pathOf(agent, file) : null, from, to)
 }
 function onAnswerClick(e: MouseEvent | KeyboardEvent) {
   const target = e.target as HTMLElement | null
+  const source = target?.closest<HTMLElement>('[data-source]')
+  if (source) {
+    if (e instanceof KeyboardEvent && e.key !== 'Enter' && e.key !== ' ') return
+    e.preventDefault()
+    void openSource(source)
+    return
+  }
   const copy = target?.closest<HTMLElement>('[data-copy]')
   if (copy) {
     if (e instanceof KeyboardEvent) return
@@ -428,7 +503,7 @@ const needsSignIn = computed(() => (ai.chatgpt !== null || ai.chatgptError !== n
             <li v-for="(u, k) in t.tools" :key="`tool-${k}`" :class="{ 'mi-chat-tool-failed': u.status === 'failed' }">
               <button type="button" class="mi-chat-tool-row" :aria-expanded="openTools.has(`${i}-${k}`)" @click="toggleTool(`${i}-${k}`)">
                 <span class="mi-chat-tool-state">
-                  <Spinner v-if="u.status === 'running'" :size="12" class="mi-chat-load" />
+                  <AiSparkles v-if="u.status === 'running'" :size="12" class="mi-chat-load" />
                   <Icon v-else-if="u.status === 'failed'" name="close" :size="12" />
                 </span>
                 <span class="mi-chat-tool-text"><code>{{ u.name }}</code> {{ toolSubject(u.name, u.arguments) }}<em v-if="u.status === 'failed'"> · failed</em></span>
@@ -446,10 +521,10 @@ const needsSignIn = computed(() => (ai.chatgpt !== null || ai.chatgptError !== n
             </li>
           </ul>
         </section>
-        <div v-if="t.role === 'assistant' && !t.error && t.content" class="mi-chat-text mi-md" @click="onAnswerClick" @keydown="onAnswerClick" v-html="renderMarkdown(t.content, agentNames)" />
+        <div v-if="t.role === 'assistant' && !t.error && t.content" class="mi-chat-text mi-md" @click="onAnswerClick" @keydown="onAnswerClick" v-html="renderMarkdown(t.content, agentNames, sourcesOf(t))" :data-agents="(t.agents?.length ? t.agents : targets).join(',')" />
         <div v-else-if="!(t.role === 'assistant' && chat.busy && isLast(i) && t.phase !== 'writing')" class="mi-chat-text">{{ t.content }}</div>
         <ThinkingIndicator v-if="t.role === 'assistant' && chat.busy && isLast(i) && t.phase && t.phase !== 'writing'" :phase="t.phase" :subject="runningSubject(t)" />
-        <a v-if="t.limit" class="mi-btn primary mi-chat-manage" :href="CHATGPT_USAGE_URL" target="_blank" rel="noopener noreferrer">Manage usage</a>
+        <a v-if="t.limit" class="mi-btn mi-chat-manage" :href="CHATGPT_USAGE_URL" target="_blank" rel="noopener noreferrer">Manage usage</a>
         <div v-if="t.stats" class="mi-chat-meta">{{ t.agents?.join(', ') }} · {{ (t.stats.totalMs / 1000).toFixed(1) }} s · {{ t.stats.promptEvalCount }} + {{ t.stats.evalCount }} tokens</div>
       </div>
     </div>
@@ -460,7 +535,7 @@ const needsSignIn = computed(() => (ai.chatgpt !== null || ai.chatgptError !== n
           <span>Suggestions</span>
           <IconButton icon="reload" label="Suggest other questions" muted :disabled="chat.suggestionsLoading" @click="chat.loadSuggestions(followed, true)" />
         </div>
-        <p v-if="chat.suggestionsLoading" class="mi-chat-suggestions-wait"><Spinner :size="12" class="mi-chat-load" />Writing questions about this system…</p>
+        <p v-if="chat.suggestionsLoading" class="mi-chat-suggestions-wait"><AiSparkles :size="12" class="mi-chat-load" />Writing questions about this system…</p>
         <template v-else><Button v-for="s in shownSuggestions" :key="s" class="mi-chat-suggest" @click="submit(s)">{{ s }}</Button></template>
       </div>
       <p v-if="notice" class="mi-chat-error">{{ notice }}</p>
@@ -470,20 +545,20 @@ const needsSignIn = computed(() => (ai.chatgpt !== null || ai.chatgptError !== n
           <div class="mi-chat-left">
           <div v-if="scoped" class="mi-chat-chips">
             <span class="mi-btn mi-chat-chip mi-chat-scope" :title="`The question goes with the state of ${scoped.name}, ${scopeLabel}`" style="cursor: default">
-              <span class="mi-dot" :style="{ background: agentDot(scoped) }" />{{ scoped.name }} · {{ scopeLabel }}
+              <StatusDot :color="agentDot(scoped)" />{{ scoped.name }} · {{ scopeLabel }}
             </span>
           </div>
           <div v-else style="position: relative">
-            <Button class="mi-icon" title="Add agents" aria-label="Add agents" aria-haspopup="listbox" :aria-expanded="agentMenu" @click="agentMenu = !agentMenu; modelMenu = false"><Icon name="plus-lg" :size="14" /></Button>
+            <IconButton icon="plus-lg" label="Add agents" aria-haspopup="listbox" :aria-expanded="agentMenu" @click="agentMenu = !agentMenu; modelMenu = false" />
             <template v-if="agentMenu">
               <div class="mi-scrim" @click="agentMenu = false" />
               <div role="listbox" aria-multiselectable="true" aria-label="Agents" class="mi-pop mi-chat-pop" style="left: 0; bottom: 38px; min-width: 210px">
-                <button v-for="a in session.agents" :key="a.name" type="button" role="option" :aria-selected="targets.includes(a.name)" class="mi-row" :style="{ ...(targets.includes(a.name) ? { background: 'var(--sel-bg)' } : {}), height: '28px', padding: '0 var(--sp-12)', gap: 'var(--sp-8)' }" @click="toggleAgent(a.name)">
-                  <span class="mi-dot" :style="{ background: agentDot(a) }" />
-                  <strong style="font-weight: 500">{{ a.name }}</strong>
-                  <span style="margin-left: auto; padding-left: var(--sp-16); color: var(--text-muted); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: var(--sp-4)" title="cycles"><Icon name="cycle" :size="11" />{{ a.newestCycle ?? 0 }}</span>
+                <MenuItem v-for="a in session.agents" :key="a.name" role="option" :selected="targets.includes(a.name)" @click="toggleAgent(a.name)">
+                  <StatusDot :color="agentDot(a)" />
+                  <strong style="font-weight: var(--fw-medium)">{{ a.name }}</strong>
+                  <span style="margin-left: auto; padding-left: var(--sp-16); color: var(--text-muted); font-size: var(--fs-small); font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: var(--sp-4)" title="cycles"><Icon name="cycle" :size="11" />{{ a.newestCycle ?? 0 }}</span>
                   <Icon v-if="targets.includes(a.name)" name="check" :size="12" />
-                </button>
+                </MenuItem>
                 <p v-if="!session.agents.length" class="mi-empty">No agents registered yet</p>
               </div>
             </template>
@@ -493,7 +568,7 @@ const needsSignIn = computed(() => (ai.chatgpt !== null || ai.chatgptError !== n
           </div>
           <div v-if="!scoped && chips.length" class="mi-chat-chips">
             <Button v-for="a in chips" :key="a.name" class="mi-chat-chip" :title="`Remove ${a.name}`" :aria-label="`Remove ${a.name}`" @click="toggleAgent(a.name)">
-              <span class="mi-dot" :style="{ background: agentDot(a) }" />{{ a.name }}
+              <StatusDot :color="agentDot(a)" />{{ a.name }}
               <Icon name="close" :size="10" />
             </Button>
           </div>
@@ -510,11 +585,11 @@ const needsSignIn = computed(() => (ai.chatgpt !== null || ai.chatgptError !== n
                     <p class="mi-chat-ctx-total">{{ usedTokens.toLocaleString() }} / {{ ai.contextWindow.toLocaleString() }} tokens ({{ usedPct }}%) <em v-if="ai.contextWindowEstimated">estimated</em></p>
                     <div class="mi-chat-ctx-bar" role="img" :aria-label="`${usedPct}% of the context used`">
                       <span v-for="p in partTokens" :key="p.label" :style="{ width: `${(p.tokens / ai.contextWindow) * 100}%`, background: p.color }" :title="p.label" />
-                      <span v-if="answerTokens" :style="{ width: `${(answerTokens / ai.contextWindow) * 100}%`, background: 'var(--text-faint)' }" title="Current answer" />
+                      <span v-if="answerTokens" :style="{ width: `${(answerTokens / ai.contextWindow) * 100}%`, background: 'var(--text-subtle)' }" title="Current answer" />
                     </div>
                     <ul class="mi-chat-ctx-list">
                       <li v-for="p in partTokens" :key="p.label"><i :style="{ background: p.color }" /><span class="mi-chat-ctx-name">{{ p.label }}</span><span>{{ p.tokens.toLocaleString() }}</span></li>
-                      <li v-if="answerTokens"><i style="background: var(--text-faint)" /><span class="mi-chat-ctx-name">Current answer</span><span>{{ answerTokens.toLocaleString() }}</span></li>
+                      <li v-if="answerTokens"><i style="background: var(--text-subtle)" /><span class="mi-chat-ctx-name">Current answer</span><span>{{ answerTokens.toLocaleString() }}</span></li>
                       <li><i class="mi-chat-ctx-free" /><span class="mi-chat-ctx-name">Free</span><span>{{ freeTokens.toLocaleString() }}</span></li>
                     </ul>
                     <p class="mi-chat-ctx-note">{{ `Last round: prompt ${lastStats!.lastPromptCount.toLocaleString()} + answer ${lastStats!.lastEvalCount.toLocaleString()} tokens reported by ChatGPT; the split by part is estimated from its characters.` }}</p>
@@ -525,18 +600,18 @@ const needsSignIn = computed(() => (ai.chatgpt !== null || ai.chatgptError !== n
               </template></Teleport>
             </div>
             <div style="position: relative">
-              <Button class="mi-chat-model" title="Model" aria-label="Model" aria-haspopup="listbox" :aria-expanded="modelMenu" @click="openAbove($event); modelMenu = !modelMenu; agentMenu = false; meterOpen = false">{{ ai.model }}<Icon name="chevron-down" :size="10" /></Button>
+              <Button variant="ghost" class="mi-chat-model" title="Model" aria-label="Model" aria-haspopup="listbox" :aria-expanded="modelMenu" @click="openAbove($event); modelMenu = !modelMenu; agentMenu = false; meterOpen = false">{{ ai.model }}<Icon name="chevron-down" :size="10" /></Button>
               <Teleport to=".mi-root"><template v-if="modelMenu">
                 <div class="mi-scrim" @click="modelMenu = false" />
                 <div role="listbox" aria-label="Models" class="mi-pop mi-chat-pop" :style="{ ...popStyle, width: 'max-content', minWidth: '220px', maxWidth: 'calc(100vw - 24px)' }">
-                  <button v-for="m in ai.models" :key="m.name" type="button" role="option" :aria-selected="m.name === ai.model" class="mi-row" :style="{ ...(m.name === ai.model ? { background: 'var(--sel-bg)' } : {}), height: '28px', padding: '0 var(--sp-12)', gap: 'var(--sp-8)' }" @click="ai.model = m.name; modelMenu = false">
-                    <strong style="font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ m.label ?? m.name }}</strong>
-                  </button>
+                  <MenuItem v-for="m in ai.models" :key="m.name" role="option" :selected="m.name === ai.model" @click="ai.model = m.name; modelMenu = false">
+                    <strong style="font-weight: var(--fw-medium); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ m.label ?? m.name }}</strong>
+                  </MenuItem>
                   <p v-if="!ai.models.length" class="mi-empty">{{ ai.modelsError ?? 'No models listed' }}</p>
                 </div>
               </template></Teleport>
             </div>
-          <IconButton v-if="!chat.busy" icon="arrow-up" label="Send" strong :muted="!canSend" :selected="canSend" :pressed="canSend" @click="submit()" />
+          <IconButton v-if="!chat.busy" icon="arrow-up" label="Send" :primary="canSend" :disabled="!canSend" @click="submit()" />
           <IconButton v-else icon="stop-square" label="Stop" strong @click="chat.stop()" />
           </div>
         </div>
@@ -547,105 +622,103 @@ const needsSignIn = computed(() => (ai.chatgpt !== null || ai.chatgptError !== n
 </template>
 
 <style scoped>
-.mi-chat-load { color: var(--btn-primary-bg); }
-.mi-chat-head { flex: none; display: flex; align-items: center; gap: var(--sp-8); padding: var(--sp-4); border-bottom: 1px solid var(--bd-card); }
-.mi-chat-title { flex: 1; min-width: 0; margin: 0; font-size: var(--fs-sm); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mi-chat-load { color: var(--text-muted); }
+.mi-chat-head { flex: none; box-sizing: border-box; height: var(--bar-h); display: flex; align-items: center; gap: var(--sp-8); padding: var(--bar-pad); box-shadow: inset 0 -1px 0 var(--bd); }
+.mi-chat-title { flex: 1; min-width: 0; margin: 0; font-size: var(--fs-body); font-weight: var(--fw-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mi-chat-suggestions { display: flex; flex-direction: column; gap: var(--sp-4); margin-bottom: var(--sp-8); }
-.mi-chat-suggestions-head { display: flex; align-items: center; justify-content: space-between; font-size: var(--fs-xs); color: var(--text-muted); }
-.mi-chat-suggestions-wait { display: flex; align-items: center; gap: var(--sp-8); margin: 0; padding: var(--sp-8) var(--sp-12); font-size: var(--fs-xs); color: var(--text-muted); }
+.mi-chat-suggestions-head { display: flex; align-items: center; justify-content: space-between; font-size: var(--fs-small); color: var(--text-muted); }
+.mi-chat-suggestions-wait { display: flex; align-items: center; gap: var(--sp-8); margin: 0; padding: var(--sp-8) var(--sp-12); font-size: var(--fs-small); color: var(--text-muted); }
 .mi-chat-convs { display: flex; flex-direction: column; gap: var(--sp-8); }
-.mi-chat-convs ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border: 1px solid var(--bd-card); border-radius: var(--r-lg); overflow: hidden; }
+.mi-chat-convs ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border: 1px solid var(--bd); border-radius: var(--r-lg); overflow: hidden; }
 .mi-chat-convs li { display: flex; align-items: center; padding: 0 var(--sp-8); }
-.mi-chat-convs li + li { border-top: 1px solid var(--bd-card); }
+.mi-chat-convs li + li { border-top: 1px solid var(--bd); }
 .mi-chat-convs li:hover { background: var(--sel-hover); }
 .mi-chat-conv { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: var(--sp-8); padding: var(--sp-8) 0; border: none; background: transparent; font: inherit; color: inherit; text-align: left; cursor: pointer; }
-.mi-chat-conv-title { flex: 1; min-width: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mi-chat-conv-meta { flex: none; display: inline-flex; align-items: center; gap: var(--sp-4); white-space: nowrap; font-size: var(--fs-2xs); color: var(--text-muted); }
-.mi-chat { position: relative; box-sizing: border-box; flex: 1 1 0; min-height: 0; min-width: 0; display: flex; flex-direction: column; font-size: var(--fs-sm); color: var(--text); }
-.mi-chat-sub { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); font-size: var(--fs-xs); }
+.mi-chat-conv-title { flex: 1; min-width: 0; font-weight: var(--fw-medium); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mi-chat-conv-meta { flex: none; display: inline-flex; align-items: center; gap: var(--sp-4); white-space: nowrap; font-size: var(--fs-caption); color: var(--text-muted); }
+.mi-chat { position: relative; box-sizing: border-box; flex: 1 1 0; min-height: 0; min-width: 0; display: flex; flex-direction: column; font-size: var(--fs-body); color: var(--text); }
+.mi-chat-sub { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); font-size: var(--fs-small); }
 .mi-chat-list { flex: 1 1 0; min-height: 0; overflow-y: auto; padding: var(--sp-12); display: flex; flex-direction: column; gap: var(--sp-12); }
 .mi-chat-empty { display: flex; flex-direction: column; gap: var(--sp-8); color: var(--text-muted); }
-.mi-chat-suggest { height: auto; min-height: 28px; padding: var(--sp-8) var(--sp-12); text-align: left; white-space: normal; justify-content: flex-start; }
-.mi-chat-suggest:hover:not(:disabled) { background: var(--sel-hover); }
+.mi-chat-suggest { height: auto; min-height: var(--ctl-h); padding: var(--sp-8) var(--sp-12); text-align: left; white-space: normal; justify-content: flex-start; }
 .mi-chat-turn { display: flex; flex-direction: column; gap: var(--sp-4); max-width: 92%; }
 .mi-chat-user { align-self: flex-end; }
 .mi-chat-user .mi-chat-text { background: var(--sel-bg); }
-.mi-chat-assistant .mi-chat-text { background: var(--bg-card, #eceef2); }
+.mi-chat-assistant .mi-chat-text { background: var(--bg-card); }
 .mi-chat-manage { align-self: flex-start; margin: var(--sp-8) 0 0; text-decoration: none; }
-.mi-chat-plan { margin: var(--sp-8) 0 0; text-align: center; font-size: var(--fs-2xs); color: var(--text-muted); }
+.mi-chat-plan { margin: var(--sp-8) 0 0; text-align: center; font-size: var(--fs-caption); color: var(--text-muted); }
 .mi-chat-plan a { color: inherit; text-decoration: underline; }
 .mi-chat-failed .mi-chat-text { border: 1px solid var(--danger); }
-.mi-chat-text { white-space: pre-wrap; word-break: break-word; line-height: 1.45; padding: var(--sp-8) var(--sp-12); border-radius: var(--r-lg); }
-.mi-chat-meta { font-size: var(--fs-2xs); color: var(--text-muted); padding: 0 var(--sp-4); }
+.mi-chat-text { white-space: pre-wrap; word-break: break-word; line-height: var(--lh-body); padding: var(--sp-8) var(--sp-12); border-radius: var(--r-lg); }
+.mi-chat-meta { font-size: var(--fs-caption); color: var(--text-muted); padding: 0 var(--sp-4); }
 /* Bloco das consultas ao Mind API: fica acima da resposta e permanece depois dela. */
-.mi-chat-tools { border: 1px solid var(--bd-card); border-radius: var(--r-lg); background: transparent; display: flex; flex-direction: column; overflow: hidden; }
+.mi-chat-tools { border: 1px solid var(--bd); border-radius: var(--r-lg); background: transparent; display: flex; flex-direction: column; overflow: hidden; }
 .mi-chat-tools ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.mi-chat-tools li { display: flex; flex-direction: column; width: 100%; box-sizing: border-box; font-size: var(--fs-xs); color: var(--text-muted); }
+.mi-chat-tools li { display: flex; flex-direction: column; width: 100%; box-sizing: border-box; font-size: var(--fs-small); color: var(--text-muted); }
 .mi-chat-tool-row { display: flex; align-items: flex-start; gap: var(--sp-8); width: 100%; box-sizing: border-box; padding: var(--sp-8); border: none; background: transparent; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .mi-chat-tool-row:hover { background: var(--sel-hover); }
 .mi-chat-tool-text { flex: 1; min-width: 0; }
-.mi-chat-tool-chev { flex: none; margin-top: 2px; color: var(--text-muted); transition: transform var(--dur-fast); }
+.mi-chat-tool-chev { flex: none; margin-top: var(--sp-2); color: var(--text-muted); transition: transform var(--dur-fast); }
 .mi-chat-tool-open { transform: rotate(180deg); }
 .mi-chat-tool-detail { padding: 0 var(--sp-8) var(--sp-8); display: flex; flex-direction: column; gap: var(--sp-4); }
-.mi-chat-tool-detail p { margin: 0; font-size: var(--fs-2xs); color: var(--text-muted); }
-.mi-chat-tool-md { max-height: 220px; overflow: auto; padding: var(--sp-8); border: 1px solid var(--bd-card); border-radius: var(--r-md); font-size: var(--fs-xs); color: var(--text); }
-.mi-chat-tool-detail pre, .mi-chat-tool-detail :deep(.mi-json) { margin: 0; max-height: 220px; overflow: auto; padding: var(--sp-8); border: 1px solid var(--bd-card); border-radius: var(--r-md); font-family: var(--font-mono, ui-monospace, monospace); font-size: var(--fs-2xs); line-height: 1.45; white-space: pre-wrap; word-break: break-word; color: var(--text); }
-.mi-chat-tools li + li { border-top: 1px solid var(--bd-card); }
+.mi-chat-tool-detail p { margin: 0; font-size: var(--fs-caption); color: var(--text-muted); }
+.mi-chat-tool-md { max-height: 220px; overflow: auto; padding: var(--sp-8); border: 1px solid var(--bd); border-radius: var(--r-md); font-size: var(--fs-small); color: var(--text); }
+.mi-chat-tool-detail pre, .mi-chat-tool-detail :deep(.mi-json) { margin: 0; max-height: 220px; overflow: auto; padding: var(--sp-8); border: 1px solid var(--bd); border-radius: var(--r-md); font-family: var(--font-mono, ui-monospace, monospace); font-size: var(--fs-caption); line-height: var(--lh-body); white-space: pre-wrap; word-break: break-word; color: var(--text); }
+.mi-chat-tools li + li { border-top: 1px solid var(--bd); }
 .mi-chat-tool-state { flex: none; display: inline-grid; place-items: center; width: 14px; height: 16px; }
 .mi-chat-tool-state:empty { display: none; }
-.mi-chat-tool-text code { font-family: var(--font-mono, ui-monospace, monospace); font-size: var(--fs-2xs); background: var(--bg-snippet); border-radius: var(--r-sm); padding: 0 var(--sp-4); color: var(--text); }
+.mi-chat-tool-text code { font-family: var(--font-mono, ui-monospace, monospace); font-size: var(--fs-caption); background: var(--bg-float); border-radius: var(--r-sm); padding: 0 var(--sp-4); color: var(--text); }
 .mi-chat-tool-text em { font-style: normal; }
 .mi-chat-tool-failed .mi-chat-tool-state, .mi-chat-tool-failed .mi-chat-tool-text em { color: var(--danger); }
-.mi-chat-caret { opacity: 0.6; }
-.mi-chat-error { color: var(--danger); font-size: var(--fs-xs); margin: 0 0 var(--sp-4); }
+.mi-chat-caret { opacity: var(--op-dim); }
+.mi-chat-error { color: var(--danger); font-size: var(--fs-small); margin: 0 0 var(--sp-4); }
 .mi-chat-composer-wrap { padding: 0 var(--sp-12) var(--sp-12); }
 /* Caixa no estilo do Claude: cantos bem arredondados, respiro grande, texto em cima e ações embaixo. */
-.mi-chat-composer { display: flex; flex-direction: column; gap: var(--sp-8); padding: var(--sp-8); border: 1px solid var(--bd-ctl); border-radius: var(--r-xl); background: var(--bg-card, #fff); }
+.mi-chat-composer { display: flex; flex-direction: column; gap: var(--sp-8); padding: var(--sp-8); border: 1px solid var(--bd); border-radius: var(--r-lg); background: var(--bg-card); }
 .mi-chat-composer textarea:hover, .mi-chat-composer textarea:focus { background: transparent; box-shadow: none; outline: none; }
-.mi-chat-composer textarea { width: 100%; box-sizing: border-box; min-height: 44px; max-height: 180px; resize: none; border: none; outline: none; background: transparent; font: inherit; font-size: var(--fs-md); line-height: 1.5; color: inherit; padding: var(--sp-4); }
+.mi-chat-composer textarea { width: 100%; box-sizing: border-box; min-height: 44px; max-height: 180px; resize: none; border: none; outline: none; background: transparent; font: inherit; font-size: var(--fs-body); line-height: var(--lh-body); color: inherit; padding: var(--sp-4); }
 .mi-chat-chips { display: flex; flex-wrap: wrap; gap: var(--sp-4); }
 .mi-chat-chip { padding: 0 var(--sp-8); background: var(--sel-hover); }
 .mi-chat-chip:hover { background: var(--sel-bg); }
 /* A linha de ações quebra: o grupo da direita desce quando o painel é estreito, em vez de passar por cima dos chips. */
 /* A borda visível de cada botão (+, chips, anel, modelo, enviar) fica a --sp-8 das bordas do campo: o padding do composer é o único espaço, e a linha de ações alinha tudo pela base. */
-.mi-chat-composer .mi-icon { background: var(--sel-hover); }
-.mi-chat-composer .mi-icon:hover { background: var(--sel-bg); }
 .mi-chat-actions { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: var(--sp-8); }
 .mi-chat-left { display: flex; align-items: flex-end; gap: var(--sp-4); flex: 1 1 120px; min-width: 0; }
 .mi-chat-left .mi-chat-chips { flex: 1 1 0; min-width: 0; }
 .mi-chat-right { display: flex; align-items: flex-end; gap: var(--sp-4); flex-shrink: 0; margin-left: auto; }
-.mi-chat-model { border-color: transparent; color: var(--text-muted); }
+.mi-chat-model { border-color: transparent; color: var(--text-muted); padding-right: var(--sp-8); }
 .mi-chat-logo { width: 40px; height: 40px; margin-bottom: var(--sp-4); }
 .mi-chat-signin-row { display: flex; align-items: center; gap: var(--sp-8); }
-.mi-chat-plan-note { max-width: 280px; font-size: var(--fs-xs); line-height: 1.45; text-align: center; }
+.mi-chat-plan-note { max-width: 280px; font-size: var(--fs-small); line-height: var(--lh-body); text-align: center; }
 .mi-chat-signin-btn { width: fit-content; align-self: flex-start; }
 .mi-chat-choose { flex: 1; align-items: center; justify-content: center; text-align: center; }
 .mi-chat-choose .mi-chat-signin-btn { align-self: center; }
 .mi-chat-waiting { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-8); }
-.mi-chat-account { margin: 0; color: var(--text-muted); font-size: var(--fs-s); }
+.mi-chat-account { margin: 0; color: var(--text-muted); font-size: var(--fs-small); }
 .mi-md :deep(p) { margin: 0 0 var(--sp-8); }
 .mi-md :deep(p:last-child), .mi-md :deep(ul:last-child), .mi-md :deep(ol:last-child) { margin-bottom: 0; }
 .mi-md :deep(ul), .mi-md :deep(ol) { margin: 0 0 var(--sp-8); padding-left: var(--sp-16); }
 /* Listas aninhadas: um recuo por nível, marcador diferente no 2º e no 3º, e pouco espaço entre itens. */
-.mi-md :deep(li + li) { margin-top: var(--sp-2, 2px); }
-.mi-md :deep(li > ul), .mi-md :deep(li > ol) { margin: var(--sp-2, 2px) 0 0; }
+.mi-md :deep(li + li) { margin-top: var(--sp-2); }
+.mi-md :deep(li > ul), .mi-md :deep(li > ol) { margin: var(--sp-2) 0 0; }
 .mi-md :deep(ul ul) { list-style: circle; }
 .mi-md :deep(ul ul ul) { list-style: square; }
 .mi-md :deep(ol ol) { list-style: lower-alpha; }
-.mi-md :deep(code) { font-family: var(--font-mono, ui-monospace, monospace); font-size: var(--fs-xs); background: var(--bg-snippet); border-radius: var(--r-sm); padding: 0 var(--sp-4); }
-.mi-md :deep(pre) { margin: 0 0 var(--sp-8); padding: var(--sp-8); background: var(--bg-snippet); border-radius: var(--r-md); overflow-x: auto; font-size: var(--fs-xs); }
-.mi-md :deep(strong) { font-weight: 600; }
+.mi-md :deep(code) { font-family: var(--font-mono, ui-monospace, monospace); font-size: var(--fs-small); background: var(--bg-float); border-radius: var(--r-sm); padding: 0 var(--sp-4); }
+.mi-md :deep(pre) { margin: 0 0 var(--sp-8); padding: var(--sp-8); background: var(--bg-float); border-radius: var(--r-md); overflow-x: auto; font-size: var(--fs-small); }
+.mi-md :deep(strong) { font-weight: var(--fw-strong); }
 .mi-md :deep(.mi-mind-link) { color: var(--accent); cursor: pointer; text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 2px; }
 .mi-md :deep(.mi-ent), .mi-md :deep(.mi-chip) { padding: 0 var(--sp-4); border-radius: var(--r-sm); text-decoration: none; }
-.mi-md :deep(.mi-view-card) { display: flex; align-items: center; gap: var(--sp-8); margin: var(--sp-4) 0; padding: var(--sp-8) var(--sp-12); border: 1px solid var(--bd-ctl); border-radius: var(--r-lg); background: var(--bg-card); color: var(--text); cursor: pointer; text-decoration: none; }
+.mi-md :deep(.mi-view-card) { display: flex; align-items: center; gap: var(--sp-8); margin: var(--sp-4) 0; padding: var(--sp-8) var(--sp-12); border: 1px solid var(--bd); border-radius: var(--r-lg); background: var(--bg-card); color: var(--text); cursor: pointer; text-decoration: none; }
 .mi-md :deep(.mi-view-card:hover), .mi-md :deep(.mi-view-card:focus-visible) { background: var(--ov-05); border-color: var(--accent); }
 .mi-md :deep(.mi-view-card svg) { flex: none; }
 .mi-md :deep(.mi-view-text) { display: flex; flex-direction: column; min-width: 0; }
-.mi-md :deep(.mi-view-name) { font-weight: 600; }
-.mi-md :deep(.mi-view-line) { font-size: var(--fs-xs); color: var(--text-muted); }
-.mi-md :deep(.mi-cycle-chip) { display: inline-flex; align-items: center; gap: var(--sp-2, 2px); }
+.mi-md :deep(.mi-view-name) { font-weight: var(--fw-strong); }
+.mi-md :deep(.mi-view-line) { font-size: var(--fs-small); color: var(--text-muted); }
+.mi-md :deep(.mi-cycle-chip) { display: inline-flex; align-items: center; gap: var(--sp-8); }
+.mi-md :deep(.mi-src-slot), .mi-md :deep(.mi-plan-slot) { display: inline-block; vertical-align: middle; max-width: 100%; margin: var(--sp-2) var(--sp-4); line-height: var(--lh-snug); }
 .mi-md :deep(.mi-cycle-slot), .mi-md :deep(.mi-agent-slot) { display: inline-block; vertical-align: middle; margin: 0 var(--sp-4); }
-.mi-md :deep(.mi-ent-slot:has(.mi-belief)) { display: inline-block; vertical-align: middle; max-width: 100%; margin: var(--sp-2, 2px) var(--sp-4); line-height: 1.4; }
+.mi-md :deep(.mi-ent-slot:has(.mi-belief)) { display: inline-block; vertical-align: middle; max-width: 100%; margin: var(--sp-2) var(--sp-4); line-height: var(--lh-snug); }
 .mi-md :deep(.mi-ent-cycle) { background: var(--ov-08); color: var(--text); }
 .mi-md :deep(.mi-ent-belief), .mi-md :deep(.mi-chip-belief) { background: var(--ok-tint); color: var(--ok); }
 .mi-md :deep(.mi-ent-intention) { background: var(--violet-tint); color: var(--violet); }
@@ -654,16 +727,16 @@ const needsSignIn = computed(() => (ai.chatgpt !== null || ai.chatgptError !== n
 .mi-md :deep(.mi-ent-message) { background: var(--blue-tint-soft); color: var(--blue); }
 .mi-md :deep(.mi-ent-plan) { background: var(--warn-tint-strong); color: var(--warn); }
 .mi-md :deep(.mi-ent-action), .mi-md :deep(.mi-chip-action) { background: var(--danger-tint); color: var(--danger); }
-.mi-md :deep(.mi-h) { margin: var(--sp-12) 0 var(--sp-4); font-weight: 600; color: var(--text); line-height: 1.3; }
+.mi-md :deep(.mi-h) { margin: var(--sp-12) 0 var(--sp-4); font-weight: var(--fw-strong); color: var(--text); line-height: var(--lh-snug); }
 .mi-md :deep(.mi-h:first-child) { margin-top: 0; }
-.mi-md :deep(.mi-h1) { font-size: var(--fs-xl); font-weight: 700; padding-bottom: var(--sp-4); border-bottom: 1px solid var(--bd-card); }
-.mi-md :deep(.mi-h2) { font-size: var(--fs-lg); font-weight: 700; }
-.mi-md :deep(.mi-h3) { font-size: var(--fs-md); }
-.mi-md :deep(.mi-h4), .mi-md :deep(.mi-h5), .mi-md :deep(.mi-h6) { font-size: var(--fs-sm); color: var(--text-muted); }
-.mi-md :deep(hr) { border: 0; border-top: 1px solid var(--bd-card); margin: var(--sp-12) 0; }
-.mi-md :deep(blockquote) { margin: 0 0 var(--sp-8); padding: var(--sp-4) var(--sp-12); border-left: 3px solid var(--bd-ctl); color: var(--text-muted); }
-.mi-md :deep(.mi-callout) { margin: 0 0 var(--sp-8); padding: var(--sp-8) var(--sp-12); border-left: 3px solid var(--accent); border-radius: 0 6px 6px 0; background: var(--ov-05); }
-.mi-md :deep(.mi-callout-title) { font-weight: 600; font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .04em; margin-bottom: var(--sp-4); color: var(--accent); }
+.mi-md :deep(.mi-h1) { font-size: var(--fs-lead); font-weight: var(--fw-strong); padding-bottom: var(--sp-4); border-bottom: 1px solid var(--bd); }
+.mi-md :deep(.mi-h2) { font-size: var(--fs-lead); font-weight: var(--fw-strong); }
+.mi-md :deep(.mi-h3) { font-size: var(--fs-body); }
+.mi-md :deep(.mi-h4), .mi-md :deep(.mi-h5), .mi-md :deep(.mi-h6) { font-size: var(--fs-body); color: var(--text-muted); }
+.mi-md :deep(hr) { border: 0; border-top: 1px solid var(--bd); margin: var(--sp-12) 0; }
+.mi-md :deep(blockquote) { margin: 0 0 var(--sp-8); padding: var(--sp-4) var(--sp-12); border-left: 3px solid var(--bd); color: var(--text-muted); }
+.mi-md :deep(.mi-callout) { margin: 0 0 var(--sp-8); padding: var(--sp-8) var(--sp-12); border-left: 3px solid var(--accent); border-radius: 0 var(--r-md) var(--r-md) 0; background: var(--ov-05); }
+.mi-md :deep(.mi-callout-title) { font-weight: var(--fw-strong); font-size: var(--fs-small); text-transform: uppercase; letter-spacing: .04em; margin-bottom: var(--sp-4); color: var(--accent); }
 .mi-md :deep(.mi-callout-tip) { border-left-color: var(--ok); }
 .mi-md :deep(.mi-callout-tip .mi-callout-title) { color: var(--ok); }
 .mi-md :deep(.mi-callout-important) { border-left-color: var(--violet); }
@@ -673,33 +746,33 @@ const needsSignIn = computed(() => (ai.chatgpt !== null || ai.chatgptError !== n
 .mi-md :deep(.mi-callout-caution) { border-left-color: var(--danger); }
 .mi-md :deep(.mi-callout-caution .mi-callout-title) { color: var(--danger); }
 .mi-md :deep(.mi-callout > :last-child) { margin-bottom: 0; }
-.mi-md :deep(.mi-code-block) { margin: 0 0 var(--sp-8); border: 1px solid var(--bd-card); border-radius: var(--r-lg); overflow: hidden; }
-.mi-md :deep(.mi-code-head) { display: flex; align-items: center; justify-content: space-between; padding: var(--sp-4) var(--sp-8); background: var(--ov-05); font-size: var(--fs-xs); color: var(--text-muted); }
+.mi-md :deep(.mi-code-block) { margin: 0 0 var(--sp-8); border: 1px solid var(--bd); border-radius: var(--r-lg); overflow: hidden; }
+.mi-md :deep(.mi-code-head) { display: flex; align-items: center; justify-content: space-between; padding: var(--sp-4) var(--sp-8); background: var(--ov-05); font-size: var(--fs-small); color: var(--text-muted); }
 .mi-md :deep(.mi-code-copy) { font: inherit; color: inherit; background: none; border: 0; border-radius: var(--r-sm); padding: 0 var(--sp-4); cursor: pointer; }
 .mi-md :deep(.mi-code-copy:hover) { background: var(--ov-08); color: var(--text); }
 .mi-md :deep(.mi-code-block pre) { margin: 0; border-radius: 0; }
 .mi-md :deep(.mi-code-block code) { background: none; padding: 0; }
 .mi-md :deep(.mi-mind-link:hover) { text-decoration-style: solid; }
-.mi-md :deep(.mi-table-wrap) { margin: 0 0 var(--sp-8); overflow-x: auto; border: 1px solid var(--bd-card); border-radius: var(--r-lg); }
-.mi-md :deep(table) { width: 100%; border-collapse: collapse; font-size: var(--fs-s); font-variant-numeric: tabular-nums; }
+.mi-md :deep(.mi-table-wrap) { margin: 0 0 var(--sp-8); overflow-x: auto; border: 1px solid var(--bd); border-radius: var(--r-lg); }
+.mi-md :deep(table) { width: 100%; border-collapse: collapse; font-size: var(--fs-small); font-variant-numeric: tabular-nums; }
 .mi-md :deep(th), .mi-md :deep(td) { padding: var(--sp-8); vertical-align: top; }
-.mi-md :deep(th) { font-weight: 700; color: var(--text); white-space: nowrap; text-align: left; border-bottom: 1px solid var(--bd-card); }
-.mi-md :deep(tbody tr + tr td) { border-top: 1px solid var(--bd-card); }
+.mi-md :deep(th) { font-weight: var(--fw-strong); color: var(--text); white-space: nowrap; text-align: left; border-bottom: 1px solid var(--bd); }
+.mi-md :deep(tbody tr + tr td) { border-top: 1px solid var(--bd); }
 .mi-md :deep(.mi-table-wrap:last-child) { margin-bottom: 0; }
 .mi-chat-assistant .mi-md { white-space: normal; }
 
 /* O botão do modelo usa o padding e o gap padrão do .mi-btn. */
 .mi-chat-ctx { width: 300px; max-width: calc(100vw - 24px); padding: var(--sp-12); gap: var(--sp-8); }
-.mi-chat-ctx-head { display: flex; justify-content: space-between; gap: var(--sp-8); font-size: var(--fs-xs); color: var(--text-muted); }
-.mi-chat-ctx-head strong { color: var(--text); font-weight: 600; }
-.mi-chat-ctx-total { margin: 0; font-size: var(--fs-s); font-variant-numeric: tabular-nums; }
+.mi-chat-ctx-head { display: flex; justify-content: space-between; gap: var(--sp-8); font-size: var(--fs-small); color: var(--text-muted); }
+.mi-chat-ctx-head strong { color: var(--text); font-weight: var(--fw-strong); }
+.mi-chat-ctx-total { margin: 0; font-size: var(--fs-small); font-variant-numeric: tabular-nums; }
 .mi-chat-ctx-total em { color: var(--text-muted); font-style: normal; }
-.mi-chat-ctx-bar { display: flex; height: 8px; border-radius: var(--r-sm); overflow: hidden; background: var(--bg-code); }
+.mi-chat-ctx-bar { display: flex; height: 8px; border-radius: var(--r-sm); overflow: hidden; background: var(--bg-main); }
 .mi-chat-ctx-bar span { min-width: 1px; }
-.mi-chat-ctx-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-4); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+.mi-chat-ctx-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-4); font-size: var(--fs-small); font-variant-numeric: tabular-nums; }
 .mi-chat-ctx-list li { display: flex; align-items: center; gap: var(--sp-8); }
-.mi-chat-ctx-list i { width: 8px; height: 8px; border-radius: var(--r-xs); flex-shrink: 0; }
-.mi-chat-ctx-free { background: var(--bg-code); border: 1px solid var(--bd-card); box-sizing: border-box; }
+.mi-chat-ctx-list i { width: 8px; height: 8px; border-radius: var(--r-sm); flex-shrink: 0; }
+.mi-chat-ctx-free { background: var(--bg-main); border: 1px solid var(--bd); box-sizing: border-box; }
 .mi-chat-ctx-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mi-chat-ctx-note { margin: 0; font-size: var(--fs-2xs); color: var(--text-muted); }
+.mi-chat-ctx-note { margin: 0; font-size: var(--fs-caption); color: var(--text-muted); }
 </style>

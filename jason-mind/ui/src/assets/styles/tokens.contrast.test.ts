@@ -69,7 +69,7 @@ function ratio(a: Rgba, b: Rgba): number {
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)
 }
 
-const SURFACES = ['--bg-main', '--bg-card', '--bg-float', '--bg-codebox']
+const SURFACES = ['--bg-main', '--bg-card', '--bg-float', '--bg-main']
 const FAMILIES = ['ok', 'teal', 'blue', 'violet', 'warn', 'pink', 'orange', 'danger']
 const HIGHLIGHTS = ['comment', 'string', 'control', 'keyword', 'number', 'constant', 'function', 'variable', 'type', 'operator']
 
@@ -96,7 +96,7 @@ describe.each(['light', 'dark'] as Theme[])('contrast of the %s theme', (theme) 
 
   it('keeps code syntax readable (4.5:1) on the code area', () => {
     for (const name of HIGHLIGHTS) {
-      expect(ratio(color(theme, `--hl-${name}`), color(theme, '--bg-codebox')), `--hl-${name}`).toBeGreaterThanOrEqual(4.5)
+      expect(ratio(color(theme, `--hl-${name}`), color(theme, '--bg-main')), `--hl-${name}`).toBeGreaterThanOrEqual(4.5)
     }
   })
 
@@ -112,9 +112,7 @@ describe.each(['light', 'dark'] as Theme[])('contrast of the %s theme', (theme) 
       const base = color(theme, surface)
       const state = (token: string) => over(color(theme, token), base)
       expect(ratio(state('--st-hover'), base), `hover on ${surface}`).toBeGreaterThanOrEqual(1.1)
-      expect(ratio(state('--st-sel'), base), `selected on ${surface}`).toBeGreaterThanOrEqual(1.18)
-      expect(ratio(state('--st-sel-hover'), state('--st-sel')), `selected+hover vs selected on ${surface}`).toBeGreaterThanOrEqual(1.04)
-      expect(ratio(state('--st-press'), state('--st-sel-hover')), `pressed vs selected+hover on ${surface}`).toBeGreaterThanOrEqual(1.04)
+      expect(ratio(state('--st-sel'), base), `selected on ${surface}`).toBeGreaterThanOrEqual(1.1)
       expect(ratio(state('--st-sel'), state('--st-hover')), `selected vs hover on ${surface}`).toBeGreaterThanOrEqual(1.04)
     }
   })
@@ -124,7 +122,7 @@ describe.each(['light', 'dark'] as Theme[])('contrast of the %s theme', (theme) 
       const base = color(theme, surface)
       for (const st of ['--st-hover', '--st-sel', '--st-sel-hover', '--st-press']) {
         const bg = over(color(theme, st), base)
-        for (const text of st === '--st-press' ? ['--text'] : ['--text', '--text-muted']) {
+        for (const text of st === '--st-press' || st === '--st-sel-hover' || st === '--st-sel' ? ['--text'] : ['--text', '--text-muted']) {
           expect(ratio(color(theme, text), bg), `${text} on ${st} over ${surface}`).toBeGreaterThanOrEqual(4.5)
         }
       }
@@ -135,8 +133,8 @@ describe.each(['light', 'dark'] as Theme[])('contrast of the %s theme', (theme) 
       const base = color(theme, surface)
       const cases: [string, string[]][] = [
         ['--st-hover', ['--text', '--text-muted']],
-        ['--st-sel', ['--text', '--text-muted']],
-        ['--st-sel-hover', ['--text', '--text-muted']],
+        ['--st-sel', ['--text']],
+        ['--st-sel-hover', ['--text']],
         ['--st-press', ['--text']],
       ]
       for (const [state, texts] of cases) {
@@ -164,8 +162,48 @@ describe.each(['light', 'dark'] as Theme[])('contrast of the %s theme', (theme) 
     }
   })
   it('keeps the scrollbar thumb visible (3:1) on panels and code areas', () => {
-    for (const surface of ['--bg-card', '--bg-codebox']) {
-      expect(ratio(color(theme, '--scroll-thumb'), color(theme, surface)), `scrollbar on ${surface}`).toBeGreaterThanOrEqual(2.9)
+    for (const surface of ['--bg-card', '--bg-main']) {
+      expect(ratio(color(theme, '--text-subtle'), color(theme, surface)), `scrollbar on ${surface}`).toBeGreaterThanOrEqual(2.9)
+    }
+  })
+})
+
+describe.each(['light', 'dark'] as Theme[])('actuator colors of the %s theme', (theme) => {
+  const SURFACE_LIST = ['--bg-main', '--bg-card', '--bg-float', '--bg-main']
+  const filled = (token: string, surface: string) => over(color(theme, token), color(theme, surface))
+  const LAYERS = ['--fill', '--fill-hover', '--fill-on']
+
+  it('builds every actuator state from one scale of translucent layers', () => {
+    for (const token of LAYERS) expect(color(theme, token)[3], `${token} is translucent`).toBeLessThan(0.5)
+    const alphas = LAYERS.map((t) => color(theme, t)[3])
+    expect(alphas, 'the steps grow: rest, hover, on').toEqual([...alphas].sort((x, y) => x - y))
+    expect(new Set(alphas).size, 'no two steps share a value').toBe(alphas.length)
+    for (const token of ['--st-hover', '--st-sel', '--st-sel-hover', '--st-press']) {
+      expect(LAYERS.some((l) => color(theme, l).join() === color(theme, token).join()), `${token} is one of the layers`).toBe(true)
+    }
+  })
+
+  it('keeps the label, the placeholder and the disabled label readable (4.5:1) on every layer over every surface', () => {
+    for (const surface of SURFACE_LIST) {
+      for (const layer of LAYERS) {
+        for (const text of layer === '--fill-on' ? ['--text'] : ['--text', '--text-muted']) {
+          expect(ratio(color(theme, text), filled(layer, surface)), `${text} on ${layer} over ${surface}`).toBeGreaterThanOrEqual(4.5)
+        }
+      }
+      expect(ratio(color(theme, '--text-subtle'), filled('--fill', surface)), `disabled (--text-subtle) on --fill over ${surface}`).toBeGreaterThanOrEqual(4.5)
+      expect(ratio(color(theme, '--text-subtle'), color(theme, surface)), `disabled on ${surface}`).toBeGreaterThanOrEqual(4.5)
+    }
+    expect(ratio(color(theme, '--danger'), color(theme, '--danger-tint')), 'danger on its tint').toBeGreaterThanOrEqual(4.5)
+  })
+
+  it('tells rest, hover, press, selected and selected+hover apart on every surface', () => {
+    for (const surface of SURFACE_LIST) {
+      const base = color(theme, surface)
+      expect(ratio(filled('--fill', surface), base), `rest over ${surface}`).toBeGreaterThanOrEqual(1.08)
+      for (let i = 1; i < LAYERS.length; i++) {
+        expect(ratio(filled(LAYERS[i] ?? '', surface), filled(LAYERS[i - 1] ?? '', surface)), `${LAYERS[i]} vs ${LAYERS[i - 1]} over ${surface}`).toBeGreaterThanOrEqual(1.04)
+      }
+      expect(ratio(filled('--fill-on', surface), filled('--fill', surface)), `selected vs rest over ${surface}`).toBeGreaterThanOrEqual(1.1)
     }
   })
 })

@@ -16,15 +16,15 @@ const ENTRIES: { icon: IconName; text: string; by?: string; cycle: number; selec
     <div class="mi-ph">
       <span style="display: inline-grid"><Icon name="cycle" /></span>
       <h2>Life cycle</h2>
-      <span style="margin-left: auto; display: inline-flex; gap: 14px; margin-right: 10px"><Icon name="first" /><Icon name="previous" /><Icon name="next" /><Icon name="last" /><Icon name="close" /></span>
+      <span style="margin-left: auto; display: inline-flex; gap: var(--sp-16); margin-right: var(--sp-12)"><Icon name="first" /><Icon name="previous" /><Icon name="next" /><Icon name="last" /><Icon name="close" /></span>
     </div>
-    <div style="display: flex; justify-content: center; padding: 6px; border-bottom: 1px solid var(--bd-card)"><EntityChip type="intention" label="Intention" :id-badge="128" static /></div>
-    <div v-for="e in ENTRIES" :key="e.text" style="display: flex; gap: 14px; padding: 12px" :style="e.selected ? { background: 'var(--sel-code)' } : undefined">
+    <div style="display: flex; justify-content: center; padding: var(--sp-8); border-bottom: 1px solid var(--bd)"><EntityChip type="intention" label="Intention" :id-badge="128" static /></div>
+    <div v-for="e in ENTRIES" :key="e.text" style="display: flex; gap: var(--sp-16); padding: var(--sp-12)" :style="e.selected ? { background: 'var(--sel-code)' } : undefined">
       <span style="color: var(--text-muted)"><Icon :name="e.icon" /></span>
       <div class="mi-lbody">
-        <span style="font-size: var(--fs-sm)">{{ e.text }}</span>
-        <span v-if="e.by" style="display: inline-flex; align-items: center; gap: 6px; color: var(--text-muted)">by <EntityChip type="intendedMeans" :label="e.by" icon static /></span>
-        <span style="color: var(--text-muted); display: inline-flex; align-items: center; gap: 4px">in <Icon name="cycle" />{{ e.cycle }}</span>
+        <span style="font-size: var(--fs-body)">{{ e.text }}</span>
+        <span v-if="e.by" style="display: inline-flex; align-items: center; gap: var(--sp-8); color: var(--text-muted)">by <EntityChip type="intendedMeans" :label="e.by" icon static /></span>
+        <span style="color: var(--text-muted); display: inline-flex; align-items: center; gap: var(--sp-4)">in <Icon name="cycle" />{{ e.cycle }}</span>
       </div>
     </div>
   </div>

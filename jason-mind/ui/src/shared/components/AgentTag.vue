@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StatusDot from './StatusDot.vue'
 import { computed } from 'vue'
 import { agentDot } from '@/features/agents/domain/agent-status'
 import { useSessionStore } from '@/stores/session.store'
@@ -16,7 +17,7 @@ function open() {
 
 <template>
   <button v-if="agent" type="button" class="mi-cyclink" :title="session.allAgents ? 'Focus this agent' : 'Open this agent'" @click.stop="open">
-    <span class="mi-dot" :style="{ background: agentDot(agent) }" />{{ name }}
+    <StatusDot :color="agentDot(agent)" />{{ name }}
   </button>
   <span v-else>{{ name }}</span>
 </template>

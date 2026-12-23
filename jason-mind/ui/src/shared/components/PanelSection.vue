@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Count from './Count.vue'
 import { Icon } from '@/shared/ui'
 import type { IconName } from '@/shared/ui'
 
@@ -13,7 +14,7 @@ const emit = defineEmits<{ toggle: [] }>()
     <span :style="{ display: 'inline-grid', transform: open ? 'none' : 'rotate(-90deg)' }"><Icon :name="chevron ?? 'section-chevron'" /></span>
     <Icon v-if="icon" :name="icon" />
     <span>{{ label }}</span>
-    <span v-if="count !== null && count !== undefined" class="mi-count">{{ count }}</span>
+    <Count v-if="count !== null && count !== undefined">{{ count }}</Count>
   </button>
   <div v-if="open" class="mi-indent"><slot /></div>
 </template>

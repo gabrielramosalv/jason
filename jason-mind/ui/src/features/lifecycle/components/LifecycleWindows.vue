@@ -32,7 +32,7 @@ function drag(w: LifecycleWindow, e: PointerEvent, mode: 'move' | 'e' | 's' | 's
 
 <template>
   <template v-if="lifecycle.windows.length">
-    <div style="position: fixed; inset: 0; z-index: 36" @click="lifecycle.closeAll()" />
+    <div style="position: fixed; inset: 0; z-index: calc(var(--z-dialog) - 1)" @click="lifecycle.closeAll()" />
     <LifecycleWindow_ v-for="w in lifecycle.windows" :key="w.key" :win="w" @close="lifecycle.close(w.key)" @drag="(e, mode) => drag(w, e, mode)" />
   </template>
 </template>

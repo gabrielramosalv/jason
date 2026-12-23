@@ -3,7 +3,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import EntityChip from '@/shared/components/EntityChip.vue'
 import { numericId } from '@/shared/domain/ids'
 import { planText } from '@/features/reasoning/domain/plan-text'
-import { Icon } from '@/shared/ui'
+import { Icon, IconButton } from '@/shared/ui'
 import { useInspectorStore } from '@/stores/inspector.store'
 import { useLayoutStore } from '@/stores/layout.store'
 import { useSearchStore } from '@/stores/search.store'
@@ -85,6 +85,21 @@ watch(() => [highlight.value?.line, current.value?.path], async () => {
   if (at.top < box.top + at.height || at.bottom > box.bottom - at.height) line.scrollIntoView({ block: 'center' })
 })
 
+const focus = computed(() => (inspector.sourceFocus?.agent === session.selectedAgent ? inspector.sourceFocus : null))
+let focusHandled = 0
+watch([focus, files], async () => {
+  const f = focus.value
+  if (!f || f.nonce === focusHandled || !files.value.length) return
+  if (f.path && !files.value.some((x) => x.path === f.path)) return
+  focusHandled = f.nonce
+  if (f.path) activeFile.value = f.path
+  await nextTick()
+  if (f.from != null) editor.value?.querySelector<HTMLElement>(`[data-ln="${f.from}"]`)?.scrollIntoView({ block: 'center' })
+})
+watch(() => session.selectedAgent, (agent) => {
+  if (inspector.sourceFocus && inspector.sourceFocus.agent !== agent) inspector.sourceFocus = null
+})
+const inFocus = (n: number) => !!focus.value && focus.value.from != null && n >= focus.value.from && n <= (focus.value.to ?? focus.value.from) && (focus.value.path ?? current.value?.path) === current.value?.path
 const isCurrent = (n: number) => highlight.value?.line === n && highlight.value?.path === current.value?.path
 const ghost = computed(() => (highlight.value?.bindings.length ? '// ' + highlight.value.bindings.slice(0, 6).map((b) => `${b.name} = ${b.value}`).join(', ') : ''))
 
@@ -165,7 +180,7 @@ function startVarsResize(e: PointerEvent) {
 
 <template>
   <div v-if="shownFiles.length > 1" class="mi-filetabs">
-    <button v-for="f in shownFiles" :key="f.path" type="button" class="mi-tabbtn" :aria-selected="f.path === current?.path" :style="{ background: f.path === current?.path ? 'var(--sel-bg)' : 'transparent', fontSize: '11.5px' }" @click="activeFile = f.path">{{ f.path || '(dynamic)' }}</button>
+    <button v-for="f in shownFiles" :key="f.path" type="button" class="mi-tabbtn" :aria-selected="f.path === current?.path" :style="{ background: f.path === current?.path ? 'var(--sel-bg)' : 'transparent', fontSize: 'var(--fs-small)' }" @click="activeFile = f.path">{{ f.path || '(dynamic)' }}</button>
   </div>
   <div v-if="intentions.length" class="mi-runbar">
     <div v-if="inspector.sourceMode === 'intendedMeans'" class="mi-runbar-in">
@@ -185,7 +200,7 @@ function startVarsResize(e: PointerEvent) {
   <div style="flex: 1 1 auto; min-height: 0; display: flex; gap: 0; padding: 0 var(--sp-4) var(--sp-4); position: relative">
     <div ref="editor" class="mi-editor">
       <p v-if="!current" class="mi-empty">No source code loaded</p>
-      <div v-for="(text, i) in lines" :key="i" class="mi-eline" :data-ln="i + 1" :data-cur="isCurrent(i + 1)" :style="isCurrent(i + 1) ? { background: 'var(--violet-tint)', boxShadow: 'inset 3px 0 0 var(--violet)' } : undefined">
+      <div v-for="(text, i) in lines" :key="i" class="mi-eline" :data-ln="i + 1" :data-cur="isCurrent(i + 1)" :data-focus="inFocus(i + 1)" :style="isCurrent(i + 1) ? { background: 'var(--violet-tint)', boxShadow: 'inset 3px 0 0 var(--violet)' } : inFocus(i + 1) ? { background: 'var(--blue-tint-faint)', boxShadow: 'inset 3px 0 0 var(--blue)' } : undefined">
         <button v-if="deedsByLine.has(i + 1)" type="button" class="mi-egut mi-linebtn" :class="{ 'mi-watching': watched(i + 1), 'mi-linebtn-open': menu?.line === i + 1 }" :title="watched(i + 1) ? 'Watching this line: more options' : 'Options for this line'" aria-label="Options for this line" aria-haspopup="menu" :aria-expanded="menu?.line === i + 1" @click="openMenu(i + 1)"><Icon :name="watched(i + 1) ? 'eye' : 'more'" :size="11" /></button>
         <span v-else class="mi-egut" />
         <span class="mi-enum" :style="{ color: isCurrent(i + 1) ? 'var(--violet)' : 'var(--text-muted)' }">{{ i + 1 }}</span>
@@ -196,7 +211,7 @@ function startVarsResize(e: PointerEvent) {
           <li><button type="button" class="mi-row mi-lineopt" role="menuitem" @click="watchLine(i + 1)"><Icon :name="watched(i + 1) ? 'eye-off' : 'eye'" :size="12" />{{ watched(i + 1) ? 'Stop watching this line' : 'Watch this line' }}</button></li>
         </ul>
         <ul v-else-if="menu && menu.line === i + 1 && menu.step === 'deeds'" class="mi-pop" role="menu" style="top: 22px; left: 30px; list-style: none; margin: 0">
-          <li v-for="item in deedsByLine.get(i + 1) ?? []" :key="`${item.plan}-${item.index}`"><button type="button" class="mi-row" role="menuitem" style="height: 28px; font-family: 'JetBrains Mono', monospace; font-size: var(--fs-s)" @click="pick(item)">{{ item.content }}</button></li>
+          <li v-for="item in deedsByLine.get(i + 1) ?? []" :key="`${item.plan}-${item.index}`"><button type="button" class="mi-row mi-lineopt" role="menuitem" style="font-family: 'JetBrains Mono', monospace; font-size: var(--fs-small)" @click="pick(item)">{{ item.content }}</button></li>
         </ul>
       </div>
     </div>
@@ -205,7 +220,7 @@ function startVarsResize(e: PointerEvent) {
       <div class="mi-vars" :style="{ flex: `0 0 ${layout.varsWidth}px` }">
         <div class="mi-vhead" style="display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); padding: 0 var(--sp-4) 0 var(--sp-12); margin-bottom: var(--sp-8)">
           <span style="display: inline-flex; align-items: center; gap: var(--sp-4)"><Icon name="variables" />Variables</span>
-          <button type="button" class="mi-btn mi-icon mi-x" title="Minimize variables" aria-label="Minimize variables" @click="layout.varsChoice = false"><Icon name="hide" /></button>
+          <IconButton icon="hide" label="Minimize variables" muted @click="layout.varsChoice = false" />
         </div>
         <template v-for="(lv, n) in levels" :key="lv.level.intendedMeansId">
           <div v-if="lv.im?.bindings.length" class="mi-vgroup"><EntityChip type="plan" :id="lv.plan?.id ?? lv.level.intendedMeansId" :label="lv.plan ? planText(lv.plan) : lv.level.trigger" icon /></div>
@@ -214,8 +229,8 @@ function startVarsResize(e: PointerEvent) {
         <p v-if="!levels.some((l) => l.im?.bindings.length)" class="mi-empty">No variables bound</p>
       </div>
     </template>
-    <div v-else style="position: absolute; z-index: 2; top: 6px; right: 10px; display: inline-flex; padding: var(--sp-2); background: var(--bg-card); border: 1px solid var(--bd-card); border-radius: var(--r-xl)">
-      <button type="button" class="mi-btn mi-icon" title="Show variables" aria-label="Show variables" style="border-color: transparent; color: var(--text-muted)" @click="layout.varsChoice = true"><Icon name="variables-show" /></button>
+    <div v-else style="position: absolute; z-index: var(--z-raised); top: 6px; right: 10px; display: inline-flex; padding: var(--sp-2); background: var(--bg-card); border: 1px solid var(--bd); border-radius: var(--r-lg)">
+      <IconButton icon="variables-show" label="Show variables" muted @click="layout.varsChoice = true" />
     </div>
   </div>
 </template>

@@ -47,7 +47,7 @@ export const useLifecycleStore = defineStore('lifecycle', () => {
   function setFocus(key: string, entityId: string, moment: LifecycleHighlight) {
     focus.value = { key, entityId, cycle: moment.cycle, step: moment.step, iteration: moment.iteration, ordinal: moment.ordinal, kind: moment.kind ?? null, token: ++tokens }
   }
-  let top = 40
+  let top = 0
 
   /** Abre a janela perto de onde o chip foi clicado (`at`), ou raise se a entidade já tem janela. */
   function open(target: LifecycleTarget, at?: { x: number; y: number }, highlight: LifecycleHighlight | null = null) {

@@ -12,16 +12,16 @@ const ROWS = [
 
 <template>
   <PreviewPanel :tabs="[{ icon: 'message', label: 'Messages' }, { icon: 'reasoning', label: 'Reasoning' }, { icon: 'console', label: 'Console' }]">
-    <div style="display: flex; gap: 6px; height: 100%; padding: 0 6px 6px">
+    <div style="display: flex; gap: var(--sp-8); height: 100%; padding: 0 var(--sp-8) var(--sp-8)">
       <nav class="mi-contacts" style="flex: 0 0 150px">
-        <div v-for="(c, i) in ['All', 'leader', 'miner2', 'miner3']" :key="c" class="mi-row mi-ct" :style="{ padding: '8px', background: i ? undefined : 'var(--sel-code)' }"><strong style="font-weight: 500">{{ c }}</strong></div>
+        <div v-for="(c, i) in ['All', 'leader', 'miner2', 'miner3']" :key="c" class="mi-row mi-ct" :style="{ padding: 'var(--sp-8)', background: i ? undefined : 'var(--sel-code)' }"><strong style="font-weight: var(--fw-medium)">{{ c }}</strong></div>
       </nav>
-      <div style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 8px; padding: 4px">
-        <div v-for="r in ROWS" :key="r.text" class="mi-bubble" :style="{ alignSelf: r.out ? 'flex-end' : 'flex-start', background: r.out ? 'var(--msg-out-bg)' : 'var(--msg-in-bg)', borderColor: r.out ? 'var(--msg-out-bd)' : 'var(--msg-in-bd)', borderRadius: '12px' }">
-          <span style="color: var(--text-muted); font-size: var(--fs-xs)"><b style="color: var(--text)">{{ r.from }}</b> {{ r.perf }} <b style="color: var(--text)">{{ r.to }}</b></span>
-          <div style="display: flex; align-items: center; gap: 14px">
+      <div style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-8); padding: var(--sp-4)">
+        <div v-for="r in ROWS" :key="r.text" class="mi-bubble" :style="{ alignSelf: r.out ? 'flex-end' : 'flex-start', background: r.out ? 'var(--msg-out-bg)' : 'var(--msg-in-bg)', borderColor: r.out ? 'var(--msg-out-bd)' : 'var(--msg-in-bd)', borderRadius: 'var(--r-lg)' }">
+          <span style="color: var(--text-muted); font-size: var(--fs-small)"><b style="color: var(--text)">{{ r.from }}</b> {{ r.perf }} <b style="color: var(--text)">{{ r.to }}</b></span>
+          <div style="display: flex; align-items: center; gap: var(--sp-16)">
             <EntityChip type="belief" :label="r.text" static />
-            <span style="margin-left: auto; color: var(--text-muted); font-size: var(--fs-xs); display: inline-flex; align-items: center; gap: 4px"><Icon name="cycle" />{{ r.cycle }}</span>
+            <span style="margin-left: auto; color: var(--text-muted); font-size: var(--fs-small); display: inline-flex; align-items: center; gap: var(--sp-4)"><Icon name="cycle" />{{ r.cycle }}</span>
           </div>
         </div>
       </div>

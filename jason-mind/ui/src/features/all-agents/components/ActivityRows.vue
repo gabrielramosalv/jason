@@ -74,7 +74,7 @@ function start(e: PointerEvent) {
   height: 32px;
 }
 .mi-row-dim {
-  opacity: 0.25;
+  opacity: var(--op-faint);
 }
 .mi-row-child {
   padding-left: var(--sp-16);
@@ -91,8 +91,8 @@ function start(e: PointerEvent) {
   border: none;
   background: transparent;
   font: inherit;
-  font-size: var(--fs-xs);
-  line-height: 16px;
+  font-size: var(--fs-small);
+  line-height: var(--lh-snug);
 }
 button.mi-row-name {
   cursor: pointer;

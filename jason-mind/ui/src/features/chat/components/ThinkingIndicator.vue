@@ -46,23 +46,23 @@ const text = computed(() => (props.phase === 'context' ? 'Preparing the contextâ
 </template>
 
 <style scoped>
-.mi-think { display: flex; align-items: center; gap: var(--sp-8); padding: var(--sp-8) var(--sp-4); color: var(--btn-primary-bg); }
-.mi-think-icon { display: inline-grid; place-items: center; width: 20px; height: 20px; color: var(--btn-primary-bg); }
+.mi-think { display: flex; align-items: center; gap: var(--sp-8); padding: var(--sp-8) var(--sp-4); color: var(--text-muted); }
+.mi-think-icon { display: inline-grid; place-items: center; width: 20px; height: 20px; color: var(--text-muted); }
 .mi-think-text { display: inline-block; min-width: 26ch; }
-.mi-fade-enter-active, .mi-fade-leave-active { transition: opacity 0.25s ease; }
+.mi-fade-enter-active, .mi-fade-leave-active { transition: opacity var(--dur) var(--ease); }
 .mi-fade-enter-from, .mi-fade-leave-to { opacity: 0; }
 
 .mi-t-big { transform-box: fill-box; transform-origin: center; animation: mi-big 1.6s ease-in-out infinite; }
 .mi-t-small { transform-box: fill-box; transform-origin: center; animation: mi-twinkle 1.6s ease-in-out infinite 0.5s; }
 @keyframes mi-big { 0%, 100% { transform: scale(0.85) rotate(-12deg); } 50% { transform: scale(1) rotate(12deg); } }
-@keyframes mi-twinkle { 0%, 100% { opacity: 0.25; transform: scale(0.6); } 50% { opacity: 1; transform: scale(1.1); } }
+@keyframes mi-twinkle { 0%, 100% { opacity: var(--op-faint); transform: scale(0.6); } 50% { opacity: 1; transform: scale(1.1); } }
 
-.mi-t-line { opacity: 0.2; animation: mi-read 1.6s ease-in-out infinite; }
+.mi-t-line { opacity: var(--op-faint); animation: mi-read 1.6s ease-in-out infinite; }
 .mi-t-l1 { animation-delay: 0s; }
 .mi-t-l2 { animation-delay: 0.2s; }
 .mi-t-l3 { animation-delay: 0.4s; }
 .mi-t-l4 { animation-delay: 0.6s; }
-@keyframes mi-read { 0%, 100% { opacity: 0.2; } 30%, 60% { opacity: 1; } }
+@keyframes mi-read { 0%, 100% { opacity: var(--op-faint); } 30%, 60% { opacity: 1; } }
 
 .mi-t-edge { stroke-dasharray: 1; stroke-dashoffset: 1; animation: mi-draw 2s ease-in-out infinite; }
 .mi-t-e2 { animation-delay: 0.7s; }

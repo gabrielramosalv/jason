@@ -214,7 +214,7 @@ function drag(key: PanelKey, e: PointerEvent, mode: 'move' | 'se' | 'e' | 's') {
 
 <template>
   <div ref="host" class="mi-grid" data-fl="1">
-    <section v-for="leaf in width ? leaves : []" :key="tabsOf(leaf).join('+')" class="mi-panel mi-card" :data-k="leaf.k" :aria-label="PANELS[leaf.k].title" :style="{ position: 'absolute', left: `${win(idOf(leaf)).x}px`, top: `${win(idOf(leaf)).y}px`, width: `${win(idOf(leaf)).w}px`, height: `${win(idOf(leaf)).h}px`, zIndex: win(idOf(leaf)).z }" @pointerdown="raise(idOf(leaf))">
+    <section v-for="leaf in width ? leaves : []" :key="tabsOf(leaf).join('+')" class="mi-panel mi-card" :data-k="leaf.k" :aria-label="PANELS[leaf.k].title" :style="{ position: 'absolute', left: `${win(idOf(leaf)).x}px`, top: `${win(idOf(leaf)).y}px`, width: `${win(idOf(leaf)).w}px`, height: `${win(idOf(leaf)).h}px`, zIndex: `calc(var(--z-panel) + ${win(idOf(leaf)).z})` }" @pointerdown="raise(idOf(leaf))">
       <PanelHeader :active="leaf.k" :tabs="tabsOf(leaf)" draggable @activate="activate" @hide="hide" @pointerdown="drag(idOf(leaf), $event, 'move')">
         <template v-for="key in tabsOf(leaf)" :key="key" #[`count-${key}`]><slot :name="`count-${key}`" /></template>
         <template #[`actions-${leaf.k}`]><slot :name="`actions-${leaf.k}`" /></template>

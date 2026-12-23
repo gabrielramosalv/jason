@@ -13,14 +13,14 @@ const novelty = useNoveltyStore()
 <template>
   <header class="mi-header">
     <div style="display: flex; align-items: center; gap: var(--sp-12)">
-      <strong style="font-size: var(--fs-sm); font-weight: 400; color: var(--text-muted)">Mind Inspector</strong>
+      <strong style="font-size: var(--fs-body); font-weight: var(--fw-regular); color: var(--text-muted)">Mind Inspector</strong>
     </div>
-    <h1 style="margin: 0; font-size: var(--fs-sm); font-weight: 500">{{ session.mas?.mas ?? '' }}</h1>
+    <h1 style="margin: 0; font-size: var(--fs-body); font-weight: var(--fw-medium)">{{ session.mas?.mas ?? '' }}</h1>
     <div style="margin-left: auto; display: flex; align-items: center; gap: var(--sp-8)">
       <div style="position: relative; display: flex">
         <button type="button" class="hd-btn" title="Help" aria-label="Help" aria-haspopup="menu" data-tour="help" style="position: relative" @click="novelty.markSeen('help'); ui.helpMenu = !ui.helpMenu"><Icon name="help" /><span v-if="novelty.isNew('help')" class="mi-newdot" aria-hidden="true" title="New" /></button>
         <template v-if="ui.helpMenu">
-          <div style="position: fixed; inset: 0; z-index: 40" @click="ui.helpMenu = false" />
+          <div style="position: fixed; inset: 0; z-index: calc(var(--z-popover) - 1)" @click="ui.helpMenu = false" />
           <div role="menu" aria-label="Help" class="mi-menu" style="top: calc(100% + 6px); right: 0">
             <button type="button" role="menuitem" class="hd-btn mi-menuitem" @click="ui.openWelcome()"><Icon name="sparkle" /> Welcome</button>
             <button type="button" role="menuitem" class="hd-btn mi-menuitem" @click="ui.openTourMenu()"><Icon name="chosen" /> Tutorial</button>

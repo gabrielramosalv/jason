@@ -7,8 +7,8 @@ import type { IconName } from './icons'
 /** Botão quadrado de 28 px só com ícone (a base de quase toda a barra de ferramentas). */
 defineOptions({ inheritAttrs: false })
 const props = withDefaults(
-  defineProps<{ icon: IconName; label: string; selected?: boolean; pressed?: boolean; muted?: boolean; dot?: boolean; size?: number; strong?: boolean; loading?: boolean }>(),
-  { selected: undefined, pressed: undefined, muted: false, dot: false, strong: false, loading: undefined },
+  defineProps<{ icon: IconName; label: string; selected?: boolean; pressed?: boolean; muted?: boolean; primary?: boolean; dot?: boolean; size?: number; strong?: boolean; loading?: boolean }>(),
+  { selected: undefined, pressed: undefined, muted: false, primary: false, dot: false, strong: false, loading: undefined },
 )
 const attrs = useAttrs()
 /** Como no Button: um `click` que devolve Promise mostra o spinner e desabilita o botão até ela terminar. */
@@ -37,7 +37,7 @@ async function onClick(event: MouseEvent) {
     v-bind="rest"
     type="button"
     class="mi-btn mi-icon"
-    :class="{ 'mi-x': muted }"
+    :class="{ 'mi-x': muted && !primary, primary }"
     :title="label"
     :aria-label="label"
     :aria-selected="selected"
@@ -45,9 +45,9 @@ async function onClick(event: MouseEvent) {
     :aria-busy="busy || undefined"
     :disabled="busy || (rest.disabled !== undefined && rest.disabled !== false)"
     @click="onClick"
-    :style="{ position: 'relative', color: selected || strong ? 'var(--text)' : 'var(--text-muted)', ...(selected ? { background: 'var(--sel-hover)' } : {}) }"
+    :style="{ position: 'relative', ...(primary ? {} : { color: selected || strong ? 'var(--text)' : 'var(--text-muted)' }), ...(selected && !primary ? { background: 'var(--sel-hover)' } : {}) }"
   >
-    <Spinner v-if="busy" class="mi-btn-spin-over" :size="14" style="color: var(--btn-primary-bg)" />
+    <Spinner v-if="busy" class="mi-btn-spin-over" :size="14" style="color: var(--text-muted)" />
     <Icon :name="icon" :size="size" :style="busy ? { visibility: 'hidden' } : undefined" />
     <span v-if="dot" class="mi-newdot" aria-hidden="true" title="New" />
   </button>

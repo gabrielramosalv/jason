@@ -15,10 +15,10 @@ const LINES = [
 
 <template>
   <PreviewPanel :tabs="[{ icon: 'console', label: 'Console' }, { icon: 'reasoning', label: 'Reasoning' }, { icon: 'message', label: 'Messages' }]">
-    <div style="font-size: var(--fs-sm); padding: 4px">
+    <div style="font-size: var(--fs-body); padding: var(--sp-4)">
       <div v-for="l in LINES" :key="l[1]" class="mi-logrow">
         <span class="mi-logtime">{{ l[0] }}</span>
-        <span style="color: var(--text-muted); min-width: 56px; display: inline-flex; align-items: center; gap: 4px"><Icon name="cycle" />{{ l[1] }}</span>
+        <span style="color: var(--text-muted); min-width: 56px; display: inline-flex; align-items: center; gap: var(--sp-4)"><Icon name="cycle" />{{ l[1] }}</span>
         <span>{{ l[2] }}</span>
       </div>
     </div>

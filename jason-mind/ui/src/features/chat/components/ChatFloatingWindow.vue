@@ -57,6 +57,6 @@ function drag(e: PointerEvent, mode: 'move' | 'size') {
 </template>
 
 <style scoped>
-.mi-chatfloat { position: fixed; z-index: 40; display: flex; flex-direction: column; min-height: 0; overflow: hidden; background: var(--bg-card, #eceef2); border: 1px solid var(--bd-card); border-radius: var(--r-xl); box-shadow: var(--shadow-lg); }
-.mi-chatfloat-rz { position: absolute; right: 0; bottom: 0; width: 16px; height: 16px; cursor: nwse-resize; z-index: 6; }
+.mi-chatfloat { position: fixed; z-index: var(--z-panel); display: flex; flex-direction: column; min-height: 0; overflow: hidden; background: var(--bg-card); border: 1px solid var(--bd); border-radius: var(--r-lg); box-shadow: var(--shadow-dialog); }
+.mi-chatfloat-rz { position: absolute; right: 0; bottom: 0; width: 16px; height: 16px; cursor: nwse-resize; z-index: var(--z-sticky); }
 </style>

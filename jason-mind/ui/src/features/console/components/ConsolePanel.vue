@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import Notice from '@/shared/components/Notice.vue'
 import EmptyState from '@/shared/components/EmptyState.vue'
 import { computed, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { formatTime } from '@/shared/domain/entities'
 import { useStickyScroll } from '@/shared/composables/useStickyScroll'
-import { Icon } from '@/shared/ui'
+import { Icon, Button } from '@/shared/ui'
 import { useLayoutStore } from '@/stores/layout.store'
 import { usePanelFiltersStore } from '@/stores/panel-filters.store'
 import { useAllAgentsDockStore } from '@/stores/all-agents-dock.store'
@@ -47,15 +48,15 @@ function goTo(agent: string, cycle: number) {
 
 <template>
   <div style="position: relative; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column">
-  <div ref="scroller" class="mi-code" style="flex: 1 1 0; min-height: 0; overflow-y: auto; padding: var(--sp-4); font-size: var(--fs-sm); background: var(--bg-codebox); border-radius: var(--r-xl); margin: 0 var(--sp-4) var(--sp-4)" @scroll.passive="onScroll">
-    <p v-if="error" class="mi-warnbox">{{ error }}</p>
-    <p v-if="behind" class="mi-warnbox">The console is behind the flow; catching up.</p>
-    <div v-if="lines.length && hasOlder" style="text-align: center; padding: var(--sp-4)"><button type="button" class="mi-btn" @click="loadOlder">Earlier lines</button></div>
+  <div ref="scroller" class="mi-code" style="flex: 1 1 0; min-height: 0; overflow-y: auto; padding: var(--sp-4); font-size: var(--fs-body); background: var(--bg-main); border-radius: var(--r-lg); margin: 0 var(--sp-4) var(--sp-4)" @scroll.passive="onScroll">
+    <Notice v-if="error">{{ error }}</Notice>
+    <Notice v-if="behind">The console is behind the flow; catching up.</Notice>
+    <div v-if="lines.length && hasOlder" style="text-align: center; padding: var(--sp-4)"><Button @click="loadOlder">Earlier lines</Button></div>
     <EmptyState v-if="!lines.length && !loading" icon="console" text="No console output in this slice" />
     <template v-for="line in visible" :key="line.sequence">
       <div v-for="g in gaps.filter((x) => x.sequence === line.sequence)" :key="`gap-${g.sequence}`" class="mi-gap">
         <span>Lines omitted: the flow outran the screen</span>
-        <button type="button" class="mi-btn" @click="fillGap(g)">Load</button>
+        <Button @click="fillGap(g)">Load</Button>
       </div>
       <div class="mi-logrow">
         <span class="mi-logtime">{{ formatTime(line.timeMilliseconds) }}</span>

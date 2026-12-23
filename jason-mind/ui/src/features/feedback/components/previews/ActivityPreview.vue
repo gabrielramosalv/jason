@@ -11,6 +11,6 @@ const ROWS: Curve[] = [{ name: 'All', color: 'var(--text-muted)', d: curvePath(v
 
 <template>
   <PreviewPanel :tabs="[{ icon: 'event', label: 'Activity' }]">
-    <div style="padding: 4px 12px"><ActivityRows :rows="ROWS" :marker="0.72" /></div>
+    <div style="padding: var(--sp-4) var(--sp-12)"><ActivityRows :rows="ROWS" :marker="0.72" /></div>
   </PreviewPanel>
 </template>

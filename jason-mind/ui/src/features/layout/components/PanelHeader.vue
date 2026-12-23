@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Icon } from '@/shared/ui'
+import { Icon, IconButton } from '@/shared/ui'
 import type { PanelKey } from '../domain/dock-tree'
 import { PANEL_NOVELTY, useNoveltyStore } from '@/stores/novelty.store'
 import { PANELS } from '../domain/panels'
@@ -41,6 +41,6 @@ function seen(key: PanelKey) {
       <button v-if="!draggable" type="button" class="mi-grip" title="Drag container (with all its tabs)" aria-label="Drag container" @pointerdown.prevent="emit('drag', [active], $event)"><Icon name="grip" /></button>
     </template>
     <span style="margin-left: auto; display: inline-flex; align-items: center; gap: var(--sp-4)"><slot :name="`actions-${active}`" /></span>
-    <button type="button" class="mi-btn mi-icon mi-x" title="Hide" aria-label="Hide" @click="emit('hide', active)"><Icon name="hide" /></button>
+    <IconButton icon="hide" label="Hide" muted @click="emit('hide', active)" />
   </div>
 </template>

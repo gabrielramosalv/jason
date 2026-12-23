@@ -34,10 +34,10 @@ const kept = (n: WatchNotice) => {
 </template>
 
 <style scoped>
-.mi-watch-notices { position: fixed; left: var(--sp-12); bottom: var(--sp-12); z-index: 50; display: flex; flex-direction: column; gap: var(--sp-8); max-width: min(420px, calc(100vw - 24px)); }
-.mi-watch-notice { display: flex; align-items: center; gap: var(--sp-8); padding: var(--sp-8); background: var(--bg-card, #fff); border: 1px solid var(--bd-card); border-radius: var(--r-xl); box-shadow: var(--shadow-lg); font-size: var(--fs-s); color: var(--text); }
+.mi-watch-notices { position: fixed; left: var(--sp-12); bottom: var(--sp-12); z-index: var(--z-toast); display: flex; flex-direction: column; gap: var(--sp-8); max-width: min(420px, calc(100vw - 24px)); }
+.mi-watch-notice { display: flex; align-items: center; gap: var(--sp-8); padding: var(--sp-8); background: var(--bg-card); border: 1px solid var(--bd); border-radius: var(--r-lg); box-shadow: var(--shadow-dialog); font-size: var(--fs-small); color: var(--text); }
 .mi-watch-icon { flex: none; color: var(--text-muted); }
-.mi-watch-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.mi-watch-text code { font-family: var(--font-mono, ui-monospace, monospace); font-size: var(--fs-xs); color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mi-watch-gone { color: var(--warn); font-size: var(--fs-xs); }
+.mi-watch-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.mi-watch-text code { font-family: var(--font-mono, ui-monospace, monospace); font-size: var(--fs-small); color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mi-watch-gone { color: var(--warn); font-size: var(--fs-small); }
 </style>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Count from '@/shared/components/Count.vue'
 import EmptyState from '@/shared/components/EmptyState.vue'
 import { REASONING_STEP_EVENT } from '@/features/inspector/composables/useArrowKeys'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
@@ -6,7 +7,7 @@ import { MarkerType, VueFlow } from '@xyflow/vue'
 import type { Edge, Node, NodeMouseEvent } from '@xyflow/vue'
 import '@xyflow/vue/base.css'
 import type { Plan } from '@/features/inspector/types/state.types'
-import { Icon } from '@/shared/ui'
+import { Icon, IconButton } from '@/shared/ui'
 import { useInspectorStore } from '@/stores/inspector.store'
 import { useSessionStore } from '@/stores/session.store'
 import { bracketLanes, layoutGraph, phaseBands } from '../domain/graph-layout'
@@ -478,14 +479,14 @@ function onLeave() {
     </VueFlow>
     <section v-if="graph.nodes.length" class="mi-panel mi-card mi-gflowlog" aria-label="Step by Step" :style="flowStyle">
       <div class="mi-ph" :style="{ cursor: listOpen ? 'grab' : 'default', userSelect: 'none' }" @pointerdown="listOpen && dragFlow($event, 'move')">
-        <button v-if="active" type="button" class="mi-btn mi-icon mi-x" title="Exit Step by Step" aria-label="Exit Step by Step" @click="stop"><Icon name="rollback" /></button>
+        <IconButton v-if="active" icon="rollback" label="Exit Step by Step" muted @click="stop" />
         <span style="color: var(--text); display: inline-grid; margin-left: var(--sp-8)"><Icon name="play" /></span>
         <h2>Step by Step</h2>
-        <span v-if="active" class="mi-count">{{ frames.length ? cursor + 1 : 0 }} / {{ frames.length }}</span>
+        <Count v-if="active">{{ frames.length ? cursor + 1 : 0 }} / {{ frames.length }}</Count>
         <span style="margin-left: auto; display: inline-flex; align-items: center; gap: var(--sp-4)">
-          <button type="button" class="mi-btn mi-icon" title="Previous" aria-label="Previous" :disabled="!active || (cursor <= 0 && !canPreviousCycle)" @click="step(-1)"><Icon name="previous" /></button>
-          <button type="button" class="mi-btn mi-icon" :title="playing ? 'Pause' : 'Play'" :aria-label="playing ? 'Pause' : 'Play'" :disabled="!frames.length" @click="onPlay"><Icon :name="playing ? 'pause' : 'play'" /></button>
-          <button type="button" class="mi-btn mi-icon" title="Next" aria-label="Next" :disabled="!frames.length || (active && cursor >= frames.length - 1 && !canNextCycle)" @click="onNext"><Icon name="next" /></button>
+          <IconButton icon="previous" label="Previous" :disabled="!active || (cursor <= 0 && !canPreviousCycle)" @click="step(-1)" />
+          <IconButton :icon="playing ? 'pause' : 'play'" :label="playing ? 'Pause' : 'Play'" :disabled="!frames.length" @click="onPlay" />
+          <IconButton icon="next" label="Next" :disabled="!frames.length || (active && cursor >= frames.length - 1 && !canNextCycle)" @click="onNext" />
         </span>
         <button type="button" class="mi-btn mi-icon mi-x" :title="listOpen ? 'Hide history' : 'Show history'" :aria-label="listOpen ? 'Hide history' : 'Show history'" :aria-expanded="listOpen" @click="toggleList"><span class="mi-gchev" :class="listOpen && 'mi-gchev-open'"><Icon name="chevron-down" /></span></button>
       </div>
@@ -502,9 +503,9 @@ function onLeave() {
             </button>
           </li>
         </ol>
-        <div aria-hidden="true" style="position: absolute; top: 36px; right: 0; bottom: 12px; width: 6px; cursor: ew-resize; z-index: 2" @pointerdown.stop.prevent="dragFlow($event, 'e')" />
-        <div aria-hidden="true" style="position: absolute; left: 0; right: 12px; bottom: 0; height: 6px; cursor: ns-resize; z-index: 2" @pointerdown.stop.prevent="dragFlow($event, 's')" />
-        <div aria-hidden="true" title="Resize" style="position: absolute; right: 0; bottom: 0; width: 12px; height: 12px; cursor: nwse-resize; z-index: 3" @pointerdown.stop.prevent="dragFlow($event, 'se')" />
+        <div aria-hidden="true" style="position: absolute; top: 36px; right: 0; bottom: 12px; width: 6px; cursor: ew-resize; z-index: var(--z-raised)" @pointerdown.stop.prevent="dragFlow($event, 'e')" />
+        <div aria-hidden="true" style="position: absolute; left: 0; right: 12px; bottom: 0; height: 6px; cursor: ns-resize; z-index: var(--z-raised)" @pointerdown.stop.prevent="dragFlow($event, 's')" />
+        <div aria-hidden="true" title="Resize" style="position: absolute; right: 0; bottom: 0; width: 12px; height: 12px; cursor: nwse-resize; z-index: var(--z-raised)" @pointerdown.stop.prevent="dragFlow($event, 'se')" />
       </template>
     </section>
     <section v-if="peekItem && peek" class="mi-panel mi-card mi-gpop mi-gpeek" aria-label="Step by Step reading" :style="{ left: `${peek.x}px`, top: `${peek.y}px` }">

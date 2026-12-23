@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import DialogHeader from '@/shared/components/DialogHeader.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { PanelKey } from '@/features/layout/domain/dock-tree'
-import { Icon } from '@/shared/ui'
+import { Icon, Button } from '@/shared/ui'
 import { useLayoutStore } from '@/stores/layout.store'
 import { useLifecycleStore } from '@/stores/lifecycle.store'
 import { useSessionStore } from '@/stores/session.store'
@@ -153,7 +154,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div data-tut="blocker" style="position: fixed; inset: 0; z-index: 1000; cursor: default" />
+  <div data-tut="blocker" style="position: fixed; inset: 0; z-index: var(--z-tour); cursor: default" />
   <div
     data-tut="spot"
     aria-hidden="true"
@@ -161,16 +162,16 @@ onBeforeUnmount(() => {
     :style="rect ? { left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px` } : { left: '50%', top: '50%', width: '0px', height: '0px' }"
   />
   <div ref="card" data-tut="card" role="dialog" aria-label="Tutorial" class="mi-tutcard" :style="{ left: `${cardPos.left}px`, top: `${cardPos.top}px` }">
-    <div class="mi-ph"><h2 style="color: var(--accent)">{{ chapter.title }}</h2><button type="button" class="mi-btn mi-icon" title="Close tutorial" aria-label="Close tutorial" style="margin-left: auto; border-color: transparent; color: var(--text-muted)" @click="close"><Icon name="close" /></button></div>
+    <DialogHeader :title="chapter.title" accent close-label="Close tutorial" @close="close" />
     <div style="display: flex; flex-direction: column; gap: var(--sp-8); padding: 0 var(--sp-12) var(--sp-12)">
-      <div style="font-size: var(--fs-lg); font-weight: 600">{{ step.title }}</div>
-      <div style="font-size: var(--fs-sm); line-height: 1.55; color: var(--text-muted)">{{ step.text }}</div>
-      <div style="height: 3px; border-radius: var(--r-xs); background: var(--ov-08); overflow: hidden; margin-top: var(--sp-4)"><div :style="{ height: '100%', width: `${((index + 1) / steps.length) * 100}%`, background: 'var(--accent)', transition: 'width .28s ease' }" /></div>
+      <div style="font-size: var(--fs-lead); font-weight: var(--fw-strong)">{{ step.title }}</div>
+      <div style="font-size: var(--fs-body); line-height: var(--lh-body); color: var(--text-muted)">{{ step.text }}</div>
+      <div style="height: 3px; border-radius: var(--r-sm); background: var(--ov-08); overflow: hidden; margin-top: var(--sp-4)"><div :style="{ height: '100%', width: `${((index + 1) / steps.length) * 100}%`, background: 'var(--accent)', transition: 'width var(--dur) var(--ease)' }" /></div>
       <div style="display: flex; align-items: center; gap: var(--sp-8)">
-        <span style="flex: 1; font-size: var(--fs-xs); color: var(--text-muted); font-variant-numeric: tabular-nums">{{ index + 1 }} of {{ steps.length }}</span>
-        <button type="button" class="mi-btn" @click="chapters">Chapters</button>
-        <button type="button" class="mi-btn" :disabled="index === 0" :style="{ opacity: index === 0 ? 0.65 : 1 }" @click="go(index - 1)">Back</button>
-        <button type="button" class="mi-btn" style="background: var(--btn-primary-bg); border-color: var(--btn-primary-bg); color: var(--btn-primary-fg)" @click="go(index + 1)">{{ index === steps.length - 1 ? 'Done' : 'Next' }}</button>
+        <span style="flex: 1; font-size: var(--fs-small); color: var(--text-muted); font-variant-numeric: tabular-nums">{{ index + 1 }} of {{ steps.length }}</span>
+        <Button @click="chapters">Chapters</Button>
+        <Button :disabled="index === 0" @click="go(index - 1)">Back</Button>
+        <Button variant="primary" @click="go(index + 1)">{{ index === steps.length - 1 ? 'Done' : 'Next' }}</Button>
       </div>
     </div>
   </div>

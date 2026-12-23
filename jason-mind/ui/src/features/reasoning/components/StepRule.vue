@@ -17,8 +17,8 @@ const concept = computed(() => STEP_CONCEPT[props.node.step.step] ?? 'plan')
       <h2>{{ node.title }}</h2>
     </div>
     <div class="mi-gpop-body">
-      <span style="font-size: var(--fs-xs); color: var(--text-muted)">Rule of this step</span>
-      <span style="font-size: var(--fs-sm); line-height: 1.45; color: var(--text-muted)">{{ node.info.rule }}</span>
+      <span style="font-size: var(--fs-small); color: var(--text-muted)">Rule of this step</span>
+      <span style="font-size: var(--fs-body); line-height: var(--lh-body); color: var(--text-muted)">{{ node.info.rule }}</span>
     </div>
   </section>
 </template>

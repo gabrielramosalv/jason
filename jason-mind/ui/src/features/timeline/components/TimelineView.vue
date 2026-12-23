@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, toRef, watch } from 'vue'
 import { storeToRefs } from 'pinia'
-import { Icon } from '@/shared/ui'
+import { Icon, IconButton } from '@/shared/ui'
 import { useSearchStore } from '@/stores/search.store'
 import { useSessionStore } from '@/stores/session.store'
 import { useTimeline } from '../composables/useTimeline'
@@ -170,12 +170,12 @@ const lockBtn = (on: boolean) => ({ flexShrink: 0, position: 'relative' as const
         </TransitionGroup>
       </div>
     </div>
-    <div style="position: absolute; z-index: 2; bottom: 12px; right: 12px; display: flex; align-items: flex-end; gap: var(--sp-4)">
+    <div style="position: absolute; z-index: var(--z-raised); bottom: 12px; right: 12px; display: flex; align-items: flex-end; gap: var(--sp-4)">
       <div v-if="offscreen" class="mi-zoombox" role="group" aria-label="Current cycle" style="opacity: 1">
-        <button type="button" class="mi-zbtn" title="Go to current cycle" aria-label="Go to current cycle" @click="follow()"><Icon name="go-current" /></button>
+        <IconButton icon="go-current" label="Go to current cycle" muted @click="follow()" />
       </div>
       <div class="mi-zoombox" role="group" aria-label="Axes" style="opacity: 1">
-        <button v-if="focus.focusMoved.value" type="button" class="mi-zbtn" title="Reset focus" aria-label="Reset focus" style="flex-shrink: 0" @click="focus.resetFocus()"><Icon name="reset-focus" /></button>
+        <IconButton v-if="focus.focusMoved.value" icon="reset-focus" label="Reset focus" muted style="flex-shrink: 0" @click="focus.resetFocus()" />
         <button type="button" class="mi-zbtn" :title="focus.lockX.value ? 'Unlock the horizontal axis' : 'Lock the horizontal axis'" :aria-label="focus.lockX.value ? 'Unlock the horizontal axis' : 'Lock the horizontal axis'" :aria-pressed="focus.lockX.value" :style="lockBtn(focus.lockX.value)" @click="focus.lockX.value = !focus.lockX.value">
           <Icon name="fit" />
           <span v-if="focus.lockX.value" class="mi-lockbadge"><Icon name="lock-badge" /></span>

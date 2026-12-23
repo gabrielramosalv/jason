@@ -13,6 +13,12 @@ export const useInspectorStore = defineStore('inspector', () => {
   /** O que a barra do Source code lista: os intended means (padrão) ou as intenções. */
   const sourceMode = ref<'intendedMeans' | 'intention'>('intendedMeans')
   const selectedIntendedMeansId = ref<string | null>(null)
+  /** O trecho do código que uma citação do chat pediu para mostrar: o painel Source code rola até ele e o destaca. */
+  const sourceFocus = ref<{ agent: string; path: string | null; from: number | null; to: number | null; nonce: number } | null>(null)
+  let focusNonce = 0
+  function focusSource(agent: string, path: string | null, from: number | null, to: number | null) {
+    sourceFocus.value = { agent, path, from, to, nonce: ++focusNonce }
+  }
   /** Seções abertas ou recolhidas (chave livre por painel), todas abertas por padrão. */
   const collapsed = reactive<Record<string, boolean>>({})
   /** Filtros marcados no painel Beliefs: nenhum marcado mostra os três grupos; marcados, só os escolhidos. */
@@ -34,5 +40,5 @@ export const useInspectorStore = defineStore('inspector', () => {
   }
   const isOpen = (key: string) => !collapsed[key]
 
-  return { state, loading, error, selectedIntentionId, sourceMode, selectedIntendedMeansId, selectIntendedMeans, collapsed, beliefFilter, beliefShown, intentionOfIntendedMeans, selectIntention, toggleSection, isOpen }
+  return { state, loading, error, sourceFocus, focusSource, selectedIntentionId, sourceMode, selectedIntendedMeansId, selectIntendedMeans, collapsed, beliefFilter, beliefShown, intentionOfIntendedMeans, selectIntention, toggleSection, isOpen }
 })

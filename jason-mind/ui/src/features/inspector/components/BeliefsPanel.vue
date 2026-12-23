@@ -49,7 +49,7 @@ const empty = computed(() => !!inspector.state && !sections.value.length)
       <PanelSection :label="s.label" :icon="s.icon" :count="s.count" :open="inspector.isOpen(s.key)" :divider="i > 0" @toggle="inspector.toggleSection(s.key)">
         <div v-if="s.group === 'msg'">
           <template v-for="[from, list] in bySender" :key="from">
-            <button type="button" class="mi-sechead" style="padding: var(--sp-4) 0" @click="inspector.toggleSection(`${s.key}:${from}`)">
+            <button type="button" class="mi-sechead mi-sechead-sub" style="padding: var(--sp-4) 0" @click="inspector.toggleSection(`${s.key}:${from}`)">
               <span :style="{ display: 'inline-grid', transform: inspector.isOpen(`${s.key}:${from}`) ? 'none' : 'rotate(-90deg)' }"><svg width="12" height="12" viewBox="0 0 14 14" fill="none"><path d="M3.5 5.5L7 9l3.5-3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
               <span>{{ from }}</span>
             </button>

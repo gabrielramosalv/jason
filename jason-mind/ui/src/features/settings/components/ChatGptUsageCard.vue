@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SettingRow from '@/shared/components/SettingRow.vue'
 import { onMounted, ref } from 'vue'
 import { CHATGPT_USAGE_URL, chatGptService } from '@/features/chat/services/chatgpt.service'
 import type { ChatGptUsage } from '@/features/chat/services/chatgpt.service'
@@ -26,7 +27,7 @@ const n = (value: number) => value.toLocaleString()
 
 <template>
   <div class="mi-usage">
-    <div class="mi-setrow"><span style="font-weight: 500">Usage from Mind</span><a :href="CHATGPT_USAGE_URL" target="_blank" rel="noopener noreferrer">Manage usage</a></div>
+    <SettingRow><span style="font-weight: var(--fw-medium)">Usage from Mind</span><a :href="CHATGPT_USAGE_URL" target="_blank" rel="noopener noreferrer">Manage usage</a></SettingRow>
     <p v-if="failed" class="mi-muted">Could not read the usage.</p>
     <table v-else-if="usage" class="mi-usage-table">
       <thead><tr><th /><th>Input tokens</th><th>Output tokens</th><th>Requests</th></tr></thead>
@@ -35,7 +36,7 @@ const n = (value: number) => value.toLocaleString()
         <tr><th>Total</th><td>{{ n(usage.total.input) }}</td><td>{{ n(usage.total.output) }}</td><td>{{ n(usage.total.requests) }}</td></tr>
       </tbody>
     </table>
-    <p class="mi-muted" style="line-height: 1.4; margin: 0">
+    <p class="mi-muted" style="line-height: var(--lh-snug); margin: 0">
       Counts only what the Mind spent{{ usage ? ` since ${usage.since}` : '' }}. It is not the percentage of your ChatGPT plan: ChatGPT also counts other apps, so see Manage usage for the real limit.
     </p>
   </div>
@@ -43,9 +44,9 @@ const n = (value: number) => value.toLocaleString()
 
 <style scoped>
 .mi-usage { display: flex; flex-direction: column; gap: var(--sp-4); }
-.mi-usage-table { width: 100%; border-collapse: collapse; font-size: var(--fs-xs); }
-.mi-usage-table th, .mi-usage-table td { padding: var(--sp-4) var(--sp-8); text-align: right; font-weight: 400; }
+.mi-usage-table { width: 100%; border-collapse: collapse; font-size: var(--fs-small); }
+.mi-usage-table th, .mi-usage-table td { padding: var(--sp-4) var(--sp-8); text-align: right; font-weight: var(--fw-regular); }
 .mi-usage-table th:first-child { text-align: left; padding-left: 0; }
-.mi-usage-table thead th { color: var(--text-muted); font-size: var(--fs-2xs); }
-.mi-usage-table tbody tr { border-top: 1px solid var(--bd-card); }
+.mi-usage-table thead th { color: var(--text-muted); font-size: var(--fs-caption); }
+.mi-usage-table tbody tr { border-top: 1px solid var(--bd); }
 </style>
