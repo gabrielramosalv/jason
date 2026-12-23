@@ -4,7 +4,7 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { describeError } from '@/shared/api/describe-error'
 import LoadingState from '@/shared/components/LoadingState.vue'
 import EntityChip from '@/shared/components/EntityChip.vue'
-import { CONCEPT_COLORS, conceptOf } from '@/shared/domain/entities'
+import { CONCEPT_COLORS, CONCEPT_ICON, conceptOf } from '@/shared/domain/entities'
 import { numericId } from '@/shared/domain/ids'
 import { Icon, IconButton } from '@/shared/ui'
 import type { IconName } from '@/shared/ui'
@@ -247,6 +247,7 @@ function goTo(e: LifecycleEntry) {
 }
 
 const head = CONCEPT_COLORS[conceptOf(props.win.type)]
+const headIcon = CONCEPT_ICON[conceptOf(props.win.type)]
 </script>
 
 <template>
@@ -263,7 +264,7 @@ const head = CONCEPT_COLORS[conceptOf(props.win.type)]
       <IconButton icon="close" :label="$t('common.close')" muted style="flex-shrink: 0; color: var(--text-muted)" @click="emit('close')" />
     </div>
     <div style="flex: 0 0 auto; padding: var(--sp-2) var(--sp-12) 0; display: flex; align-items: center; justify-content: center; gap: var(--sp-8)">
-      <span class="mi-bchip" :title="win.label" :style="{ background: head.bg, color: head.fg, display: 'inline-flex', alignItems: 'baseline', gap: 'var(--sp-4)', flex: '0 1 auto', minWidth: 0, fontSize: 'var(--fs-small)' }"><span style="min-width: 0; overflow-wrap: anywhere">{{ win.label }}</span><span v-if="win.type !== 'belief'" style="opacity: var(--op-soft); flex-shrink: 0">#{{ numericId(win.id) }}</span></span>
+      <span class="mi-bchip" :title="win.label" :style="{ background: head.bg, color: head.fg, display: 'inline-flex', alignItems: 'center', gap: 'var(--sp-4)', flex: '0 1 auto', minWidth: 0 }"><Icon :name="headIcon" style="flex-shrink: 0" /><span style="min-width: 0; overflow-wrap: anywhere">{{ win.label }}</span><span v-if="win.type !== 'belief'" style="opacity: var(--op-soft); flex-shrink: 0">#{{ numericId(win.id) }}</span></span>
     </div>
     <div style="flex: 0 0 auto; height: 1px; background: var(--bd); margin: var(--sp-12) 0 0" />
     <div ref="body" @scroll.passive="onScroll" style="flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column">

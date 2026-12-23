@@ -114,7 +114,7 @@ export interface ReasoningGraph {
   edges: GraphEdge[]
 }
 
-const ROW_HEIGHT = 24
+const ROW_HEIGHT = 22
 /** A largura mínima do chip: ele não encolhe abaixo disto mesmo com texto curto. */
 const CHIP_MIN_WIDTH = 220
 

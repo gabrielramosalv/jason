@@ -28,7 +28,7 @@ const verdictText = (t: PlanTerm) => i18nT(`reasoning.verdict.${t.verdict}` as M
 <template>
   <div style="display: flex; flex-direction: column; gap: var(--sp-12)">
     <div style="display: flex; align-items: center; gap: var(--sp-8); min-width: 0">
-      <span :style="{ minWidth: 0, overflowWrap: 'anywhere', padding: 'var(--sp-4) var(--sp-8)', borderRadius: 'var(--r-lg)', fontSize: 'var(--fs-small)', lineHeight: 'var(--lh-body)', background: colors.bg, color: colors.fg, boxShadow: 'inset 0 0 0 var(--r-sm) var(--ov-08)' }">{{ chip.text }}</span>
+      <span :style="{ minWidth: 0, overflowWrap: 'anywhere', padding: 'var(--sp-2) var(--sp-8)', borderRadius: 'var(--r-md)', fontSize: 'var(--fs-small)', lineHeight: 'var(--lh-body)', background: colors.bg, color: colors.fg, boxShadow: 'inset 0 0 0 var(--r-sm) var(--ov-08)' }">{{ chip.text }}</span>
       <span v-if="chip.chosen" style="flex-shrink: 0; margin-left: auto; display: inline-flex; color: var(--text-muted)" role="img" :aria-label="$t('reasoning.chosen')" :title="$t('reasoning.chosen')"><Icon name="verdict-ok" /></span>
       <span v-else-if="chip.idle" style="flex-shrink: 0; margin-left: auto; display: inline-flex; color: var(--text-muted)" role="img" :aria-label="$t('reasoning.notChosen')" :title="$t('reasoning.notChosen')"><Icon name="verdict-no" /></span>
       <span v-else style="flex-shrink: 0; margin-left: auto; font-size: var(--fs-small); color: var(--text-muted)">{{ chip.tip }}</span>

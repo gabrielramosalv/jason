@@ -45,7 +45,7 @@ a{color:var(--text-muted)}a:hover{color:var(--text)}
 .mi-root[data-theme="dark"] .mi-chip:hover,.mi-root[data-theme="dark"] .mi-bchip:hover,.mi-root[data-theme="dark"] .mi-tchip:hover{filter:brightness(1.18)}
 .mi-sechead{display:flex;align-items:center;gap: var(--sp-8);padding: var(--sp-8) var(--sp-12);border:none;background:transparent;font:inherit;color:inherit;cursor:pointer;width:100%;text-align:left}
 .mi-belief{position:relative;border:none;background:transparent;padding: 0;font:inherit;cursor:pointer;max-width:100%;min-width:0}
-.mi-bchip{box-shadow:inset 0 0 0 1px var(--ov-08);display:inline-block;border-radius:var(--r-md);padding: var(--sp-4) var(--sp-8);font-size: var(--fs-small);border:none;white-space:normal;overflow-wrap:anywhere;text-align:left;max-width:100%;width:fit-content;font-family:inherit;line-height:var(--lh-snug)}
+.mi-bchip{box-shadow:inset 0 0 0 1px var(--ov-08);display:inline-block;border-radius:var(--r-md);padding: var(--sp-2) var(--sp-8);font-size: var(--fs-small);border:none;white-space:normal;overflow-wrap:anywhere;text-align:left;max-width:100%;width:fit-content;font-family:inherit;line-height:var(--lh-body)}
 .mi-cbadge{position:absolute;right:0;top:0;z-index:var(--z-sticky);transform:translate(40%,-40%)}
 .mi-cbadge .mi-gbadge{position:static;pointer-events:none;cursor:inherit}
 .mi-tracer{flex-shrink:1;min-height:0;display:flex;flex-direction:column;margin: 0;background:var(--bg-card);border:1px solid var(--bd);border-radius:var(--r-lg);overflow:hidden}
@@ -61,7 +61,7 @@ a{color:var(--text-muted)}a:hover{color:var(--text)}
 .mi-intgrp{display:inline-flex;flex-direction:column;align-items:flex-start;gap: var(--sp-4);max-width:100%;box-sizing:border-box}
 .mi-zoombox{display:inline-flex;align-items:center;gap: var(--sp-2);padding: var(--sp-4);box-sizing:border-box;border-radius:var(--r-lg);background:var(--bg-card);border:1px solid var(--bd);opacity:var(--op-faint);transition:opacity var(--dur-fast)}.mi-zoombox:hover,.mi-zoombox:focus-within{opacity:1}.mi-zbtn{width:var(--ctl-h);height:var(--ctl-h);border:none;border-radius:var(--r-md);background:transparent;color:var(--text-muted);display:inline-grid;place-items:center;cursor:pointer;padding: 0}.mi-zbtn:hover{background:var(--sel-hover)}
 .mi-idle{opacity:var(--op-faint);transition:opacity var(--dur-fast)}.mi-idle:hover,.mi-idle:focus-within{opacity:1}
-.mi-tchip{box-shadow:inset 0 0 0 1px var(--ov-08);position:absolute;box-sizing:border-box;height:24px;padding: var(--sp-4) var(--sp-8);border-radius:var(--r-md);font-size: var(--fs-small);line-height:var(--lh-body);white-space:nowrap;overflow:hidden;cursor:default;display:flex;align-items:center;gap: var(--sp-4)}
+.mi-tchip{box-shadow:inset 0 0 0 1px var(--ov-08);position:absolute;box-sizing:border-box;height:22px;padding: 0 var(--sp-8);border-radius:var(--r-md);font-size: var(--fs-small);line-height:var(--lh-snug);white-space:nowrap;overflow:hidden;cursor:default;display:flex;align-items:center;gap: var(--sp-4)}
 .mi-tchip[style*="--chip-idle-bg"]{box-shadow:inset 0 0 0 1px var(--bd)}
 .mi-tchip-t{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:clip;white-space:nowrap}
 .mi-editor{flex:1 1 auto;min-width:0;min-height:0;margin: 0;overflow:auto;background:var(--bg-main);color:var(--text);border:1px solid transparent;border-right:none;border-radius:var(--r-lg) 0 0 var(--r-lg);padding: var(--sp-8) 0;font-family:"JetBrains Mono",ui-monospace,monospace;font-size: var(--fs-small);line-height:var(--lh-body)}
@@ -229,8 +229,8 @@ button:focus-visible,a:focus-visible,[role="link"]:focus-visible,[role="button"]
 .mi-settings-lg .mi-setsec{gap:var(--sp-12);padding-top:0;margin-top:0;border-top:none}
 .mi-muted{font-size: var(--fs-small);color:var(--text-muted)}
 .mi-bad{border-color:var(--danger)}
-.mi-switch{position:relative;box-sizing:border-box;width:calc(var(--ctl-h) * 12 / 7);height:var(--ctl-h);padding:0;border:1px solid var(--btn-bd);transition:background-color var(--dur) var(--ease),border-color var(--dur) var(--ease);border-radius:var(--r-lg);background:linear-gradient(var(--fill),var(--fill)) var(--fill-base,transparent);cursor:pointer;flex-shrink:0}
-.mi-knob{position:absolute;box-sizing:border-box;top:2px;width:calc(var(--ctl-h) - 6px);height:calc(var(--ctl-h) - 6px);border-radius:var(--r-md);background:var(--bg-card);border:1px solid var(--bd);color:var(--text);display:grid;place-items:center;transition:left var(--dur-fast)}
+.mi-switch{position:relative;box-sizing:border-box;width:calc(var(--ctl-h) * 12 / 7);height:var(--ctl-h);padding:0;border:1px solid var(--btn-bd);transition:background-color var(--dur) var(--ease),border-color var(--dur) var(--ease);border-radius:var(--r-md);background:linear-gradient(var(--fill),var(--fill)) var(--fill-base,transparent);cursor:pointer;flex-shrink:0}
+.mi-knob{position:absolute;box-sizing:border-box;top:2px;width:calc(var(--ctl-h) - 6px);height:calc(var(--ctl-h) - 6px);border-radius:var(--r-sm);background:var(--bg-card);border:1px solid var(--bd);color:var(--text);display:grid;place-items:center;transition:left var(--dur-fast)}
 .mi-switch[aria-checked="false"] .mi-knob{background:var(--text-muted);border-color:transparent;color:var(--bg-card)}
 .mi-switch[aria-checked="true"]{background:linear-gradient(var(--fill-on),var(--fill-on)) var(--fill-base,transparent);border-color:var(--fill-on)}
 .mi-notebox{margin:0;padding:var(--sp-4) var(--sp-8);border-radius:var(--r-md);background:var(--ok-tint);color:var(--ok);font-size: var(--fs-small);line-height:var(--lh-snug)}
@@ -332,7 +332,7 @@ button:focus-visible,a:focus-visible,[role="link"]:focus-visible,[role="button"]
 /* popover que passa da tela rola por dentro em vez de sair dela */
 .mi-pop,.mi-menu,.mi-menu2{max-height:calc(100vh - 80px);overflow-y:auto;overscroll-behavior:contain}
 
-.mi-tchip>svg,.mi-bchip>svg{flex-shrink:0}
+.mi-tchip>svg,.mi-bchip>svg{flex-shrink:0}.mi-root .mi-bchip:has(>svg:first-child),.mi-root .mi-tchip:has(>svg:first-child){padding-left:var(--sp-4)}
 
 .mi-loading{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--sp-8);padding:var(--sp-24);font-size: var(--fs-body)}
 .mi-conn{display:flex;align-items:center;gap:var(--sp-8);padding:var(--sp-8) var(--sp-16);background:var(--danger-tint);color:var(--danger);border-bottom:1px solid var(--danger-tint-pale);font-size: var(--fs-body)}
