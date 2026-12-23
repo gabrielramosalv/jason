@@ -4,14 +4,14 @@ import type { IconName } from '@/shared/ui'
 export type ConceptKind = 'message' | 'event' | 'plan' | 'intention' | 'goal' | 'intendedMeans' | 'action' | 'belief'
 
 export const CONCEPT_COLORS: Record<ConceptKind, { bg: string; fg: string }> = {
-  belief: { bg: 'var(--c-e2f6e2)', fg: 'var(--c-0a6a0a)' },
-  intention: { bg: 'var(--c-e4d3f7)', fg: 'var(--c-6d3aa6)' },
-  goal: { bg: 'var(--c-fbe3ef)', fg: 'var(--c-b0306f)' },
-  intendedMeans: { bg: 'var(--c-fbe3ef)', fg: 'var(--c-b0306f)' },
-  event: { bg: 'var(--c-ffe8d3)', fg: 'var(--c-b4540a)' },
-  message: { bg: 'var(--c-e6f0fb)', fg: 'var(--c-1d4f91)' },
-  plan: { bg: 'var(--c-fdf1d6)', fg: 'var(--c-8a5a00)' },
-  action: { bg: 'var(--c-fde8e6)', fg: 'var(--c-b42318)' },
+  belief: { bg: 'var(--ok-tint)', fg: 'var(--ok)' },
+  intention: { bg: 'var(--violet-tint)', fg: 'var(--violet)' },
+  goal: { bg: 'var(--pink-tint)', fg: 'var(--pink)' },
+  intendedMeans: { bg: 'var(--pink-tint)', fg: 'var(--pink)' },
+  event: { bg: 'var(--orange-tint)', fg: 'var(--orange)' },
+  message: { bg: 'var(--blue-tint-soft)', fg: 'var(--blue)' },
+  plan: { bg: 'var(--warn-tint-strong)', fg: 'var(--warn)' },
+  action: { bg: 'var(--danger-tint)', fg: 'var(--danger)' },
 }
 
 export const CONCEPT_ICON: Record<ConceptKind, IconName> = {

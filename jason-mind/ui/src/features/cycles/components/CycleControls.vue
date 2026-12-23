@@ -88,8 +88,8 @@ const op = (dim: boolean) => (dim ? 0.35 : 1)
     <span class="mi-cycinfo" :title="isLive ? undefined : `Current cycle of ${total}`">
       <Icon name="cycle-current" />
       <input v-if="editing" ref="input" v-model="draft" type="number" class="mi-cycinput" aria-label="Go to cycle" :min="oldest" :max="total" @keydown.enter="commit" @keydown.esc="editing = false" @blur="commit" />
-      <button v-else type="button" class="mi-cyclink" title="Click to go to a specific cycle" aria-label="Go to a specific cycle" style="background: transparent; cursor: text; font-size: calc(11.5px * var(--font-scale, 1)); font-variant-numeric: tabular-nums; margin: 0" @click="edit">{{ current }}</button>
-      <span v-if="!isLive" style="position: absolute; left: 100%; top: 50%; transform: translateY(-50%); margin-left: calc(var(--sp-8) * -1); white-space: nowrap; color: var(--c-8a8f99)">/ {{ total }}</span>
+      <button v-else type="button" class="mi-cyclink" title="Click to go to a specific cycle" aria-label="Go to a specific cycle" style="background: transparent; cursor: text; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; margin: 0" @click="edit">{{ current }}</button>
+      <span v-if="!isLive" style="position: absolute; left: 100%; top: 50%; transform: translateY(-50%); margin-left: calc(var(--sp-8) * -1); white-space: nowrap; color: var(--text-muted)">/ {{ total }}</span>
     </span>
   </div>
 </template>

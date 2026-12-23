@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import LoadingState from '@/shared/components/LoadingState.vue'
+import EmptyState from '@/shared/components/EmptyState.vue'
 import { computed } from 'vue'
 import EntityChip from '@/shared/components/EntityChip.vue'
 import PanelSection from '@/shared/components/PanelSection.vue'
@@ -18,7 +20,8 @@ const groups = computed(() => {
 
 <template>
   <div class="mi-body-scroll">
-    <div v-if="inspector.state && !events.length" class="mi-empty-c">No events in this cycle</div>
+    <LoadingState v-if="!inspector.state" skeleton label="Loading the cycle…" />
+    <EmptyState v-if="inspector.state && !events.length" icon="panel-events" text="No events in this cycle" relevant />
     <template v-for="(g, n) in groups" :key="g.place">
       <PanelSection :label="label(g.place)" icon="ev-icon" :count="g.items.length" :open="inspector.isOpen(`ev-${g.place}`)" :divider="n > 0" @toggle="inspector.toggleSection(`ev-${g.place}`)">
         <div style="display: flex; flex-direction: column; gap: var(--sp-8); padding-top: var(--sp-2); padding-bottom: var(--sp-4)">

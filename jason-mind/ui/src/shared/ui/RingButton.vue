@@ -7,13 +7,13 @@ const props = defineProps<{ percent: number; title: string; label: string; expan
 const R = 7
 const C = 2 * Math.PI * R
 const offset = computed(() => C * (1 - Math.min(100, Math.max(0, props.percent)) / 100))
-const color = computed(() => (props.percent >= 90 ? 'var(--ring-bad)' : props.percent >= 75 ? 'var(--ring-warn)' : 'var(--c-8a8f99)'))
+const color = computed(() => (props.percent >= 90 ? 'var(--ring-bad)' : props.percent >= 75 ? 'var(--ring-warn)' : 'var(--text-muted)'))
 </script>
 
 <template>
   <button type="button" class="hd-btn" :title="title" :aria-label="label" aria-haspopup="dialog" :aria-expanded="expanded" style="position: relative">
     <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
-      <circle cx="9" cy="9" :r="R" fill="none" stroke="var(--ov-08, rgba(255,255,255,.14))" stroke-width="2" />
+      <circle cx="9" cy="9" :r="R" fill="none" stroke="var(--bd-ctl)" stroke-width="2" />
       <circle cx="9" cy="9" :r="R" fill="none" :stroke="color" stroke-width="2" stroke-linecap="round" :stroke-dasharray="C" :stroke-dashoffset="offset" transform="rotate(-90 9 9)" style="transition: stroke-dashoffset 0.4s" />
     </svg>
     <slot />

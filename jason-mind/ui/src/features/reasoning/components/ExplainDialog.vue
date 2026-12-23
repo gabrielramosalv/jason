@@ -14,7 +14,7 @@ const emit = defineEmits<{ close: [] }>()
   <Teleport to=".mi-root">
     <div style="position: fixed; inset: 0; z-index: 36" @click="emit('close')" />
     <div role="dialog" aria-label="Explanation" class="mi-dialog" :data-theme-root="true" :style="{ position: 'fixed', zIndex: 37, left: `${anchor.left}px`, bottom: `${anchor.bottom}px`, width: '360px', maxHeight: `${anchor.maxHeight}px` }">
-      <div class="mi-ph"><h2>{{ step.title }}</h2><button type="button" class="mi-btn mi-icon" title="Close" aria-label="Close" style="margin-left: auto; border-color: transparent; color: var(--c-8a8f99)" @click="emit('close')"><Icon name="close" /></button></div>
+      <div class="mi-ph"><h2>{{ step.title }}</h2><button type="button" class="mi-btn mi-icon" title="Close" aria-label="Close" style="margin-left: auto; border-color: transparent; color: var(--text-muted)" @click="emit('close')"><Icon name="close" /></button></div>
       <div style="flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0 var(--sp-12) var(--sp-12)">
         <ExplainCard :chip="chip" :step="step" :plans="plans" />
       </div>

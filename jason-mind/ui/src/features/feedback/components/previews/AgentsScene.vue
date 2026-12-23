@@ -9,14 +9,14 @@ const RADIUS = 30
 const ZOOM = ['fit', 'minimize', 'zoom-in'] as const
 /** Na ordem e nas cores da barra real; os dois últimos começam desligados. */
 const FILTERS = [
-  { icon: 'filter-messages', color: 'var(--c-1d4f91)' },
-  { icon: 'chip-goal', color: 'var(--c-b0306f)' },
-  { icon: 'filter-environment', color: 'var(--c-0a6a0a)' },
-  { icon: 'filter-notes', color: 'var(--c-0a6a0a)' },
-  { icon: 'chip-action', color: 'var(--c-b42318)' },
-  { icon: 'console', color: 'var(--c-1f2329)' },
-  { icon: 'chip-intended-means', color: 'var(--c-8a8f99)', off: true },
-  { icon: 'chip-event', color: 'var(--c-8a8f99)', off: true },
+  { icon: 'filter-messages', color: 'var(--blue)' },
+  { icon: 'chip-goal', color: 'var(--pink)' },
+  { icon: 'filter-environment', color: 'var(--ok)' },
+  { icon: 'filter-notes', color: 'var(--ok)' },
+  { icon: 'chip-action', color: 'var(--danger)' },
+  { icon: 'console', color: 'var(--text)' },
+  { icon: 'chip-intended-means', color: 'var(--text-muted)', off: true },
+  { icon: 'chip-event', color: 'var(--text-muted)', off: true },
 ] as const
 const RECENT = [
   { agent: 'miner1', cycle: 74211, action: 'do(left)' },
@@ -61,27 +61,27 @@ const MESSAGES = [
           <path d="M -26 -6 A 27 27 0 0 1 8 -26 A 40 40 0 0 0 -26 -6 Z" fill="var(--orb-hi)" opacity="0.28" />
           <circle cx="6" cy="10" r="16" fill="var(--orb-hi)" opacity="0.07" />
           <g :transform="`rotate(${a.gaze}) translate(13 0)`"><ellipse rx="6.5" ry="11" :fill="`hsl(${a.hue} 100% 98%)`" /></g>
-          <circle v-if="a.goal" :r="RADIUS + 7" fill="none" stroke-width="2" stroke-dasharray="9 7" style="stroke: var(--c-b0306f)" />
-          <text y="48" text-anchor="middle" style="fill: var(--c-1f2329); font-size: calc(12.5px * var(--font-scale, 1))">{{ a.name }}</text>
-          <g v-if="a.goal" style="color: var(--c-b0306f)">
+          <circle v-if="a.goal" :r="RADIUS + 7" fill="none" stroke-width="2" stroke-dasharray="9 7" style="stroke: var(--pink)" />
+          <text y="48" text-anchor="middle" style="fill: var(--text); font-size: var(--fs-sm)">{{ a.name }}</text>
+          <g v-if="a.goal" style="color: var(--pink)">
             <Icon name="chip-goal" x="-37" y="-44" />
-            <text x="-41" y="-33" text-anchor="end" style="font-size: calc(11.5px * var(--font-scale, 1)); fill: currentColor; stroke: var(--bg-main); stroke-width: 4px; paint-order: stroke">{{ a.goal }} ×14</text>
+            <text x="-41" y="-33" text-anchor="end" style="font-size: var(--fs-xs); fill: currentColor; stroke: var(--bg-main); stroke-width: 4px; paint-order: stroke">{{ a.goal }} ×14</text>
           </g>
           <!-- as bolhas de log, a mais antiga mais fraca, acima e à direita -->
           <g v-if="a.log" transform="translate(14 -76)">
-            <g opacity="0.45"><rect width="100" height="24" rx="6" style="fill: var(--bg-card); stroke: var(--bd-card)" /><text x="10" y="16" style="fill: var(--c-1f2329); font-size: calc(12px * var(--font-scale, 1))">in Q2 to 17×2</text></g>
-            <g transform="translate(0 28)"><rect width="100" height="24" rx="6" style="fill: var(--bg-card); stroke: var(--bd-card)" /><text x="10" y="16" style="fill: var(--c-1f2329); font-size: calc(12px * var(--font-scale, 1)); font-weight: 500">{{ a.log }}</text></g>
+            <g opacity="0.45"><rect width="100" height="24" rx="6" style="fill: var(--bg-card); stroke: var(--bd-card)" /><text x="10" y="16" style="fill: var(--text); font-size: var(--fs-s)">in Q2 to 17×2</text></g>
+            <g transform="translate(0 28)"><rect width="100" height="24" rx="6" style="fill: var(--bg-card); stroke: var(--bd-card)" /><text x="10" y="16" style="fill: var(--text); font-size: var(--fs-s); font-weight: 500">{{ a.log }}</text></g>
           </g>
         </g>
       </svg>
       <div style="position: absolute; left: 10px; bottom: 8px; display: flex; flex-direction: column; gap: 4px; align-items: flex-start">
         <template v-for="r in RECENT" :key="r.agent">
-          <span style="display: inline-flex; align-items: center; gap: 6px; color: var(--c-8a8f99)"><Icon name="agents" />{{ r.agent }} <Icon name="cycle" />{{ r.cycle }}</span>
+          <span style="display: inline-flex; align-items: center; gap: 6px; color: var(--text-muted)"><Icon name="agents" />{{ r.agent }} <Icon name="cycle" />{{ r.cycle }}</span>
           <EntityChip type="action" :label="r.action" icon static />
         </template>
       </div>
       <div style="position: absolute; right: 8px; bottom: 8px; display: flex; gap: 6px">
-        <div class="mi-fbtools"><span v-for="z in ZOOM" :key="z" style="color: var(--c-8a8f99)"><Icon :name="z" /></span></div>
+        <div class="mi-fbtools"><span v-for="z in ZOOM" :key="z" style="color: var(--text-muted)"><Icon :name="z" /></span></div>
         <div class="mi-fbtools"><span v-for="f in FILTERS" :key="f.icon" :style="{ color: f.color, opacity: 'off' in f ? 0.45 : 1 }"><Icon :name="f.icon" /></span></div>
       </div>
     </div>
@@ -93,7 +93,7 @@ const MESSAGES = [
   display: flex;
   gap: 14px;
   padding: 9px 12px;
-  border-radius: 10px;
+  border-radius: var(--r-xl);
   background: var(--bg-card);
   border: 1px solid var(--bd-card);
 }

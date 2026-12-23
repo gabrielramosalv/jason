@@ -58,12 +58,12 @@ function startDrag(e: PointerEvent) {
     <template v-else>
     <input :value="query" type="text" class="mi-tlq" placeholder="Search in cycles" aria-label="Search cycles" @input="onInput(($event.target as HTMLInputElement).value)" @keydown.enter.exact.prevent="search.go(1)" @keydown.enter.shift.prevent="search.go(-1)" @keydown.esc="search.clear()" />
     </template>
-    <button v-if="mode === 'deed'" type="button" class="mi-zbtn" title="Searching one deed: clear the search to filter by type" aria-label="Deed" aria-pressed="true" style="flex-shrink: 0; color: var(--c-1f2329); background: var(--sel-bg)"><Icon name="chip-action" /></button>
+    <button v-if="mode === 'deed'" type="button" class="mi-zbtn" title="Searching one deed: clear the search to filter by type" aria-label="Deed" aria-pressed="true" style="flex-shrink: 0; color: var(--text); background: var(--sel-bg)"><Icon name="chip-action" /></button>
     <template v-else>
-    <button v-for="f in FILTERS" :key="f.type" type="button" class="mi-zbtn" :title="f.title" :aria-label="f.title" :aria-pressed="types.includes(f.type)" :style="{ flexShrink: 0, color: types.includes(f.type) ? 'var(--c-1f2329)' : 'var(--c-8a8f99)' }" @click="search.toggleType(f.type)"><Icon :name="f.icon" /></button>
+    <button v-for="f in FILTERS" :key="f.type" type="button" class="mi-zbtn" :title="f.title" :aria-label="f.title" :aria-pressed="types.includes(f.type)" :style="{ flexShrink: 0, color: types.includes(f.type) ? 'var(--text)' : 'var(--text-muted)' }" @click="search.toggleType(f.type)"><Icon :name="f.icon" /></button>
     </template>
     <template v-if="active">
-      <span style="padding: 0 var(--sp-4); font-size: calc(11.5px * var(--font-scale, 1)); color: var(--c-8a8f99); white-space: nowrap; font-variant-numeric: tabular-nums" aria-live="polite">{{ hits.length ? index + 1 : 0 }} of {{ total }}</span>
+      <span style="padding: 0 var(--sp-4); font-size: var(--fs-xs); color: var(--text-muted); white-space: nowrap; font-variant-numeric: tabular-nums" aria-live="polite">{{ hits.length ? index + 1 : 0 }} of {{ total }}</span>
       <button type="button" class="mi-zbtn" title="Previous result" aria-label="Previous result" :disabled="!hits.length" style="flex-shrink: 0" @click="search.go(-1)"><Icon name="result-previous" /></button>
       <button type="button" class="mi-zbtn" title="Next result" aria-label="Next result" :disabled="!hits.length" style="flex-shrink: 0" @click="search.go(1)"><Icon name="result-next" /></button>
       <button type="button" class="mi-zbtn" title="Clear search" aria-label="Clear search" style="flex-shrink: 0" @click="search.clear()"><Icon name="clear" /></button>

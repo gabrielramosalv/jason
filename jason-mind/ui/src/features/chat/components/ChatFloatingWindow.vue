@@ -46,7 +46,7 @@ function drag(e: PointerEvent, mode: 'move' | 'size') {
 <template>
   <section v-if="layout.chatFloating && layout.chatFloatOpen" class="mi-chatfloat" aria-label="Chat" data-tour="chat" :style="{ left: `${box.x}px`, top: `${box.y}px`, width: `${box.w}px`, height: `${box.h}px` }">
     <div class="mi-ph" style="cursor: grab" @pointerdown.prevent="drag($event, 'move')">
-      <span style="color: var(--c-1f2329, #1c2024); display: inline-grid; margin-left: var(--sp-8)"><Icon name="sparkle" /></span>
+      <span style="color: var(--text); display: inline-grid; margin-left: var(--sp-8)"><Icon name="sparkle" /></span>
       <h2>Chat</h2>
       <span style="margin-left: auto; display: inline-flex; align-items: center; gap: var(--sp-4)"><ChatActions /></span>
       <IconButton icon="hide" label="Hide" muted @click="layout.chatFloatOpen = false" />
@@ -57,6 +57,6 @@ function drag(e: PointerEvent, mode: 'move' | 'size') {
 </template>
 
 <style scoped>
-.mi-chatfloat { position: fixed; z-index: 40; display: flex; flex-direction: column; min-height: 0; overflow: hidden; background: var(--bg-card, #eceef2); border: 1px solid var(--bd-card); border-radius: 10px; box-shadow: var(--shadow-lg); }
+.mi-chatfloat { position: fixed; z-index: 40; display: flex; flex-direction: column; min-height: 0; overflow: hidden; background: var(--bg-card, #eceef2); border: 1px solid var(--bd-card); border-radius: var(--r-xl); box-shadow: var(--shadow-lg); }
 .mi-chatfloat-rz { position: absolute; right: 0; bottom: 0; width: 16px; height: 16px; cursor: nwse-resize; z-index: 6; }
 </style>

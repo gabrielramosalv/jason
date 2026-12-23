@@ -9,7 +9,7 @@ import PreviewPanel from './PreviewPanel.vue'
     <div style="position: relative; height: 186px">
       <div class="mi-gphasehead"><Icon name="phase-act" />Act</div>
       <svg width="100%" height="100%" style="position: absolute; inset: 0; pointer-events: none">
-        <g fill="none" stroke="var(--c-8a8f99)" stroke-width="1.2">
+        <g fill="none" stroke="var(--text-muted)" stroke-width="1.2">
           <path d="M170 48H300" />
           <path d="M448 82C490 82 490 110 380 110M448 82C515 82 515 140 432 140M448 82C540 82 540 170 434 170" />
         </g>

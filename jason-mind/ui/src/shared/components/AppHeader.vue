@@ -13,9 +13,9 @@ const novelty = useNoveltyStore()
 <template>
   <header class="mi-header">
     <div style="display: flex; align-items: center; gap: var(--sp-12)">
-      <strong style="font-size: calc(12.8px * var(--font-scale, 1)); font-weight: 400; color: var(--c-8a8f99)">Mind Inspector</strong>
+      <strong style="font-size: var(--fs-sm); font-weight: 400; color: var(--text-muted)">Mind Inspector</strong>
     </div>
-    <h1 style="margin: 0; font-size: calc(12.8px * var(--font-scale, 1)); font-weight: 500">{{ session.mas?.mas ?? '' }}</h1>
+    <h1 style="margin: 0; font-size: var(--fs-sm); font-weight: 500">{{ session.mas?.mas ?? '' }}</h1>
     <div style="margin-left: auto; display: flex; align-items: center; gap: var(--sp-8)">
       <div style="position: relative; display: flex">
         <button type="button" class="hd-btn" title="Help" aria-label="Help" aria-haspopup="menu" data-tour="help" style="position: relative" @click="novelty.markSeen('help'); ui.helpMenu = !ui.helpMenu"><Icon name="help" /><span v-if="novelty.isNew('help')" class="mi-newdot" aria-hidden="true" title="New" /></button>

@@ -28,6 +28,7 @@ import type { Activity } from '../services/activity.service'
 import { messagesService } from '@/features/messages/services/messages.service'
 import { performativeColors } from '@/features/messages/domain/performative'
 import type { MasMessage } from '@/features/messages/types/message.types'
+import { agentColor, eyeColor, hash } from '@/shared/domain/agent-color'
 import { usePolling } from '@/shared/composables/usePolling'
 import { Button, Icon, IconButton } from '@/shared/ui'
 import { CONCEPT_COLORS, CONCEPT_ICON, conceptOf } from '@/shared/domain/entities'
@@ -84,12 +85,7 @@ const size = ref({ w: 0, h: 0 })
 /** Agente preso ao ponteiro, com a posição do ponteiro na tela do grafo. */
 const dragging = ref<{ name: string; x: number; y: number } | null>(null)
 
-const hash = (text: string) => [...text].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7)
 const noise = (text: string) => (hash(text) % 1000) / 1000
-/** Cor do agente tirada do nome: o ângulo áureo afasta os matizes de nomes parecidos. */
-const agentHue = (name: string) => Math.round((hash(name) * 137.508) % 360)
-const agentColor = (name: string) => `hsl(${agentHue(name)} 68% 48%)`
-const eyeColor = (name: string) => `hsl(${agentHue(name)} 100% 98%)`
 
 type Point = { x: number; y: number }
 
@@ -343,7 +339,7 @@ const activity = computed(() => {
   // os agentes dividem a mesma escala, para as alturas serem comparáveis entre eles
   const top = Math.max(1, ...each.flatMap((a) => a.values))
   return [
-    { name: 'All', color: 'var(--c-8a8f99)', d: curvePath(total, Math.max(...total)) },
+    { name: 'All', color: 'var(--text-muted)', d: curvePath(total, Math.max(...total)) },
     ...each.map((a) => ({ name: a.name, color: agentColor(a.name), d: curvePath(a.values, top) })),
   ]
 })
@@ -507,7 +503,7 @@ const OLDER_MARGIN = 20
 const sprouts = shallowRef<Sprout[]>([])
 const rings = shallowRef<{ id: string; agent: string; start: number }[]>([])
 const flashes = shallowRef<{ id: string; agent: string; start: number; color: string }[]>([])
-const OUTCOME_COLORS: Record<string, string> = { goal_achieved: CONCEPT_COLORS.goal.fg, goal_failed: 'var(--c-8a8f99)', goal_dropped: 'var(--c-8a8f99)' }
+const OUTCOME_COLORS: Record<string, string> = { goal_achieved: CONCEPT_COLORS.goal.fg, goal_failed: 'var(--text-muted)', goal_dropped: 'var(--text-muted)' }
 
 /** Crença: aparece e some perto do agente. */
 const blips = shallowRef<{ id: string; agent: string; start: number; angle: number; distance: number; label: string; icon: IconName }[]>([])
@@ -818,7 +814,7 @@ const sensed = computed(() => {
     // a ondinha é da ação, já fora do agente: na saída ele não faz onda
     const rippled = age - ORB_OUT
     if (rippled >= 0 && rippled < RING) halos.push({ id: `${o.id}-out`, agent: o.agent, x: node.x + Math.cos(o.angle) * ORB_REACH, y: node.y + Math.sin(o.angle) * ORB_REACH, r: 5 + (1 - (1 - rippled / RING) ** 2) * 13, opacity: WAVE_OPACITY * 1.4 * (1 - rippled / RING) })
-    balls.push({ id: o.id, agent: o.agent, x: node.x + Math.cos(o.angle) * away, y: node.y + Math.sin(o.angle) * away, r: 5, icon: 'chip-action', label: short(o.content, 30), color: o.failed && back > 0 ? 'var(--c-8a8f99)' : CONCEPT_COLORS.action.fg, opacity: Math.max(0, Math.min(1, (away - RADIUS) / 20)) })
+    balls.push({ id: o.id, agent: o.agent, x: node.x + Math.cos(o.angle) * away, y: node.y + Math.sin(o.angle) * away, r: 5, icon: 'chip-action', label: short(o.content, 30), color: o.failed && back > 0 ? 'var(--text-muted)' : CONCEPT_COLORS.action.fg, opacity: Math.max(0, Math.min(1, (away - RADIUS) / 20)) })
   }
   return still ? { balls, waves: [], halos: [] } : { balls, waves, halos }
 })
@@ -1056,7 +1052,7 @@ const graphs = computed<{ rows: Curve[]; first: number; span: number }>(() => {
     // cada tipo na sua escala, senão os raros somem ao lado dos frequentes
     const top = peak(agents.map((a) => `agent:${a}`))
     rows = [
-      { ...curve('All', 'var(--c-8a8f99)', 'all'), children: STEP_TYPES.map((t) => curve(t.label, t.color, `type:${t.type}`)) },
+      { ...curve('All', 'var(--text-muted)', 'all'), children: STEP_TYPES.map((t) => curve(t.label, t.color, `type:${t.type}`)) },
       ...agents.map((a) => ({ ...curve(a, agentColor(a), `agent:${a}`, top), children: STEP_TYPES.map((t) => curve(t.label, t.color, `${a}:${t.type}`)) })),
     ]
   } else
@@ -1071,7 +1067,7 @@ const graphs = computed<{ rows: Curve[]; first: number; span: number }>(() => {
 /** Os logs dos agentes viram balões ao lado deles, como mensagens de chat, e somem depois de alguns segundos. */
 const BUBBLE_MS = 5000
 const showLogs = ref(true)
-const LOG_COLOR = 'var(--c-1f2329)'
+const LOG_COLOR = 'var(--text)'
 const BUBBLES_PER_AGENT = 3
 const BUBBLE_FADE = 900
 const logAgents = computed(() => session.agents.map((a) => a.name))
@@ -1261,11 +1257,11 @@ onBeforeUnmount(() => {
     <AgentSwitcher />
     <div class="mi-cyc">
     <div class="mi-cycgroup">
-      <IconButton icon="first" label="First step" :style="{ opacity: atFirst ? 0.35 : 1 }" @click="goToStart" />
-      <IconButton icon="previous" label="Previous step" :style="{ opacity: atFirst ? 0.35 : 1 }" @click="stepBy(-1)" />
+      <IconButton icon="first" label="First step" :style="{ opacity: atFirst ? 0.6 : 1 }" @click="goToStart" />
+      <IconButton icon="previous" label="Previous step" :style="{ opacity: atFirst ? 0.6 : 1 }" @click="stepBy(-1)" />
       <IconButton :icon="running ? 'pause' : 'play'" :size="14" :label="running ? 'Pause' : 'Play'" @click="togglePlay" />
-      <IconButton icon="next" label="Next step" :style="{ opacity: mode === 'live' ? 0.35 : 1 }" @click="stepBy(1)" />
-      <IconButton icon="last" label="Go to the last step (live)" :style="{ opacity: mode === 'live' ? 0.35 : 1 }" @click="goLive" />
+      <IconButton icon="next" label="Next step" :style="{ opacity: mode === 'live' ? 0.6 : 1 }" @click="stepBy(1)" />
+      <IconButton icon="last" label="Go to the last step (live)" :style="{ opacity: mode === 'live' ? 0.6 : 1 }" @click="goLive" />
     </div>
     </div>
     <div class="mi-track" @pointerenter="trackHover = true" @pointerleave="trackHover = false">
@@ -1293,10 +1289,10 @@ onBeforeUnmount(() => {
   </div>
   <div style="flex: 1 1 0; min-height: 0; min-width: 0; display: flex">
     <div style="flex: 1 1 0; min-height: 0; min-width: 0; display: flex; flex-direction: column">
-    <div ref="root" style="position: relative; flex: 1 1 0; min-height: 0; overflow: hidden">
+    <div ref="root" class="mi-mapbg" style="position: relative; flex: 1 1 0; min-height: 0; overflow: hidden">
       <svg width="100%" height="100%" style="position: absolute; inset: 0; user-select: none; touch-action: none" @pointerdown="pan" @wheel="onWheel">
         <g :class="{ 'mi-glide': gliding }" :style="{ transform: `translate(${camera.x}px, ${camera.y}px) scale(${camera.zoom})` }">
-        <line v-for="l in ties" :key="l.id" :x1="l.x1" :y1="l.y1" :x2="l.x2" :y2="l.y2" style="stroke: var(--c-8a8f99)" :stroke-width="l.width" stroke-linecap="round" :stroke-opacity="dragging ? 0.45 * dim(...l.ends) : hovered && l.ends.includes(hovered) ? 0.45 : 0" class="mi-tie" />
+        <line v-for="l in ties" :key="l.id" :x1="l.x1" :y1="l.y1" :x2="l.x2" :y2="l.y2" style="stroke: var(--text-muted)" :stroke-width="l.width" stroke-linecap="round" :stroke-opacity="dragging ? 0.45 * dim(...l.ends) : hovered && l.ends.includes(hovered) ? 0.45 : 0" class="mi-tie" />
         <g v-for="l in flights.links" :key="l.id" class="mi-dim" :style="{ opacity: dim(...l.ends) }">
           <linearGradient :id="`mi-trail-${l.id}`" gradientUnits="userSpaceOnUse" :x1="l.from.x" :y1="l.from.y" :x2="l.to.x" :y2="l.to.y">
             <stop offset="0" :style="{ stopColor: l.color, stopOpacity: 0 }" />
@@ -1348,13 +1344,13 @@ onBeforeUnmount(() => {
               </g>
             </g>
           </Transition>
-          <circle v-if="selected === n.name || hovered === n.name || dragging?.name === n.name" :r="RADIUS + 13" fill="none" style="stroke: var(--c-1f2329)" stroke-width="1.5" stroke-opacity="0.7" />
-          <text text-anchor="middle" :y="RADIUS + 18" style="fill: var(--c-1f2329); font-size: calc(12.5px * var(--font-scale, 1))">{{ n.name }}</text>
+          <circle v-if="selected === n.name || hovered === n.name || dragging?.name === n.name" :r="RADIUS + 13" fill="none" style="stroke: var(--text)" stroke-width="1.5" stroke-opacity="0.7" />
+          <text text-anchor="middle" :y="RADIUS + 18" style="fill: var(--text); font-size: var(--fs-sm)">{{ n.name }}</text>
         </g>
         <g v-for="g in bubbleGroups" :key="`${g.agent}-bubbles`" class="mi-dim" :style="{ opacity: dim(g.agent), pointerEvents: 'none' }">
           <g v-for="(b, i) in g.items" :key="b.id" :opacity="Math.max(0, b.opacity) * (i === 0 ? 1 : i === 1 ? 0.55 : 0.3)" style="pointer-events: all; cursor: pointer" @click.stop="openLog(g.agent, b, $event)">
             <path :d="bubblePath(g.side > 0 ? g.x : g.x - b.w, b.y, b.w, i === 0 ? g.side : 0)" style="fill: var(--bg-card); stroke: var(--bd-card)" />
-            <text :x="(g.side > 0 ? g.x : g.x - b.w) + 11" :y="b.y + 18.5" style="fill: var(--c-1f2329); font-size: calc(13px * var(--font-scale, 1))">{{ b.text }}</text>
+            <text :x="(g.side > 0 ? g.x : g.x - b.w) + 11" :y="b.y + 18.5" style="fill: var(--text); font-size: var(--fs-md)">{{ b.text }}</text>
           </g>
         </g>
         </g>
@@ -1363,12 +1359,12 @@ onBeforeUnmount(() => {
       <template v-if="logPop">
         <div style="position: absolute; inset: 0; z-index: 30" @click="closeLog()" />
         <div role="dialog" :aria-label="`Log of ${logPop.agent}`" class="mi-pop" :style="{ left: `${logPop.x}px`, top: `${logPop.y}px`, width: '320px', maxHeight: '180px', padding: 'var(--sp-8)', gap: 'var(--sp-4)', zIndex: 31 }" @keydown.esc="closeLog()">
-          <div style="display: flex; align-items: center; gap: var(--sp-8); font-size: inherit; color: var(--c-1f2329)">
+          <div style="display: flex; align-items: center; gap: var(--sp-8); font-size: inherit; color: var(--text)">
             <span title="agent" style="display: inline-flex; align-items: center; gap: var(--sp-4)"><Icon name="agents" :size="12" />{{ logPop.agent }}</span>
             <span title="cycle" style="display: inline-flex; align-items: center; gap: var(--sp-4)"><Icon name="cycle" :size="11" />{{ logPop.cycle }}</span>
-            <button type="button" class="mi-btn mi-icon" title="Close" aria-label="Close" style="margin-left: auto; border-color: transparent; color: var(--c-8a8f99)" @click="closeLog()"><Icon name="close" :size="14" /></button>
+            <button type="button" class="mi-btn mi-icon" title="Close" aria-label="Close" style="margin-left: auto; border-color: transparent; color: var(--text-muted)" @click="closeLog()"><Icon name="close" :size="14" /></button>
           </div>
-          <div style="white-space: pre-wrap; overflow-wrap: anywhere; overflow-y: auto; font-size: calc(12px * var(--font-scale, 1)); padding: var(--sp-8) 0; color: var(--c-1f2329); user-select: text">{{ logPop.text }}</div>
+          <div style="white-space: pre-wrap; overflow-wrap: anywhere; overflow-y: auto; font-size: var(--fs-s); padding: var(--sp-8) 0; color: var(--text); user-select: text">{{ logPop.text }}</div>
         </div>
       </template>
       <div class="mi-hud">
@@ -1391,8 +1387,8 @@ onBeforeUnmount(() => {
       <div role="group" aria-label="Shown entities" class="mi-player">
         <template v-for="f in STEP_TYPES" :key="f.type">
           <!-- os logs ligados por padrão ficam antes dos tipos que começam desligados -->
-          <IconButton v-if="f.type === 'subgoal'" icon="console" :size="15" :label="`${showLogs ? 'Hide' : 'Show'} log bubbles`" :pressed="showLogs" :style="{ color: showLogs ? LOG_COLOR : 'var(--c-8a8f99)', opacity: showLogs ? 1 : 0.45 }" @click="showLogs = !showLogs" />
-          <IconButton :icon="f.icon" :size="15" :label="`${filters.has(f.type) ? 'Hide' : 'Show'} ${f.label.toLowerCase()}`" :pressed="filters.has(f.type)" :style="{ color: filters.has(f.type) ? f.color : 'var(--c-8a8f99)', opacity: filters.has(f.type) ? 1 : 0.45 }" @click="toggleFilter(f.type)" />
+          <IconButton v-if="f.type === 'subgoal'" icon="console" :size="15" :label="`${showLogs ? 'Hide' : 'Show'} log bubbles`" :pressed="showLogs" :style="{ color: showLogs ? LOG_COLOR : 'var(--text-muted)', opacity: showLogs ? 1 : 0.45 }" @click="showLogs = !showLogs" />
+          <IconButton :icon="f.icon" :size="15" :label="`${filters.has(f.type) ? 'Hide' : 'Show'} ${f.label.toLowerCase()}`" :pressed="filters.has(f.type)" :style="{ color: filters.has(f.type) ? f.color : 'var(--text-muted)', opacity: filters.has(f.type) ? 1 : 0.45 }" @click="toggleFilter(f.type)" />
         </template>
       </div>
       </div>
@@ -1425,7 +1421,7 @@ onBeforeUnmount(() => {
     <aside class="mi-rail mi-rail-r" aria-label="Sidebar">
       <IconButton icon="sparkle" :label="PANELS.chat.rail" :selected="layout.chatOpen" :pressed="layout.chatOpen" @click="layout.toggleChat()" />
       <IconButton v-for="key in DOCK_KEYS" :key="key" :icon="PANELS[key].icon" :label="key === 'console' ? 'Console (all agents)' : PANELS[key].title" :selected="!dock.hidden.includes(key)" :pressed="!dock.hidden.includes(key)" @click="dock.toggle(key)" />
-      <div v-if="selected" style="width: 20px; height: 1px; background: var(--c-e6e8ec, #e6e8ec); margin: var(--sp-2) 0" />
+      <div v-if="selected" style="width: 20px; height: 1px; background: var(--border); margin: var(--sp-2) 0" />
       <IconButton v-for="key in selected ? RAIL_ORDER.filter((k) => k !== 'chat') : []" :key="key" :icon="key === 'code' ? 'rail-code' : key === 'reason' ? 'rail-reasoning' : PANELS[key].icon" :label="PANELS[key].rail" :selected="isOpen(key)" :pressed="isOpen(key)" @click="togglePanel(key)" />
       <IconButton icon="reset-layout" label="Reset layout" style="margin-top: auto" @click="resetLayout" />
     </aside>
@@ -1493,7 +1489,7 @@ onBeforeUnmount(() => {
   padding: var(--sp-4);
   background: var(--bg-card);
   border: 1px solid var(--bd-card);
-  border-radius: 10px;
+  border-radius: var(--r-xl);
 }
 .mi-captions {
   flex: 1 1 0;
@@ -1512,11 +1508,11 @@ onBeforeUnmount(() => {
   gap: var(--sp-4);
   flex-wrap: wrap;
   min-height: 24px;
-  font-size: calc(12.5px * var(--font-scale, 1));
-  color: var(--c-8a8f99);
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
 }
 .mi-caption.mi-active .mi-who {
-  color: var(--c-1f2329);
+  color: var(--text);
 }
 .mi-caption > * {
   flex-shrink: 0;
@@ -1537,7 +1533,7 @@ onBeforeUnmount(() => {
 }
 .mi-more {
   background: transparent;
-  color: var(--c-8a8f99);
+  color: var(--text-muted);
   cursor: pointer;
 }
 .mi-tools {
@@ -1600,7 +1596,7 @@ onBeforeUnmount(() => {
   align-items: stretch;
   background: var(--bg-card);
   border: 1px solid var(--bd-card);
-  border-radius: 10px;
+  border-radius: var(--r-xl);
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.15s ease 0.3s;
@@ -1626,9 +1622,9 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   gap: var(--sp-4);
-  font-size: calc(11.5px * var(--font-scale, 1));
+  font-size: var(--fs-xs);
   font-variant-numeric: tabular-nums;
-  color: var(--c-8a8f99);
+  color: var(--text-muted);
   white-space: nowrap;
 }
 .mi-track::before {
@@ -1665,7 +1661,7 @@ onBeforeUnmount(() => {
 .mi-progress::-webkit-slider-runnable-track {
   height: 2px;
   border-radius: 0;
-  background: linear-gradient(to right, var(--c-8a8f99) var(--p), var(--bd-card) var(--p));
+  background: linear-gradient(to right, var(--text-muted) var(--p), var(--bd-card) var(--p));
 }
 .mi-progress::-webkit-slider-thumb {
   appearance: none;
@@ -1673,7 +1669,7 @@ onBeforeUnmount(() => {
   height: 14px;
   margin-top: -6px;
   border-radius: 1px;
-  background: var(--c-8a8f99);
+  background: var(--text-muted);
 }
 .mi-progress::-moz-range-track {
   height: 2px;
@@ -1682,14 +1678,14 @@ onBeforeUnmount(() => {
 }
 .mi-progress::-moz-range-progress {
   height: 2px;
-  background: var(--c-8a8f99);
+  background: var(--text-muted);
 }
 .mi-progress::-moz-range-thumb {
   width: 2px;
   height: 14px;
   border: none;
   border-radius: 1px;
-  background: var(--c-8a8f99);
+  background: var(--text-muted);
 }
 .mi-fade-enter-active,
 .mi-fade-leave-active {
@@ -1703,7 +1699,7 @@ onBeforeUnmount(() => {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--c-8a8f99);
+  background: var(--text-muted);
   transition: background 0.3s ease;
 }
 .mi-live-on {

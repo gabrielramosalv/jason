@@ -78,7 +78,11 @@ watch(() => highlight.value?.path, (path) => {
 })
 watch(() => [highlight.value?.line, current.value?.path], async () => {
   await nextTick()
-  editor.value?.querySelector('[data-cur="true"]')?.scrollIntoView({ block: 'nearest' })
+  const line = editor.value?.querySelector<HTMLElement>('[data-cur="true"]')
+  if (!line || !editor.value) return
+  const box = editor.value.getBoundingClientRect()
+  const at = line.getBoundingClientRect()
+  if (at.top < box.top + at.height || at.bottom > box.bottom - at.height) line.scrollIntoView({ block: 'center' })
 })
 
 const isCurrent = (n: number) => highlight.value?.line === n && highlight.value?.path === current.value?.path
@@ -165,15 +169,15 @@ function startVarsResize(e: PointerEvent) {
   </div>
   <div v-if="intentions.length" class="mi-runbar">
     <div v-if="inspector.sourceMode === 'intendedMeans'" class="mi-runbar-in">
-      <button v-for="g in goals" :key="g.level.intendedMeansId" type="button" class="mi-bchip" :title="g.level.trigger" :aria-pressed="g.level.intendedMeansId === focusedGoal?.level.intendedMeansId" :style="{ flexShrink: 0, cursor: 'pointer', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 'var(--sp-4)', color: 'var(--c-b0306f)', background: 'var(--c-fbe3ef)' }" @click="inspector.selectIntendedMeans(g.level.intendedMeansId)">
+      <button v-for="g in goals" :key="g.level.intendedMeansId" type="button" class="mi-bchip" :title="g.level.trigger" :aria-pressed="g.level.intendedMeansId === focusedGoal?.level.intendedMeansId" :style="{ flexShrink: 0, cursor: 'pointer', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 'var(--sp-4)', color: 'var(--pink)', background: 'var(--pink-tint)' }" @click="inspector.selectIntendedMeans(g.level.intendedMeansId)">
         <Icon name="chip-intended-means" /><span>{{ g.level.trigger }}</span>
-        <span class="mi-pill" style="background: var(--ov-08); color: var(--c-b0306f)">#{{ numericId(g.level.intendedMeansId) }}</span>
+        <span class="mi-pill" style="background: var(--ov-08); color: var(--pink)">#{{ numericId(g.level.intendedMeansId) }}</span>
       </button>
     </div>
     <div v-else class="mi-runbar-in">
-      <button v-for="i in intentions" :key="i.id" type="button" class="mi-bchip" :title="`${i.state.toLowerCase().replace(/_/g, ' ')}`" :aria-pressed="i.id === inspector.selectedIntentionId" :style="{ flexShrink: 0, cursor: 'pointer', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 'var(--sp-4)', color: 'var(--c-6d3aa6)', background: 'var(--c-e4d3f7)' }" @click="inspector.selectIntention(i.id)">
+      <button v-for="i in intentions" :key="i.id" type="button" class="mi-bchip" :title="`${i.state.toLowerCase().replace(/_/g, ' ')}`" :aria-pressed="i.id === inspector.selectedIntentionId" :style="{ flexShrink: 0, cursor: 'pointer', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 'var(--sp-4)', color: 'var(--violet)', background: 'var(--violet-tint)' }" @click="inspector.selectIntention(i.id)">
         <Icon name="chip-intention" /><span>Intention</span>
-        <span class="mi-pill" style="background: var(--ov-08); color: var(--c-6d3aa6)">#{{ numericId(i.id) }}</span>
+        <span class="mi-pill" style="background: var(--ov-08); color: var(--violet)">#{{ numericId(i.id) }}</span>
         <span style="display: inline-flex" :title="intentionCategory(i)"><Icon :name="categoryIcon[intentionCategory(i)]!" /></span>
       </button>
     </div>
@@ -181,10 +185,10 @@ function startVarsResize(e: PointerEvent) {
   <div style="flex: 1 1 auto; min-height: 0; display: flex; gap: 0; padding: 0 var(--sp-4) var(--sp-4); position: relative">
     <div ref="editor" class="mi-editor">
       <p v-if="!current" class="mi-empty">No source code loaded</p>
-      <div v-for="(text, i) in lines" :key="i" class="mi-eline" :data-ln="i + 1" :data-cur="isCurrent(i + 1)" :style="isCurrent(i + 1) ? { background: 'var(--c-e4d3f7)', boxShadow: 'inset 3px 0 0 var(--c-6d3aa6)' } : undefined">
+      <div v-for="(text, i) in lines" :key="i" class="mi-eline" :data-ln="i + 1" :data-cur="isCurrent(i + 1)" :style="isCurrent(i + 1) ? { background: 'var(--violet-tint)', boxShadow: 'inset 3px 0 0 var(--violet)' } : undefined">
         <button v-if="deedsByLine.has(i + 1)" type="button" class="mi-egut mi-linebtn" :class="{ 'mi-watching': watched(i + 1), 'mi-linebtn-open': menu?.line === i + 1 }" :title="watched(i + 1) ? 'Watching this line: more options' : 'Options for this line'" aria-label="Options for this line" aria-haspopup="menu" :aria-expanded="menu?.line === i + 1" @click="openMenu(i + 1)"><Icon :name="watched(i + 1) ? 'eye' : 'more'" :size="11" /></button>
         <span v-else class="mi-egut" />
-        <span class="mi-enum" :style="{ color: isCurrent(i + 1) ? 'var(--c-6d3aa6)' : 'var(--c-8a8f99)' }">{{ i + 1 }}</span>
+        <span class="mi-enum" :style="{ color: isCurrent(i + 1) ? 'var(--violet)' : 'var(--text-muted)' }">{{ i + 1 }}</span>
         <span class="mi-ecode"><span v-for="(tk, k) in highlighted[i] ?? []" :key="k" :style="{ color: TOKEN_COLOR[tk.kind] }">{{ tk.text }}</span></span>
         <span v-if="isCurrent(i + 1) && ghost" class="mi-ghost">{{ ghost }}</span>
         <ul v-if="menu && menu.line === i + 1 && menu.step === 'actions'" class="mi-pop" role="menu" style="top: 22px; left: 30px; list-style: none; margin: 0">
@@ -192,7 +196,7 @@ function startVarsResize(e: PointerEvent) {
           <li><button type="button" class="mi-row mi-lineopt" role="menuitem" @click="watchLine(i + 1)"><Icon :name="watched(i + 1) ? 'eye-off' : 'eye'" :size="12" />{{ watched(i + 1) ? 'Stop watching this line' : 'Watch this line' }}</button></li>
         </ul>
         <ul v-else-if="menu && menu.line === i + 1 && menu.step === 'deeds'" class="mi-pop" role="menu" style="top: 22px; left: 30px; list-style: none; margin: 0">
-          <li v-for="item in deedsByLine.get(i + 1) ?? []" :key="`${item.plan}-${item.index}`"><button type="button" class="mi-row" role="menuitem" style="height: 28px; font-family: 'JetBrains Mono', monospace; font-size: calc(12px * var(--font-scale, 1))" @click="pick(item)">{{ item.content }}</button></li>
+          <li v-for="item in deedsByLine.get(i + 1) ?? []" :key="`${item.plan}-${item.index}`"><button type="button" class="mi-row" role="menuitem" style="height: 28px; font-family: 'JetBrains Mono', monospace; font-size: var(--fs-s)" @click="pick(item)">{{ item.content }}</button></li>
         </ul>
       </div>
     </div>
@@ -210,8 +214,8 @@ function startVarsResize(e: PointerEvent) {
         <p v-if="!levels.some((l) => l.im?.bindings.length)" class="mi-empty">No variables bound</p>
       </div>
     </template>
-    <div v-else style="position: absolute; z-index: 2; top: 6px; right: 10px; display: inline-flex; padding: var(--sp-2); background: var(--bg-card); border: 1px solid var(--c-e6e8ec); border-radius: 10px">
-      <button type="button" class="mi-btn mi-icon" title="Show variables" aria-label="Show variables" style="border-color: transparent; color: var(--c-5b5f6b)" @click="layout.varsChoice = true"><Icon name="variables-show" /></button>
+    <div v-else style="position: absolute; z-index: 2; top: 6px; right: 10px; display: inline-flex; padding: var(--sp-2); background: var(--bg-card); border: 1px solid var(--bd-card); border-radius: var(--r-xl)">
+      <button type="button" class="mi-btn mi-icon" title="Show variables" aria-label="Show variables" style="border-color: transparent; color: var(--text-muted)" @click="layout.varsChoice = true"><Icon name="variables-show" /></button>
     </div>
   </div>
 </template>

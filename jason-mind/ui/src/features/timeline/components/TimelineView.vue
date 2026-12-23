@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, toRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, toRef, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { Icon } from '@/shared/ui'
 import { useSearchStore } from '@/stores/search.store'
@@ -56,6 +56,7 @@ function measure() {
 }
 onMounted(() => {
   measure()
+  void nextTick(follow)
   observer = new ResizeObserver(measure)
   if (host.value) observer.observe(host.value)
 })
@@ -162,8 +163,8 @@ const lockBtn = (on: boolean) => ({ flexShrink: 0, position: 'relative' as const
         <div class="mi-tlline" :style="{ left: `calc(var(--sp-12) + ${cell / 2}px)`, width: `${Math.max(0, cells.length - 1) * cell}px` }" />
         <TransitionGroup tag="div" name="mi-tlc" style="position: relative; display: flex; align-items: flex-start" @before-leave="pinLeaving">
           <button v-for="c in cells" :key="c" type="button" class="mi-tlcell" :style="{ width: `${cell}px`, '--tl-delay': delayOf(c) }" :title="`Cycle ${c}`" :aria-label="`Select cycle ${c}`" :aria-pressed="c === current" @click="session.goToCycle(c)">
-          <span class="mi-tlicons"><span v-for="p in PH" :key="p.key" :style="{ color: 'var(--tl-icon)', opacity: (phases.get(c) as Record<string, boolean> | undefined)?.[p.key] ? 1 : 0.18 }"><Icon :name="p.icon" /></span></span>
-          <span class="mi-tldot" :style="{ borderColor: c === current ? 'var(--c-4338ca)' : 'transparent' }"><span :style="{ background: isHit(c) ? 'var(--hit)' : c === current ? 'var(--c-4338ca)' : 'var(--tl-on)' }" /></span>
+          <span class="mi-tlicons"><span v-for="p in PH" :key="p.key" :style="{ color: 'var(--tl-icon)', opacity: (phases.get(c) as Record<string, boolean> | undefined)?.[p.key] ? 1 : 0.3 }"><Icon :name="p.icon" /></span></span>
+          <span class="mi-tldot" :style="{ borderColor: c === current ? 'var(--blue)' : 'transparent' }"><span :style="{ background: isHit(c) ? 'var(--hit)' : c === current ? 'var(--blue)' : 'var(--tl-on)' }" /></span>
           <span class="mi-tlnum">{{ c }}</span>
           </button>
         </TransitionGroup>

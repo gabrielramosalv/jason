@@ -35,9 +35,9 @@ const kept = (n: WatchNotice) => {
 
 <style scoped>
 .mi-watch-notices { position: fixed; left: var(--sp-12); bottom: var(--sp-12); z-index: 50; display: flex; flex-direction: column; gap: var(--sp-8); max-width: min(420px, calc(100vw - 24px)); }
-.mi-watch-notice { display: flex; align-items: center; gap: var(--sp-8); padding: var(--sp-8); background: var(--bg-card, #fff); border: 1px solid var(--bd-card); border-radius: 10px; box-shadow: var(--shadow-lg); font-size: calc(12px * var(--font-scale, 1)); color: var(--c-1f2329); }
-.mi-watch-icon { flex: none; color: var(--c-8a8f99); }
+.mi-watch-notice { display: flex; align-items: center; gap: var(--sp-8); padding: var(--sp-8); background: var(--bg-card, #fff); border: 1px solid var(--bd-card); border-radius: var(--r-xl); box-shadow: var(--shadow-lg); font-size: var(--fs-s); color: var(--text); }
+.mi-watch-icon { flex: none; color: var(--text-muted); }
 .mi-watch-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.mi-watch-text code { font-family: var(--font-mono, ui-monospace, monospace); font-size: calc(11px * var(--font-scale, 1)); color: var(--c-8a8f99); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mi-watch-gone { color: var(--c-8a5a00); font-size: calc(11px * var(--font-scale, 1)); }
+.mi-watch-text code { font-family: var(--font-mono, ui-monospace, monospace); font-size: var(--fs-xs); color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mi-watch-gone { color: var(--warn); font-size: var(--fs-xs); }
 </style>

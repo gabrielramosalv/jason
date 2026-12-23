@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import LoadingState from '@/shared/components/LoadingState.vue'
+import EmptyState from '@/shared/components/EmptyState.vue'
 import { computed } from 'vue'
 import EntityChip from '@/shared/components/EntityChip.vue'
 import PanelSection from '@/shared/components/PanelSection.vue'
@@ -41,7 +43,8 @@ const empty = computed(() => !!inspector.state && !sections.value.length)
 
 <template>
   <div class="mi-body-scroll">
-    <div v-if="empty" class="mi-empty-c">No beliefs in this cycle</div>
+    <LoadingState v-if="!inspector.state" skeleton label="Loading the cycle…" />
+    <EmptyState v-if="empty" icon="chip-belief" text="No beliefs in this cycle" relevant />
     <template v-for="(s, i) in sections" :key="s.key">
       <PanelSection :label="s.label" :icon="s.icon" :count="s.count" :open="inspector.isOpen(s.key)" :divider="i > 0" @toggle="inspector.toggleSection(s.key)">
         <div v-if="s.group === 'msg'">

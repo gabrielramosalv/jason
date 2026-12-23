@@ -53,7 +53,7 @@ const liveOld = computed(() => (s.settings.value?.liveBeyondHorizon ?? []).filte
 <template>
   <div style="position: absolute; inset: 0; z-index: 40; background: var(--scrim)" @click="ui.popover = null" />
   <div role="dialog" aria-label="Settings" class="mi-dialog mi-settings mi-settings-lg mi-settings-nav">
-    <div class="mi-ph"><h2 style="display: inline-flex; align-items: center; gap: var(--sp-4)"><Icon name="settings" />Settings</h2><button type="button" class="mi-btn mi-icon" title="Close" aria-label="Close" style="margin-left: auto; border-color: transparent; color: var(--c-8a8f99)" @click="ui.popover = null"><Icon name="close" /></button></div>
+    <div class="mi-ph"><h2 style="display: inline-flex; align-items: center; gap: var(--sp-4)"><Icon name="settings" />Settings</h2><button type="button" class="mi-btn mi-icon" title="Close" aria-label="Close" style="margin-left: auto; border-color: transparent; color: var(--text-muted)" @click="ui.popover = null"><Icon name="close" /></button></div>
     <div class="mi-setframe">
     <nav class="mi-setnav" aria-label="Settings groups">
       <button v-for="t in TABS" :key="t.key" type="button" :aria-current="tab === t.key ? 'page' : undefined" @click="tab = t.key"><Icon :name="t.icon" />{{ t.label }}</button>
@@ -77,7 +77,7 @@ const liveOld = computed(() => (s.settings.value?.liveBeyondHorizon ?? []).filte
         </button>
       </div>
 
-      <p v-if="s.error.value" class="mi-warnbox" role="alert" style="border-radius: 6px">{{ s.error.value }}</p>
+      <p v-if="s.error.value" class="mi-warnbox" role="alert" style="border-radius: var(--r-md)">{{ s.error.value }}</p>
       <p v-if="s.notice.value" class="mi-notebox" role="status">{{ s.notice.value }}</p>
 
       <section v-show="tab === 'history'" class="mi-setsec">
@@ -89,7 +89,7 @@ const liveOld = computed(() => (s.settings.value?.liveBeyondHorizon ?? []).filte
           <div style="display: flex; flex-direction: column; gap: var(--sp-8); min-width: 0"><label for="mi-budget" style="font-weight: 500">Memory budget</label><div class="mi-muted" style="line-height: 1.4; max-width: 380px">{{ formatBytes(s.budgetBytes.value || 0) }} for the history of all agents; default 10% of the heap.</div></div>
           <span style="display: inline-flex; align-items: center; gap: var(--sp-4)"><input id="mi-budget" v-model="s.budgetMib.value" type="number" min="1" class="mi-numin" :class="s.budgetInvalid.value && 'mi-bad'" style="width: 84px" /><span class="mi-muted">MiB</span></span>
         </div>
-        <div v-if="liveOld.length" role="status" class="mi-warnbox" style="border: 1px solid var(--c-d39b2a); border-radius: 6px; line-height: 1.4">
+        <div v-if="liveOld.length" role="status" class="mi-warnbox" style="border: 1px solid var(--warn); border-radius: var(--r-md); line-height: 1.4">
           <span>Live entities older than the horizon:</span>
           <div v-for="l in liveOld" :key="l.agent">{{ l.agent }}: {{ l.count }}<span v-if="l.oldest"> (oldest {{ l.oldest.type }} since cycle {{ l.oldest.sinceCycle }})</span></div>
         </div>
@@ -109,21 +109,21 @@ const liveOld = computed(() => (s.settings.value?.liveBeyondHorizon ?? []).filte
       <section v-if="s.settings.value" v-show="tab === 'agents'" class="mi-setsec">
         <strong style="font-weight: 500">Retention per agent</strong>
         <div v-for="a in s.settings.value.agents" :key="a.agent" style="display: flex; flex-direction: column; gap: var(--sp-2)">
-          <div class="mi-setrow"><span style="color: var(--c-8a8f99)">{{ a.agent }}<span v-if="a.overridden" class="mi-count" style="margin-left: var(--sp-4)">override</span></span>
+          <div class="mi-setrow"><span style="color: var(--text-muted)">{{ a.agent }}<span v-if="a.overridden" class="mi-count" style="margin-left: var(--sp-4)">override</span></span>
             <span style="display: inline-flex; align-items: center; gap: var(--sp-4)"><input v-model="s.overrides.value[a.agent]" type="number" :min="MIN_RETENTION" :max="MAX_RETENTION" class="mi-numin" style="width: 72px" /><button type="button" class="mi-btn" style="height: 24px; border: 1px solid var(--bd-idle) !important" @click="s.saveOverride(a.agent)">Apply</button><button v-if="a.overridden" type="button" class="mi-btn mi-icon mi-x" title="Back to the default" aria-label="Back to the default" style="width: 24px; height: 24px" @click="s.resetOverride(a.agent)"><Icon name="close" /></button></span>
           </div>
-          <div v-if="s.windowWarning(a.agent, a.retentionCycles)" class="mi-muted" style="color: var(--c-8a5a00); line-height: 1.4">{{ s.windowWarning(a.agent, a.retentionCycles) }}</div>
+          <div v-if="s.windowWarning(a.agent, a.retentionCycles)" class="mi-muted" style="color: var(--warn); line-height: 1.4">{{ s.windowWarning(a.agent, a.retentionCycles) }}</div>
         </div>
       </section>
 
       <section v-show="tab === 'chatgpt'" class="mi-setsec">
         <template v-if="ai.chatgpt?.connected">
           <div class="mi-setrow"><span style="font-weight: 500">Account</span><span class="mi-muted">{{ ai.chatgpt.email ?? 'ChatGPT account' }}</span></div>
-          <p v-if="!ai.chatgpt.planUsage" class="mi-warnbox" role="alert" style="border-radius: 6px">This sign-in did not grant the use of the ChatGPT plan.</p>
+          <p v-if="!ai.chatgpt.planUsage" class="mi-warnbox" role="alert" style="border-radius: var(--r-md)">This sign-in did not grant the use of the ChatGPT plan.</p>
           <div class="mi-setrow"><span style="font-weight: 500">Default model</span>
             <select v-model="ai.model" class="mi-numin" style="width: 160px" aria-label="Default model"><option v-for="m in ai.models" :key="m.name" :value="m.name">{{ m.label ?? m.name }}</option></select>
           </div>
-          <p v-if="ai.modelsError" class="mi-warnbox" role="alert" style="border-radius: 6px">Could not list the models: {{ ai.modelsError }}</p>
+          <p v-if="ai.modelsError" class="mi-warnbox" role="alert" style="border-radius: var(--r-md)">Could not list the models: {{ ai.modelsError }}</p>
           <div v-else-if="!ai.models.length" class="mi-muted">No models listed.</div>
           <div v-else class="mi-muted">Context window: {{ ai.contextWindow.toLocaleString() }} tokens{{ ai.contextWindowEstimated ? ' (estimated)' : '' }}.</div>
           <ChatGptUsageCard />
@@ -131,7 +131,7 @@ const liveOld = computed(() => (s.settings.value?.liveBeyondHorizon ?? []).filte
         </template>
         <template v-else>
           <div class="mi-muted" style="line-height: 1.4">Sign in to use the plan of your own ChatGPT account in the AI features of the Mind Inspector. Limits are shared with ChatGPT; see ChatGPT Settings → Usage.</div>
-          <p v-if="ai.chatgpt && !ai.chatgpt.storageAvailable" class="mi-warnbox" role="alert" style="border-radius: 6px">This machine cannot protect the credentials, so sign-in is disabled.</p>
+          <p v-if="ai.chatgpt && !ai.chatgpt.storageAvailable" class="mi-warnbox" role="alert" style="border-radius: var(--r-md)">This machine cannot protect the credentials, so sign-in is disabled.</p>
           <div style="display: flex; align-items: center; gap: var(--sp-4)">
             <Button variant="primary" :loading="ai.waiting ? true : undefined" :disabled="!!ai.chatgpt && !ai.chatgpt.storageAvailable" @click="connect()">{{ ai.waiting ? 'Waiting for the browser…' : 'Continue with ChatGPT' }}</Button>
             <template v-if="ai.waiting">
@@ -141,7 +141,7 @@ const liveOld = computed(() => (s.settings.value?.liveBeyondHorizon ?? []).filte
           </div>
           <div v-if="manualUrl" class="mi-muted">The browser did not open. <a :href="manualUrl" target="_blank" rel="noopener noreferrer">Open the sign-in page</a></div>
         </template>
-        <p v-if="ai.chatgptError" class="mi-warnbox" role="alert" style="border-radius: 6px">{{ ai.chatgptError }}</p>
+        <p v-if="ai.chatgptError" class="mi-warnbox" role="alert" style="border-radius: var(--r-md)">{{ ai.chatgptError }}</p>
       </section>
       <section v-show="tab === 'prune'" class="mi-setsec">
         <strong style="font-weight: 500">Manual prune</strong>
@@ -150,7 +150,7 @@ const liveOld = computed(() => (s.settings.value?.liveBeyondHorizon ?? []).filte
         <div style="display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-4)">
           <select v-model="s.pruneTarget.value" class="mi-numin" style="width: 110px"><option v-for="t in targets" :key="t.value" :value="t.value">{{ t.label }}</option></select>
           <input v-model="s.pruneUntil.value" type="number" min="0" placeholder="from cycle" class="mi-numin" style="width: 84px" aria-label="Keep from cycle" />
-          <button type="button" class="mi-btn" :disabled="s.pruneInvalid.value || s.pruneNoop.value" style="border: 1px solid var(--c-b42318) !important; color: var(--c-b42318)" @click="s.confirmPrune.value = true">Prune…</button>
+          <button type="button" class="mi-btn" :disabled="s.pruneInvalid.value || s.pruneNoop.value" style="border: 1px solid var(--danger) !important; color: var(--danger)" @click="s.confirmPrune.value = true">Prune…</button>
         </div>
         <div v-if="s.confirmPrune.value" class="mi-dangerbox">
           <span><b>This cannot be undone.</b> Deleted:</span>
@@ -163,7 +163,7 @@ const liveOld = computed(() => (s.settings.value?.liveBeyondHorizon ?? []).filte
 
 
       <div v-show="tab === 'about'" class="mi-about">
-      <div class="mi-setsec" style="color: var(--c-8a8f99); font-size: calc(11.5px * var(--font-scale, 1))">
+      <div class="mi-setsec" style="color: var(--text-muted); font-size: var(--fs-xs)">
         <div style="display: flex; justify-content: space-between"><span>Mind API</span><span>{{ session.mas?.versions.mind ?? '' }}</span></div>
         <div style="display: flex; justify-content: space-between"><span>Mind UI</span><span>{{ uiVersion }}</span></div>
         <div style="display: flex; justify-content: space-between"><span>Jason</span><span>{{ session.mas?.versions.jason ?? '' }}</span></div>

@@ -11,7 +11,7 @@ const { agents } = storeToRefs(useSessionStore())
 
 <template>
   <div style="position: relative; display: inline-flex">
-    <button type="button" class="mi-btn mi-icon" :title="label" :aria-label="label" :aria-pressed="open" :style="{ color: open || selected.length ? 'var(--c-1f2329)' : 'var(--c-5b5f6b)', ...(open || selected.length ? { background: 'var(--sel-bg)' } : {}) }" @click="emit('toggle')"><Icon name="filter" /></button>
+    <button type="button" class="mi-btn mi-icon" :title="label" :aria-label="label" :aria-pressed="open" :style="{ color: open || selected.length ? 'var(--text)' : 'var(--text-muted)', ...(open || selected.length ? { background: 'var(--sel-bg)' } : {}) }" @click="emit('toggle')"><Icon name="filter" /></button>
     <template v-if="open">
       <div aria-hidden="true" style="position: fixed; inset: 0; z-index: 4" @click="emit('close')" />
       <div role="group" aria-label="Agents" class="mi-menu2">

@@ -25,9 +25,9 @@ function seen(key: PanelKey) {
   <div class="mi-ph" :style="draggable ? { cursor: 'grab' } : undefined">
     <div v-if="tabs.length > 1" class="mi-tabs">
       <span v-for="key in tabs" :key="key" class="mi-tabwrap" :data-tab="key">
-        <button type="button" class="mi-tabbtn" title="Drag to move only this tab" :aria-selected="key === active" :style="{ position: 'relative', color: key === active ? 'var(--c-1f2329)' : 'var(--c-5b5f6b)', background: key === active ? 'var(--sel-hover)' : 'transparent' }" @pointerdown.prevent="emit('drag', [key], $event)" @dragstart.prevent @click="seen(key); emit('activate', key)">
-          <span style="display: inline-grid" :style="{ color: key === active ? 'var(--c-1f2329)' : 'var(--c-8a8f99)' }"><Icon :name="PANELS[key].icon" /></span>
-          {{ PANELS[key].title }}
+        <button type="button" class="mi-tabbtn" title="Drag to move only this tab" :aria-selected="key === active" :aria-label="PANELS[key].title" :style="{ position: 'relative', color: key === active ? 'var(--text)' : 'var(--text-muted)', background: key === active ? 'var(--sel-hover)' : 'transparent' }" @pointerdown.prevent="emit('drag', [key], $event)" @dragstart.prevent @click="seen(key); emit('activate', key)">
+          <span style="display: inline-grid" :style="{ color: key === active ? 'var(--text)' : 'var(--text-muted)' }"><Icon :name="PANELS[key].icon" /></span>
+          <span class="mi-tabtitle">{{ PANELS[key].title }}</span>
           <slot :name="`count-${key}`" />
           <span v-if="isNew(key)" class="mi-newdot" aria-hidden="true" title="New" />
         </button>
@@ -35,7 +35,7 @@ function seen(key: PanelKey) {
       </span>
     </div>
     <template v-else>
-      <span style="color: var(--c-1f2329, #1c2024); display: inline-grid; margin-left: var(--sp-8)"><Icon :name="PANELS[active].icon" /></span>
+      <span style="color: var(--text); display: inline-grid; margin-left: var(--sp-8)"><Icon :name="PANELS[active].icon" /></span>
       <h2>{{ PANELS[active].title }}</h2>
       <slot :name="`count-${active}`" />
       <button v-if="!draggable" type="button" class="mi-grip" title="Drag container (with all its tabs)" aria-label="Drag container" @pointerdown.prevent="emit('drag', [active], $event)"><Icon name="grip" /></button>

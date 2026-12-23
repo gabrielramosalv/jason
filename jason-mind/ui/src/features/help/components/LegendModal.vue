@@ -91,19 +91,19 @@ const SECTIONS: { title: string; rows: Row[] }[] = [
 <template>
   <div class="mi-legscrim" @click="ui.legend = false">
     <div role="dialog" aria-label="Legend" class="mi-legend" @click.stop>
-      <div class="mi-ph"><h2>Legend</h2><button type="button" class="mi-btn mi-icon" title="Close legend" aria-label="Close legend" style="margin-left: auto; border-color: transparent; color: var(--c-8a8f99)" @click="ui.legend = false"><Icon name="close" /></button></div>
+      <div class="mi-ph"><h2>Legend</h2><button type="button" class="mi-btn mi-icon" title="Close legend" aria-label="Close legend" style="margin-left: auto; border-color: transparent; color: var(--text-muted)" @click="ui.legend = false"><Icon name="close" /></button></div>
       <div style="overflow: auto; padding: 0 var(--sp-12) var(--sp-12); display: flex; flex-direction: column; gap: var(--sp-12)">
         <div v-for="it in ITEMS" :key="it.type" style="flex-shrink: 0; display: flex; align-items: center; gap: var(--sp-16); min-height: 28px">
           <span style="width: 230px; flex-shrink: 0; min-width: 0; display: flex; align-items: center"><EntityChip :type="it.type" :label="it.label" :id-badge="it.badge ?? null" icon static /></span>
-          <span style="flex: 1; min-width: 0; font-size: calc(12.5px * var(--font-scale, 1)); line-height: 1.45; color: var(--c-5b5f6b)" v-html="it.desc" />
+          <span style="flex: 1; min-width: 0; font-size: var(--fs-sm); line-height: 1.45; color: var(--text-muted)" v-html="it.desc" />
         </div>
         <template v-for="sec in SECTIONS" :key="sec.title">
-          <strong style="flex-shrink: 0; margin-top: var(--sp-8); font-size: calc(12.8px * var(--font-scale, 1)); font-weight: 600">{{ sec.title }}</strong>
+          <strong style="flex-shrink: 0; margin-top: var(--sp-8); font-size: var(--fs-sm); font-weight: 600">{{ sec.title }}</strong>
           <div v-for="r in sec.rows" :key="sec.title + r.label" style="flex-shrink: 0; display: flex; align-items: center; gap: var(--sp-16); min-height: 28px">
-            <span style="width: 230px; flex-shrink: 0; min-width: 0; display: flex; align-items: center; gap: var(--sp-8); font-size: calc(12.5px * var(--font-scale, 1))">
+            <span style="width: 230px; flex-shrink: 0; min-width: 0; display: flex; align-items: center; gap: var(--sp-8); font-size: var(--fs-sm)">
               <span style="display: inline-grid; place-items: center; width: 20px; height: 20px"><Icon :name="r.icon" /></span>{{ r.label }}
             </span>
-            <span style="flex: 1; min-width: 0; font-size: calc(12.5px * var(--font-scale, 1)); line-height: 1.45; color: var(--c-5b5f6b)">{{ r.desc }}</span>
+            <span style="flex: 1; min-width: 0; font-size: var(--fs-sm); line-height: 1.45; color: var(--text-muted)">{{ r.desc }}</span>
           </div>
         </template>
       </div>

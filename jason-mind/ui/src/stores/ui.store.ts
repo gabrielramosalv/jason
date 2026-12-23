@@ -1,4 +1,4 @@
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { ESSENTIAL_KEY } from '@/features/help/domain/tour-steps'
 
@@ -15,6 +15,13 @@ export const useUiStore = defineStore('ui', () => {
   /** Menu inicial do tutorial, onde se escolhe o tour curto ou um capítulo. */
   const tourMenu = ref(false)
   const helpMenu = ref(false)
+  /** O menu Help e os popovers do canto não ficam abertos juntos: abrir um fecha o outro. */
+  watch(helpMenu, (open) => {
+    if (open) popover.value = null
+  })
+  watch(popover, (kind) => {
+    if (kind) helpMenu.value = false
+  })
   /** Tela de boas-vindas aberta: na primeira visita do navegador e quando o item Welcome do Help a pede. */
   const welcome = ref(localStorage.getItem(WELCOME_KEY) === null)
   /** Caixa flutuante de busca nos ciclos aberta ou minimizada. */

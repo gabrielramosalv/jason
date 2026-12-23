@@ -11,7 +11,7 @@ defineProps<{ tabs: { icon: IconName; label: string; count?: number }[] }>()
     <div class="mi-ph">
       <div class="mi-tabs">
         <span v-for="(t, i) in tabs" :key="t.label" class="mi-tabwrap">
-          <span class="mi-tabbtn" :style="{ color: i ? 'var(--c-5b5f6b)' : 'var(--c-1f2329)', background: i ? 'transparent' : 'var(--sel-hover)' }">
+          <span class="mi-tabbtn" :style="{ color: i ? 'var(--text-muted)' : 'var(--text)', background: i ? 'transparent' : 'var(--sel-hover)' }">
             <Icon :name="t.icon" /> {{ t.label }} <span v-if="t.count !== undefined" class="mi-count">{{ t.count }}</span>
           </span>
         </span>

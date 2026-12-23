@@ -18,7 +18,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 <template>
   <div style="position: absolute; inset: 0; z-index: 40" @click="ui.popover = null" />
   <div role="dialog" aria-label="Usage" class="mi-dialog mi-settings" style="right: 44px; top: 6px">
-    <div class="mi-ph"><h2 style="display: inline-flex; align-items: center; gap: var(--sp-4)">Usage</h2><button type="button" class="mi-btn mi-icon" title="Close" aria-label="Close" style="margin-left: auto; border-color: transparent; color: var(--c-8a8f99)" @click="ui.popover = null"><Icon name="close" /></button></div>
+    <div class="mi-ph"><h2 style="display: inline-flex; align-items: center; gap: var(--sp-4)">Usage</h2><button type="button" class="mi-btn mi-icon" title="Close" aria-label="Close" style="margin-left: auto; border-color: transparent; color: var(--text-muted)" @click="ui.popover = null"><Icon name="close" /></button></div>
     <div class="mi-setbody" style="padding-top: var(--sp-8)">
       <section v-if="store.metrics" class="mi-setsec" style="border-top: none; margin-top: 0; padding-top: 0; gap: var(--sp-16)">
         <div style="display: flex; flex-direction: column; gap: var(--sp-8)">

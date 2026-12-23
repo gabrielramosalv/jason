@@ -30,11 +30,11 @@ const kind = computed(() => (chip.value?.entityType === 'intendedMeans' ? 'inten
       class="mi-tchip mi-tchip-flow"
       :class="focused && 'mi-chipfocus'"
       :title="chip.tip"
-      :style="{ width: '100%', background: chip.idle ? 'var(--chip-idle-bg)' : CONCEPT_COLORS[kind].bg, color: chip.idle ? 'var(--c-8a8f99)' : CONCEPT_COLORS[kind].fg, cursor: 'pointer', border: 'none', font: 'inherit', fontSize: '11.5px', textAlign: 'left' }"
+      :style="{ width: '100%', background: chip.idle ? 'var(--chip-idle-bg)' : CONCEPT_COLORS[kind].bg, color: chip.idle ? 'var(--text-muted)' : CONCEPT_COLORS[kind].fg, cursor: 'pointer', border: 'none', font: 'inherit', fontSize: '11.5px', textAlign: 'left' }"
     >
       <Icon :name="CONCEPT_ICON[kind]" />
       <span class="mi-tchip-t">{{ chip.text }}</span>
-      <span v-if="chip.badge" class="mi-pill" :style="{ background: 'var(--ov-08)', color: chip.idle ? 'var(--c-8a8f99)' : CONCEPT_COLORS[kind].fg, marginLeft: 'auto', flexShrink: 0 }">#{{ chip.badge }}</span>
+      <span v-if="chip.badge" class="mi-pill" :style="{ background: 'var(--ov-08)', color: chip.idle ? 'var(--text-muted)' : CONCEPT_COLORS[kind].fg, marginLeft: 'auto', flexShrink: 0 }">#{{ chip.badge }}</span>
     </button>
     <div v-if="badges.length || rejected" class="mi-gbadges">
       <ChangeBadge v-if="rejected" icon="verdict-no" label="Not chosen" />

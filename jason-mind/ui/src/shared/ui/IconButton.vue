@@ -45,7 +45,7 @@ async function onClick(event: MouseEvent) {
     :aria-busy="busy || undefined"
     :disabled="busy || (rest.disabled !== undefined && rest.disabled !== false)"
     @click="onClick"
-    :style="{ position: 'relative', color: selected || strong ? 'var(--c-1f2329)' : 'var(--c-5b5f6b)', ...(selected ? { background: 'var(--sel-hover)' } : {}) }"
+    :style="{ position: 'relative', color: selected || strong ? 'var(--text)' : 'var(--text-muted)', ...(selected ? { background: 'var(--sel-hover)' } : {}) }"
   >
     <Spinner v-if="busy" class="mi-btn-spin-over" :size="14" style="color: var(--btn-primary-bg)" />
     <Icon :name="icon" :size="size" :style="busy ? { visibility: 'hidden' } : undefined" />

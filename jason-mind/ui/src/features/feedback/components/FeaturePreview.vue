@@ -41,12 +41,12 @@ onBeforeUnmount(() => observer?.disconnect())
     <div ref="stage" class="mi-stage" inert :style="{ transform: `scale(${scale})` }">
       <div v-if="feature === 'general'" class="mi-card-frame" style="display: flex; flex-direction: column; height: 340px">
         <div style="display: flex; align-items: center; gap: 12px; padding: 6px 10px; border-bottom: 1px solid var(--bd-card)">
-          <span style="color: var(--c-8a8f99)">Mind Inspector</span><b>miners</b><span style="margin-left: auto; display: inline-flex; align-items: center; gap: 14px"><Icon name="help" /><span style="width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--c-8a8f99); opacity: 0.6" /><Icon name="settings" /></span>
+          <span style="color: var(--text-muted)">Mind Inspector</span><b>miners</b><span style="margin-left: auto; display: inline-flex; align-items: center; gap: 14px"><Icon name="help" /><span style="width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--text-muted); opacity: 0.6" /><Icon name="settings" /></span>
         </div>
         <div style="flex: 1 1 0; min-height: 0; display: flex">
-          <div style="display: flex; flex-direction: column; gap: 16px; padding: 10px; border-right: 1px solid var(--bd-card)"><span style="display: inline-grid; place-items: center; margin: -5px; padding: 5px; border-radius: 6px; background: var(--sel-hover)"><Icon name="all-agents" /></span><Icon name="agents" /><Icon name="timeline-off" /><span style="margin-top: auto"><Icon name="feedback" /></span></div>
+          <div style="display: flex; flex-direction: column; gap: 16px; padding: 10px; border-right: 1px solid var(--bd-card)"><span style="display: inline-grid; place-items: center; margin: -5px; padding: 5px; border-radius: var(--r-md); background: var(--sel-hover)"><Icon name="all-agents" /></span><Icon name="agents" /><Icon name="timeline-off" /><span style="margin-top: auto"><Icon name="feedback" /></span></div>
           <div style="width: 120px; padding: 8px; border-right: 1px solid var(--bd-card); display: flex; flex-direction: column; gap: 10px">
-            <span v-for="a in AGENTS" :key="a.name" style="display: flex; align-items: center; gap: 6px"><span class="mi-dot" :style="{ background: a.name === 'leader' ? 'var(--c-d39b2a)' : 'var(--c-1a9a3c)' }" />{{ a.name }}<span style="margin-left: auto; display: inline-flex; align-items: center; gap: 3px; color: var(--c-8a8f99); font-size: calc(11.5px * var(--font-scale, 1))"><Icon name="cycle" />{{ a.name === 'leader' ? 923 : 74164 }}</span></span>
+            <span v-for="a in AGENTS" :key="a.name" style="display: flex; align-items: center; gap: 6px"><span class="mi-dot" :style="{ background: a.name === 'leader' ? 'var(--warn)' : 'var(--ok)' }" />{{ a.name }}<span style="margin-left: auto; display: inline-flex; align-items: center; gap: 3px; color: var(--text-muted); font-size: var(--fs-xs)"><Icon name="cycle" />{{ a.name === 'leader' ? 923 : 74164 }}</span></span>
           </div>
           <div style="flex: 1 1 0; min-width: 0; position: relative; overflow: hidden"><div style="width: 134%; height: 134%; transform: scale(0.746); transform-origin: 0 0"><AgentsScene /></div></div>
           <div style="display: flex; flex-direction: column; gap: 16px; padding: 10px; border-left: 1px solid var(--bd-card)"><Icon name="console" /><Icon name="event" /><span style="margin-top: auto"><Icon name="reset-layout" /></span></div>
@@ -76,7 +76,7 @@ onBeforeUnmount(() => observer?.disconnect())
   position: relative;
   width: 100%;
   overflow: hidden;
-  border-radius: 10px;
+  border-radius: var(--r-xl);
   background: var(--bg-main);
   border: 1px solid var(--bd-card);
 }
@@ -91,12 +91,12 @@ onBeforeUnmount(() => observer?.disconnect())
   transform-origin: 0 0;
   pointer-events: none;
   user-select: none;
-  font-size: calc(12.8px * var(--font-scale, 1));
+  font-size: var(--fs-sm);
   line-height: normal;
 }
 .mi-card-frame {
   overflow: hidden;
   border: 1px solid var(--bd-card);
-  border-radius: 10px;
+  border-radius: var(--r-xl);
 }
 </style>

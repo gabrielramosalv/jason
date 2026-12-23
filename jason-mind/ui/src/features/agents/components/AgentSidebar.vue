@@ -28,7 +28,7 @@ function startResize(e: PointerEvent) {
 <template>
   <aside class="mi-panel mi-flat mi-agside" data-tour="agents" aria-label="Agents" :style="{ width: `${layout.agentsWidth + 1}px` }">
     <div class="mi-agres" role="separator" aria-orientation="vertical" aria-label="Resize agents sidebar" @pointerdown.prevent="startResize" />
-    <div style="flex: 1 1 0; min-height: 0; overflow-y: auto; padding: var(--sp-4); display: flex; flex-direction: column; gap: var(--sp-4)">
+    <div class="mi-aglist" style="flex: 1 1 0; min-height: 0; overflow-y: auto; padding: var(--sp-4); display: flex; flex-direction: column; gap: var(--sp-4)">
       <button
         v-for="a in agents"
         :key="a.name"
@@ -38,9 +38,10 @@ function startResize(e: PointerEvent) {
         @click="session.allAgents ? session.toggleFocus(a.name) : session.openAgent(a.name)"
       >
         <span style="display: flex; align-items: center; gap: var(--sp-8)">
-          <span class="mi-dot" :style="{ background: agentDot(a) }" />
+          <span class="mi-dot" style="flex-shrink: 0" :style="{ background: agentDot(a) }" title="state" />
+          
           <strong style="font-weight: 500; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{ a.name }}</strong>
-          <span style="flex-shrink: 0; margin-left: auto; color: var(--c-8a8f99); font-size: calc(11.5px * var(--font-scale, 1)); font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: var(--sp-4)" title="cycles"><Icon name="cycle" :size="11" />{{ a.newestCycle ?? 0 }}</span>
+          <span style="flex-shrink: 0; margin-left: auto; color: var(--text-muted); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: var(--sp-4)" title="cycles"><Icon name="cycle" :size="11" />{{ a.newestCycle ?? 0 }}</span>
         </span>
       </button>
       <p v-if="!agents.length" class="mi-empty">No agents registered yet</p>

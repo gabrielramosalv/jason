@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '@/shared/components/EmptyState.vue'
 import { REASONING_STEP_EVENT } from '@/features/inspector/composables/useArrowKeys'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { MarkerType, VueFlow } from '@xyflow/vue'
@@ -451,7 +452,7 @@ function onLeave() {
 
 <template>
   <div ref="wrap" class="mi-graph" style="position: relative; flex: 1 1 0; min-height: 0" @pointerdown.stop>
-    <div v-if="!graph.nodes.length" class="mi-empty-c" role="status">No reasoning in this cycle</div>
+    <EmptyState v-if="!graph.nodes.length" icon="reasoning" text="No reasoning in this cycle" relevant />
     <VueFlow
       v-else
       :nodes="nodes"
@@ -478,7 +479,7 @@ function onLeave() {
     <section v-if="graph.nodes.length" class="mi-panel mi-card mi-gflowlog" aria-label="Step by Step" :style="flowStyle">
       <div class="mi-ph" :style="{ cursor: listOpen ? 'grab' : 'default', userSelect: 'none' }" @pointerdown="listOpen && dragFlow($event, 'move')">
         <button v-if="active" type="button" class="mi-btn mi-icon mi-x" title="Exit Step by Step" aria-label="Exit Step by Step" @click="stop"><Icon name="rollback" /></button>
-        <span style="color: var(--c-1f2329, #1c2024); display: inline-grid; margin-left: var(--sp-8)"><Icon name="play" /></span>
+        <span style="color: var(--text); display: inline-grid; margin-left: var(--sp-8)"><Icon name="play" /></span>
         <h2>Step by Step</h2>
         <span v-if="active" class="mi-count">{{ frames.length ? cursor + 1 : 0 }} / {{ frames.length }}</span>
         <span style="margin-left: auto; display: inline-flex; align-items: center; gap: var(--sp-4)">

@@ -27,7 +27,7 @@ html {
   font-family: var(--mi-font-ui);
   font-feature-settings: var(--mi-font-features);
   font-variant-numeric: tabular-nums slashed-zero;
-  font-size: calc(12.8px * var(--font-scale, 1));
+  font-size: var(--fs-sm);
   text-rendering: optimizeLegibility;
 }
 

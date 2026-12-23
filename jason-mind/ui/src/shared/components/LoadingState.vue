@@ -2,11 +2,14 @@
 import Spinner from '@/shared/ui/Spinner.vue'
 
 /** O estado de carregamento: o indicador animado e o que está sendo carregado, centralizado onde o conteúdo vai aparecer. */
-defineProps<{ label?: string }>()
+defineProps<{ label?: string; skeleton?: boolean }>()
 </script>
 
 <template>
-  <div class="mi-loading" role="status" aria-live="polite">
+  <div v-if="skeleton" class="mi-skeleton" role="status" aria-live="polite" :aria-label="label ?? 'Loading…'">
+    <span v-for="w in [62, 88, 74, 48, 80]" :key="w" class="mi-skel" :style="{ width: `${w}%` }" />
+  </div>
+  <div v-else class="mi-loading" role="status" aria-live="polite">
     <Spinner :size="20" class="mi-loading-icon" />
     <span class="mi-muted">{{ label ?? 'Loading…' }}</span>
   </div>

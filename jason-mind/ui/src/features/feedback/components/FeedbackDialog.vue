@@ -26,7 +26,7 @@ watch(
   <div style="position: absolute; inset: 0; z-index: 40; background: var(--scrim)" @click="close" />
   <!-- as teclas digitadas aqui não são atalhos da tela de trás -->
   <div ref="dialog" role="dialog" :aria-label="TEXT.title" tabindex="-1" class="mi-dialog mi-feedback" @keydown.stop @keydown.esc="close">
-    <div class="mi-ph"><h2 style="display: inline-flex; align-items: center; gap: var(--sp-4)"><Icon name="feedback" />{{ TEXT.title }}</h2><button type="button" class="mi-btn mi-icon" :title="TEXT.close" :aria-label="TEXT.close" style="margin-left: auto; border-color: transparent; color: var(--c-8a8f99)" @click="close"><Icon name="close" /></button></div>
+    <div class="mi-ph"><h2 style="display: inline-flex; align-items: center; gap: var(--sp-4)"><Icon name="feedback" />{{ TEXT.title }}</h2><button type="button" class="mi-btn mi-icon" :title="TEXT.close" :aria-label="TEXT.close" style="margin-left: auto; border-color: transparent; color: var(--text-muted)" @click="close"><Icon name="close" /></button></div>
 
     <div class="mi-fbbody">
       <template v-if="state.step === 0">
@@ -118,15 +118,15 @@ watch(
   flex-direction: column;
   gap: var(--sp-16);
   padding: var(--sp-16);
-  font-size: calc(15px * var(--font-scale, 1));
+  font-size: var(--fs-xl);
   line-height: 1.5;
 }
 .mi-fbhint {
-  color: var(--c-8a8f99, #8a8f99);
+  color: var(--text-muted);
 }
 .mi-fbbody .mi-fbinput,
 .mi-fbbody .mi-fbscale button {
-  font-size: calc(15px * var(--font-scale, 1));
+  font-size: var(--fs-xl);
 }
 .mi-fbbody p {
   margin: 0;
@@ -152,14 +152,14 @@ watch(
 }
 /* o texto de abertura, do tamanho do título de uma funcionalidade */
 .mi-fblead {
-  font-size: calc(17px * var(--font-scale, 1));
+  font-size: var(--fs-2xl);
 }
 /* o código fica no pé da caixa */
 .mi-fbbottom {
   margin-top: auto;
 }
 .mi-fbtitle {
-  font-size: calc(17px * var(--font-scale, 1));
+  font-size: var(--fs-2xl);
   font-weight: 500;
 }
 .mi-fbfield {
@@ -175,7 +175,7 @@ watch(
   color: inherit;
   background: var(--bg-code);
   border: 1px solid var(--bd-idle);
-  border-radius: 6px;
+  border-radius: var(--r-md);
   outline: none;
   resize: vertical;
 }
@@ -196,7 +196,7 @@ watch(
 .mi-fbscale button {
   height: 32px;
   border: 1px solid var(--bd-idle);
-  border-radius: 6px;
+  border-radius: var(--r-md);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -214,8 +214,8 @@ watch(
   display: flex;
   justify-content: space-between;
   margin-top: var(--sp-4);
-  font-size: calc(13px * var(--font-scale, 1));
-  color: var(--c-8a8f99, #8a8f99);
+  font-size: var(--fs-md);
+  color: var(--text-muted);
 }
 .mi-fbfoot {
   display: flex;
@@ -225,7 +225,7 @@ watch(
   border-top: 1px solid var(--bd-card);
 }
 .mi-fbfoot .primary:disabled {
-  opacity: 0.45;
+  opacity: 0.9;
   cursor: default;
 }
 </style>

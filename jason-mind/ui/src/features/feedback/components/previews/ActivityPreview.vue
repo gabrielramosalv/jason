@@ -6,7 +6,7 @@ import PreviewPanel from './PreviewPanel.vue'
 import { AGENTS, agentColor } from './sample'
 
 const values = (seed: number) => Array.from({ length: 40 }, (_, i) => 10 + Math.round(6 * Math.sin((i + seed) / 3) + 3 * Math.cos((i * seed) / 5)))
-const ROWS: Curve[] = [{ name: 'All', color: 'var(--c-8a8f99)', d: curvePath(values(2), 22) }, ...AGENTS.map((a, i) => ({ name: a.name, color: agentColor(a.hue), d: curvePath(values(i + 3), 22) }))]
+const ROWS: Curve[] = [{ name: 'All', color: 'var(--text-muted)', d: curvePath(values(2), 22) }, ...AGENTS.map((a, i) => ({ name: a.name, color: agentColor(a.hue), d: curvePath(values(i + 3), 22) }))]
 </script>
 
 <template>

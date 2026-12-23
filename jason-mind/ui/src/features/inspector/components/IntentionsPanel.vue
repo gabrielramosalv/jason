@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import LoadingState from '@/shared/components/LoadingState.vue'
+import EmptyState from '@/shared/components/EmptyState.vue'
 import { computed, ref } from 'vue'
 import EntityChip from '@/shared/components/EntityChip.vue'
 import MoreDialog from '@/shared/components/MoreDialog.vue'
@@ -56,7 +58,8 @@ function openMore(it: Intention, ev: MouseEvent) {
 
 <template>
   <div class="mi-body-scroll">
-    <div v-if="inspector.state && !intentions.length" class="mi-empty-c">No intentions in this cycle</div>
+    <LoadingState v-if="!inspector.state" skeleton label="Loading the cycle…" />
+    <EmptyState v-if="inspector.state && !intentions.length" icon="panel-intentions" text="No intentions in this cycle" relevant />
     <template v-for="(g, n) in groups" :key="g.key">
       <PanelSection :label="g.label" :icon="g.icon" :count="g.items.length" :open="inspector.isOpen(`int-${g.key}`)" :divider="n > 0" @toggle="inspector.toggleSection(`int-${g.key}`)">
         <div class="mi-chips">
@@ -68,7 +71,7 @@ function openMore(it: Intention, ev: MouseEvent) {
               <template v-for="(gl, n) in shownGoals(it)" :key="gl.level.intendedMeansId">
                 <div v-if="hiddenGoals(it).length && n === shownGoals(it).length - 1" class="mi-goalrow">
                   <span class="mi-golink" aria-hidden="true"><Icon name="goal-link" /></span>
-                  <button type="button" class="mi-bchip" :title="`Show ${hiddenGoals(it).length} more intended means`" style="background: transparent; color: var(--c-8a8f99); cursor: pointer" @click="openMore(it, $event)">Show more (+{{ hiddenGoals(it).length }})</button>
+                  <button type="button" class="mi-bchip" :title="`Show ${hiddenGoals(it).length} more intended means`" style="background: transparent; color: var(--text-muted); cursor: pointer" @click="openMore(it, $event)">Show more (+{{ hiddenGoals(it).length }})</button>
                 </div>
                 <div class="mi-goalrow">
                   <span class="mi-golink" aria-hidden="true"><Icon name="goal-link" /></span>

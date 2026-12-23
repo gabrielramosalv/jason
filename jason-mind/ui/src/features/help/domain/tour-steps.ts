@@ -40,7 +40,7 @@ export const TOUR_CHAPTERS: TourChapter[] = [
     blurb: 'All the agents on one map, live or replayed.',
     steps: [
       { title: 'All agents on one map', text: 'Each ball is an agent. The messages they exchange travel between them.', target: ALL_AGENTS, ensure: ['view:agents'], side: 'center', essential: true },
-      { title: 'Play, pause and replay', text: 'Pause the system and move step by step, or jump back to live.', target: '[aria-label="First step"], [aria-label="Previous step"], [aria-label="Pause"], [aria-label="Next step"], [aria-label="Go to the last step (live)"]', ensure: ['view:agents'], side: 'bottom' },
+      { title: 'Play, pause and replay', text: 'Pause the replay and move step by step, or jump back to live. The agents keep running.', target: '[aria-label="First step"], [aria-label="Previous step"], [aria-label="Pause"], [aria-label="Next step"], [aria-label="Go to the last step (live)"]', ensure: ['view:agents'], side: 'bottom' },
       { title: 'Playback speed', text: 'Make the replay slower or faster.', target: '[aria-label="Playback speed"]', ensure: ['view:agents'], side: 'bottom' },
       { title: 'What the map shows', text: 'Hide or show messages, goals, percepts, beliefs, actions and log bubbles.', target: '[aria-label="Shown entities"]', ensure: ['view:agents'], side: 'top' },
       { title: 'Zoom', text: 'Zoom the map or fit all the agents on the screen.', target: '[aria-label="Zoom"]', ensure: ['view:agents'], side: 'top' },

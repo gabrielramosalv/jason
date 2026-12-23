@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '@/shared/components/EmptyState.vue'
 import { computed, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { formatTime } from '@/shared/domain/entities'
@@ -46,11 +47,11 @@ function goTo(agent: string, cycle: number) {
 
 <template>
   <div style="position: relative; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column">
-  <div ref="scroller" class="mi-code" style="flex: 1 1 0; min-height: 0; overflow-y: auto; padding: var(--sp-4); font-size: calc(12.8px * var(--font-scale, 1))" @scroll.passive="onScroll">
+  <div ref="scroller" class="mi-code" style="flex: 1 1 0; min-height: 0; overflow-y: auto; padding: var(--sp-4); font-size: var(--fs-sm); background: var(--bg-codebox); border-radius: var(--r-xl); margin: 0 var(--sp-4) var(--sp-4)" @scroll.passive="onScroll">
     <p v-if="error" class="mi-warnbox">{{ error }}</p>
     <p v-if="behind" class="mi-warnbox">The console is behind the flow; catching up.</p>
     <div v-if="lines.length && hasOlder" style="text-align: center; padding: var(--sp-4)"><button type="button" class="mi-btn" @click="loadOlder">Earlier lines</button></div>
-    <div v-if="!lines.length && !loading" class="mi-empty-c">No console output in this slice</div>
+    <EmptyState v-if="!lines.length && !loading" icon="console" text="No console output in this slice" />
     <template v-for="line in visible" :key="line.sequence">
       <div v-for="g in gaps.filter((x) => x.sequence === line.sequence)" :key="`gap-${g.sequence}`" class="mi-gap">
         <span>Lines omitted: the flow outran the screen</span>
@@ -58,8 +59,8 @@ function goTo(agent: string, cycle: number) {
       </div>
       <div class="mi-logrow">
         <span class="mi-logtime">{{ formatTime(line.timeMilliseconds) }}</span>
-        <button type="button" class="mi-cyclink" :title="`Go to cycle ${line.cycle} in Reasoning`" style="color: var(--c-8a8f99); white-space: nowrap; min-width: 56px; flex-shrink: 0; height: 18.5px; box-sizing: content-box" @click="goTo(line.agent, line.cycle)"><Icon name="cycle" />{{ line.cycle }}</button>
-        <span v-if="showAgent" style="width: 72px; flex-shrink: 0; color: var(--c-5b5f6b)">{{ line.agent }}</span>
+        <button type="button" class="mi-cyclink" :title="`Go to cycle ${line.cycle} in Reasoning`" style="color: var(--text-muted); white-space: nowrap; min-width: 56px; flex-shrink: 0; height: 18.5px; box-sizing: content-box" @click="goTo(line.agent, line.cycle)"><Icon name="cycle" />{{ line.cycle }}</button>
+        <span v-if="showAgent" style="width: 72px; flex-shrink: 0; color: var(--text-muted)">{{ line.agent }}</span>
         <span style="min-width: 0; overflow-wrap: anywhere">{{ line.text }}</span>
       </div>
     </template>

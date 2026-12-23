@@ -72,7 +72,8 @@ function resizeDock(e: PointerEvent) {
   </aside>
   <div class="mi-stage" style="position: relative; flex: 1 1 0; min-height: 0; min-width: 0; display: flex; flex-direction: column">
     <SearchBox v-if="ui.searchOpen && !session.allAgents" @close="ui.searchOpen = false" />
-    <p v-if="!session.selectedAgent" class="mi-emptybig" style="margin: auto">Waiting for the first agent of the MAS…</p>
+    <p v-if="!session.selectedAgent && session.masError && !session.mas" class="mi-emptybig" style="margin: auto" role="status">No connection to the Mind API. Check that the MAS is running; this page keeps trying.</p>
+    <p v-else-if="!session.selectedAgent" class="mi-emptybig" style="margin: auto">Waiting for the first agent of the MAS…</p>
     <AllAgentsView v-else-if="session.allAgents" />
     <template v-else>
       <template v-if="timeline">

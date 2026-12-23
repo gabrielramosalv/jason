@@ -43,9 +43,9 @@ const n = (value: number) => value.toLocaleString()
 
 <style scoped>
 .mi-usage { display: flex; flex-direction: column; gap: var(--sp-4); }
-.mi-usage-table { width: 100%; border-collapse: collapse; font-size: calc(11.5px * var(--font-scale, 1)); }
+.mi-usage-table { width: 100%; border-collapse: collapse; font-size: var(--fs-xs); }
 .mi-usage-table th, .mi-usage-table td { padding: var(--sp-4) var(--sp-8); text-align: right; font-weight: 400; }
 .mi-usage-table th:first-child { text-align: left; padding-left: 0; }
-.mi-usage-table thead th { color: var(--c-8a8f99); font-size: calc(10.5px * var(--font-scale, 1)); }
+.mi-usage-table thead th { color: var(--text-muted); font-size: var(--fs-2xs); }
 .mi-usage-table tbody tr { border-top: 1px solid var(--bd-card); }
 </style>

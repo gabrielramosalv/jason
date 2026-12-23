@@ -29,7 +29,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
 </script>
 
 <template>
-  <div class="mi-welcome" role="dialog" aria-modal="true" aria-labelledby="mi-welcome-title">
+  <div class="mi-welcome mi-mapbg" role="dialog" aria-modal="true" aria-labelledby="mi-welcome-title">
     <div class="mi-welcome-body">
       <p class="mi-in mi-welcome-hello" style="--i: 0"><span class="mi-welcome-wave" aria-hidden="true">👋</span>Welcome</p>
       <h1 id="mi-welcome-title" class="mi-in" style="--i: 1">This is the new Mind Inspector</h1>
@@ -53,17 +53,17 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
 </template>
 
 <style scoped>
-.mi-welcome { position: fixed; inset: 0; z-index: 1100; display: grid; place-items: center; overflow: auto; padding: var(--sp-24, 24px); background: var(--bg-main); color: var(--c-1f2329); }
-.mi-welcome-body { width: 960px; max-width: 100%; display: flex; flex-direction: column; gap: var(--sp-12); }
-.mi-welcome-hello { margin: 0; display: flex; align-items: center; gap: var(--sp-8); font-size: calc(28px * var(--font-scale, 1)); font-weight: 600; letter-spacing: -0.01em; color: var(--accent); }
-.mi-welcome-wave { display: inline-block; font-size: calc(40px * var(--font-scale, 1)); line-height: 1; transform-origin: 70% 75%; animation: mi-welcome-wave 900ms ease-in-out 500ms 1 both; }
-.mi-welcome h1 { margin: 0; font-size: calc(22px * var(--font-scale, 1)); font-weight: 600; letter-spacing: -0.01em; }
-.mi-welcome-lead { margin: 0; max-width: 720px; font-size: calc(13.5px * var(--font-scale, 1)); line-height: 1.5; color: var(--c-5b5f6b); }
+.mi-welcome { position: fixed; inset: 0; z-index: 1100; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; overflow: auto; padding: var(--sp-24, 24px); background: var(--bg-main); color: var(--text); }
+.mi-welcome-body { position: relative; z-index: 1; width: 960px; max-width: 100%; display: flex; flex-direction: column; gap: var(--sp-12); }
+.mi-welcome-hello { margin: 0; display: flex; align-items: center; gap: var(--sp-8); font-size: var(--fs-4xl); font-weight: 600; letter-spacing: -0.01em; color: var(--accent); }
+.mi-welcome-wave { display: inline-block; font-size: var(--fs-5xl); line-height: 1; transform-origin: 70% 75%; animation: mi-welcome-wave 900ms ease-in-out 500ms 1 both; }
+.mi-welcome h1 { margin: 0; font-size: var(--fs-3xl); font-weight: 600; letter-spacing: -0.01em; }
+.mi-welcome-lead { margin: 0; max-width: 720px; font-size: var(--fs-md); line-height: 1.5; color: var(--text-muted); }
 .mi-welcome-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-8); margin: var(--sp-4) 0; }
-.mi-welcome-part { display: flex; gap: var(--sp-8); padding: var(--sp-8) var(--sp-12); border: 1px solid var(--bd-card); border-radius: 10px; background: var(--bg-card); }
-.mi-welcome-icon { flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; color: var(--c-1f2329); }
-.mi-welcome-part strong { font-size: calc(12.8px * var(--font-scale, 1)); font-weight: 600; }
-.mi-welcome-part p { margin: var(--sp-2, 2px) 0 0; font-size: calc(12px * var(--font-scale, 1)); line-height: 1.4; color: var(--c-5b5f6b); }
+.mi-welcome-part { display: flex; gap: var(--sp-8); padding: var(--sp-8) var(--sp-12); border: 1px solid var(--bd-card); border-radius: 12px; background: var(--bg-card); }
+.mi-welcome-icon { flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; color: var(--text); }
+.mi-welcome-part strong { font-size: var(--fs-sm); font-weight: 600; }
+.mi-welcome-part p { margin: var(--sp-2, 2px) 0 0; font-size: var(--fs-s); line-height: 1.4; color: var(--text-muted); }
 .mi-welcome-actions { display: flex; gap: var(--sp-8); }
 .mi-welcome-credit { margin: var(--sp-4) 0 0; }
 @media (max-width: 860px) { .mi-welcome-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

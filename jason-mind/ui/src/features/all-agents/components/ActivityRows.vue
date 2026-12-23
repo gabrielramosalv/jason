@@ -48,7 +48,7 @@ function start(e: PointerEvent) {
         <svg viewBox="0 0 1000 40" preserveAspectRatio="none" aria-hidden="true">
           <path :d="`${line.d} L 1000 40 L 0 40 Z`" :style="{ fill: line.color }" fill-opacity="0.18" />
           <path :d="line.d" fill="none" :style="{ stroke: line.color }" stroke-width="1.5" vector-effect="non-scaling-stroke" />
-          <line v-if="marker != null" :x1="marker * 1000" :x2="marker * 1000" y1="0" y2="40" style="stroke: var(--c-1f2329)" stroke-width="1" vector-effect="non-scaling-stroke" />
+          <line v-if="marker != null" :x1="marker * 1000" :x2="marker * 1000" y1="0" y2="40" style="stroke: var(--text)" stroke-width="1" vector-effect="non-scaling-stroke" />
         </svg>
       </div>
     </template>
@@ -91,7 +91,7 @@ function start(e: PointerEvent) {
   border: none;
   background: transparent;
   font: inherit;
-  font-size: calc(11px * var(--font-scale, 1));
+  font-size: var(--fs-xs);
   line-height: 16px;
 }
 button.mi-row-name {
