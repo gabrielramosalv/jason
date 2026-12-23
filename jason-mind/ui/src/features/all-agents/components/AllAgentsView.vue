@@ -34,12 +34,18 @@ import { usePolling } from '@/shared/composables/usePolling'
 import { t } from '@/shared/i18n'
 import { Button, Icon, IconButton, MenuItem } from '@/shared/ui'
 import { CONCEPT_COLORS, CONCEPT_ICON, conceptOf } from '@/shared/domain/entities'
+import { pairCounts, pairDistance } from '../domain/arrange'
+import { gumPath, gumWidths } from '../domain/gum'
+import { groupRepeated } from '../domain/step-chip'
 import type { IconName } from '@/shared/ui/icons'
 import { useLayoutStore } from '@/stores/layout.store'
 import { useSessionStore } from '@/stores/session.store'
 
 /** Módulo "All agents": os agentes como bolinhas e cada mensagem como uma bolinha menor que vai do remetente ao receptor. */
 const RADIUS = 30
+const GUM_INSET = RADIUS - 4
+/** O rastro de uma mensagem tem sempre a mesma espessura; só a ligação varia com a conversa. */
+const TRAIL = { end: 16, middle: 2 }
 const FLIGHT = 1200
 const GAP = 550
 /** Quanto o rastro demora para alcançar a bolinha, e portanto para a ligação sumir. */
@@ -107,7 +113,7 @@ const HIDDEN_KINDS = new Set(['percept_removed', 'plan', 'intention', 'intended_
 const typeOf = (e: Activity): StepType =>
   e.kind.startsWith('goal') ? 'goal' : e.kind.startsWith('subgoal') ? 'subgoal' : e.kind.startsWith('action') ? 'action' : e.kind === 'percept_added' ? 'percept' : (e.kind as StepType)
 const colorOf = (type: StepType) => STEP_TYPES.find((s) => s.type === type)!.color
-const filters = ref(new Set<StepType>(['message', 'goal', 'percept', 'belief', 'action']))
+const filters = computed({ get: () => new Set(layout.mapTypes as StepType[]), set: (types) => (layout.mapTypes = [...types]) })
 
 interface Step {
   agent: string
@@ -157,17 +163,31 @@ const visible = computed(() => {
 })
 
 /** Mensagens trocadas por cada par até o ponto mostrado. */
-const pairs = computed(() => {
-  const counts = new Map<string, { a: string; b: string; count: number }>()
-  for (const m of visible.value) {
-    if (m.sender === m.receiver) continue
-    const [a, b] = [m.sender, m.receiver].sort() as [string, string]
-    const pair = counts.get(`${a}|${b}`) ?? { a, b, count: 0 }
-    pair.count++
-    counts.set(`${a}|${b}`, pair)
-  }
-  return [...counts.values()]
+const pairs = computed(() => pairCounts(visible.value))
+/** Os pares que aproximam os agentes: só contam a performativa escolhida. */
+const related = computed(() => pairCounts(visible.value, layout.mapPerformative))
+
+/** O menu de performativas do botão de aproximar. */
+const arrangeMenu = ref(false)
+const performatives = computed(() => {
+  const counts = new Map<string, number>()
+  for (const m of visible.value) if (m.sender !== m.receiver) counts.set(m.performative, (counts.get(m.performative) ?? 0) + 1)
+  const chosen = layout.mapPerformative
+  if (chosen && !counts.has(chosen)) counts.set(chosen, 0)
+  return [...counts].sort(([x], [y]) => x.localeCompare(y))
 })
+function arrange(performative: string) {
+  layout.mapPerformative = performative
+  arrangeMenu.value = false
+  goHome()
+}
+/** Volta à organização padrão: contando todas as performativas e com a vista inicial. */
+function resetArrangement() {
+  arrange('')
+  spreadGoal = 1
+  gliding.value = true
+  camera.value = overview()
+}
 
 /** Onde cada agente está agora. Quem já conversou fica ligado por uma mola e puxa o outro. */
 const places = shallowRef(new Map<string, Point>())
@@ -217,7 +237,9 @@ function simulate(elapsed: number) {
       p.y += (home.y - p.y) * (1 - Math.exp(-elapsed / 300))
     })
   }
-  for (const { a, b, count } of pairs.value) move(a, b, nearest + (far - nearest) * Math.exp(-count / 14), pull, false)
+  for (const { a, b, count } of related.value) {
+    move(a, b, pairDistance(count, nearest, far), pull, false)
+  }
   for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) move(list[i]!.name, list[j]!.name, closest, 1, true)
 
   for (const p of next.values()) {
@@ -823,7 +845,7 @@ const sensed = computed(() => {
 
 const flights = computed(() => {
   const counts = new Map<string, number>()
-  const links: { id: string; ends: string[]; d: string; color: string; width: number; dash: string; offset: number; from: { x: number; y: number }; to: { x: number; y: number } }[] = []
+  const links: { id: string; ends: string[]; d: string; color: string; from: { x: number; y: number }; to: { x: number; y: number } }[] = []
   const balls: { id: string; ends: string[]; x: number; y: number; color: string; title: string; label: string; opacity: number }[] = []
   const waves: { id: string; to: string; x: number; y: number; r: number; opacity: number }[] = []
   for (const m of filters.value.has('message') ? visible.value : []) {
@@ -854,14 +876,12 @@ const flights = computed(() => {
       y: (1 - u) ** 2 * p.y + 2 * (1 - u) * u * control.y + u ** 2 * q.y,
     })
     if (head - tail > 0.003) {
+      const left = 1 - Math.min(1, Math.max(0, elapsed - FLIGHT) / TAIL)
       links.push({
         id: m.id,
         ends: [m.sender, m.receiver],
-        d: `M ${p.x} ${p.y} Q ${control.x} ${control.y} ${q.x} ${q.y}`,
+        d: gumPath({ from: p, control, to: q, inset: GUM_INSET, end: TRAIL.end * left, middle: TRAIL.middle * left, arriving: true }, tail, head),
         color,
-        width: 2,
-        dash: `${head - tail} 2`,
-        offset: -tail,
         from: at(tail),
         to: at(head),
       })
@@ -876,15 +896,12 @@ const flights = computed(() => {
   return { links, balls, waves: layout.reduceMotion ? [] : waves }
 })
 
-/** 2 px na primeira mensagem do par, crescendo 0,25 px por mensagem, até 12 px. */
-const thickness = (count: number) => Math.min(12, 2 + Math.max(0, count - 1) * 0.25)
-
 /** Ligações de quem já conversou, mostradas enquanto um agente é arrastado. */
 const ties = computed(() =>
   pairs.value.flatMap(({ a, b, count }) => {
     const p = byName.value.get(a)
     const q = byName.value.get(b)
-    return p && q ? [{ id: `${a}|${b}`, ends: [a, b], x1: p.x, y1: p.y, x2: q.x, y2: q.y, width: thickness(count) }] : []
+    return p && q ? [{ id: `${a}|${b}`, ends: [a, b], d: gumPath({ from: p, control: { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }, to: q, inset: GUM_INSET, ...gumWidths(count) }) }] : []
   }),
 )
 
@@ -1009,7 +1026,7 @@ watch([selected, upTo, mode], () => {
 })
 
 const dock = useAllAgentsDockStore()
-const DOCK_KEYS = computed<PanelKey[]>(() => (selected.value ? ['activity'] : ['console', 'activity']))
+const DOCK_KEYS = computed<PanelKey[]>(() => (selected.value ? ['activity'] : ['console', 'msgs', 'activity']))
 /** Com um agente em foco, Intentions, Events e Beliefs são janelas; os demais painéis são abas do dock. */
 const isOpen = (key: PanelKey) => (FLOATING_KEYS.includes(key) ? !!session.sidePanels[key] : !dock.hidden.includes(key))
 const togglePanel = (key: PanelKey) => (FLOATING_KEYS.includes(key) ? session.toggleWindow(key) : dock.toggle(key))
@@ -1068,7 +1085,7 @@ const graphs = computed<{ rows: Curve[]; first: number; span: number }>(() => {
 
 /** Os logs dos agentes viram balões ao lado deles, como mensagens de chat, e somem depois de alguns segundos. */
 const BUBBLE_MS = 5000
-const showLogs = ref(true)
+const showLogs = computed({ get: () => layout.mapLogs, set: (on) => (layout.mapLogs = on) })
 const LOG_COLOR = 'var(--text)'
 const BUBBLES_PER_AGENT = 3
 const BUBBLE_FADE = 900
@@ -1116,16 +1133,18 @@ const captionStep = computed(() => {
 })
 const CHIPS = 4
 const MORE_CHIPS = 3
+/** Quantas legendas cobrem o mapa de cada vez: as de quem executou por último. */
+const CAPTIONS = 3
 const chipLimit = ref(CHIPS)
 watch(() => `${captionStep.value[0]?.agent}|${captionStep.value[0]?.cycle}`, () => (chipLimit.value = CHIPS))
 const caption = computed(() => {
   const events = captionStep.value
   const head = events[0]
   if (!head) return null
-  const items = events.slice(0, chipLimit.value).flatMap((e) => describe(e, 40))
+  const items = groupRepeated(events.slice(0, chipLimit.value).flatMap((e) => describe(e, 40)))
   return { agent: head.agent, cycle: head.cycle, items, more: Math.max(0, events.length - chipLimit.value) }
 })
-/** A legenda de cada agente: o da sequência atual com o passo inteiro, os outros com a última coisa que executaram. */
+/** As legendas: a do agente da sequência atual com o passo inteiro, as dos outros mais recentes com a última coisa que executaram. */
 const extra = reactive(new Map<string, number>())
 const captions = computed(() => {
   const head = caption.value
@@ -1137,10 +1156,11 @@ const captions = computed(() => {
     const events = s.events.filter((e) => filters.value.has(typeOf(e)))
     if (events.length) last.set(s.agent, { cycle: s.cycle, events })
   }
-  return session.agents.flatMap((a) => {
-    if (head && a.name === head.agent) return [{ ...head, active: true }]
-    const seen = last.get(a.name)
-    return seen ? [{ agent: a.name, cycle: seen.cycle, items: seen.events.slice(0, CHIPS + (extra.get(a.name) ?? 0)).flatMap((e) => describe(e, 40)), more: Math.max(0, seen.events.length - CHIPS - (extra.get(a.name) ?? 0)), active: false }] : []
+  const wanted = [...new Set([head?.agent, selected.value, ...last.keys()])].filter((name): name is string => !!name && (name === head?.agent || last.has(name)))
+  return wanted.slice(0, CAPTIONS).reverse().flatMap((name) => {
+    if (head && name === head.agent) return [{ ...head, active: true }]
+    const seen = last.get(name)
+    return seen ? [{ agent: name, cycle: seen.cycle, items: groupRepeated(seen.events.slice(0, CHIPS + (extra.get(name) ?? 0)).flatMap((e) => describe(e, 40))), more: Math.max(0, seen.events.length - CHIPS - (extra.get(name) ?? 0)), active: false }] : []
   })
 })
 /** Mostrar mais para o replay no passo da legenda, senão o ao vivo o trocaria logo em seguida. */
@@ -1294,13 +1314,13 @@ onBeforeUnmount(() => {
     <div ref="root" class="mi-mapbg" style="position: relative; flex: 1 1 0; min-height: 0; overflow: hidden">
       <svg width="100%" height="100%" style="position: absolute; inset: 0; user-select: none; touch-action: none" @pointerdown="pan" @wheel="onWheel">
         <g :class="{ 'mi-glide': gliding }" :style="{ transform: `translate(${camera.x}px, ${camera.y}px) scale(${camera.zoom})` }">
-        <line v-for="l in ties" :key="l.id" :x1="l.x1" :y1="l.y1" :x2="l.x2" :y2="l.y2" style="stroke: var(--text-muted)" :stroke-width="l.width" stroke-linecap="round" :stroke-opacity="dragging ? 0.45 * dim(...l.ends) : hovered && l.ends.includes(hovered) ? 0.45 : 0" class="mi-tie" />
+        <path v-for="l in ties" :key="l.id" :d="l.d" style="fill: var(--text-muted)" :fill-opacity="dragging ? 0.45 * dim(...l.ends) : hovered && l.ends.includes(hovered) ? 0.45 : 0" class="mi-tie" />
         <g v-for="l in flights.links" :key="l.id" class="mi-dim" :style="{ opacity: dim(...l.ends) }">
           <linearGradient :id="`mi-trail-${l.id}`" gradientUnits="userSpaceOnUse" :x1="l.from.x" :y1="l.from.y" :x2="l.to.x" :y2="l.to.y">
-            <stop offset="0" :style="{ stopColor: l.color, stopOpacity: 0 }" />
-            <stop offset="1" :style="{ stopColor: l.color, stopOpacity: 0.8 }" />
+            <stop offset="0" :style="{ stopColor: l.color, stopOpacity: 0.45 }" />
+            <stop offset="1" :style="{ stopColor: l.color, stopOpacity: 0.9 }" />
           </linearGradient>
-          <path :d="l.d" pathLength="1" fill="none" :stroke="`url(#mi-trail-${l.id})`" :stroke-width="l.width" :stroke-dasharray="l.dash" :stroke-dashoffset="l.offset" />
+          <path :d="l.d" :fill="`url(#mi-trail-${l.id})`" />
         </g>
         <circle v-for="h in sensed.halos" :key="h.id" class="mi-dim" :style="{ opacity: dim(h.agent) }" :cx="h.x" :cy="h.y" :r="h.r" fill="none" stroke="var(--orb-hi)" stroke-width="2" :stroke-opacity="h.opacity" />
         <g v-for="b in flights.balls" :key="`${b.id}-label`" class="mi-dim" :style="{ opacity: dim(...b.ends) }">
@@ -1366,7 +1386,7 @@ onBeforeUnmount(() => {
             <span :title="$t('agents.cycle')" style="display: inline-flex; align-items: center; gap: var(--sp-4)"><Icon name="cycle" :size="11" />{{ logPop.cycle }}</span>
             <IconButton icon="close" :label="$t('common.close')" muted :size="14" style="margin-left: auto; color: var(--text-muted)" @click="closeLog()" />
           </div>
-          <div style="white-space: pre-wrap; overflow-wrap: anywhere; overflow-y: auto; font-size: var(--fs-small); padding: var(--sp-8) 0; color: var(--text); user-select: text">{{ logPop.text }}</div>
+          <div class="mi-selectable" style="white-space: pre-wrap; overflow-wrap: anywhere; overflow-y: auto; font-size: var(--fs-small); padding: var(--sp-8) 0; color: var(--text); user-select: text">{{ logPop.text }}</div>
         </div>
       </template>
       <div class="mi-hud">
@@ -1386,6 +1406,20 @@ onBeforeUnmount(() => {
           <IconButton icon="minimize" :label="$t('allAgents.zoomOut')" muted @click="zoomBy(1 / 1.2)" />
           <IconButton icon="zoom-in" :label="$t('allAgents.zoomIn')" muted @click="zoomBy(1.2)" />
         </div>
+        <div class="mi-zoombox mi-arrange" role="group" :aria-label="$t('allAgents.arrange')" style="opacity: 1">
+          <IconButton icon="organize" :label="$t('allAgents.arrangeNear')" :selected="!!layout.mapPerformative" :pressed="!!layout.mapPerformative" @click="arrangeMenu = !arrangeMenu" />
+          <IconButton icon="reset-layout" :label="$t('allAgents.resetArrangement')" @click="resetArrangement" />
+          <template v-if="arrangeMenu">
+            <div class="mi-scrim" @click="arrangeMenu = false" />
+            <div role="menu" :aria-label="$t('allAgents.arrangeBy')" class="mi-pop mi-performatives">
+              <div class="mi-menuhead" aria-hidden="true">{{ $t('allAgents.organizeBy') }}</div>
+              <MenuItem role="menuitemradio" :selected="!layout.mapPerformative" @click="arrange('')">{{ $t('allAgents.anyPerformative') }}</MenuItem>
+              <MenuItem v-for="[name, count] in performatives" :key="name" role="menuitemradio" :selected="layout.mapPerformative === name" @click="arrange(name)">
+                <span :style="{ color: performativeColors(name).fg }">{{ name }}</span><span class="mi-muted" style="margin-left: auto">{{ count }}</span>
+              </MenuItem>
+            </div>
+          </template>
+        </div>
       <div role="group" :aria-label="$t('allAgents.shown')" class="mi-player">
         <template v-for="f in STEP_TYPES" :key="f.type">
           <!-- os logs ligados por padrão ficam antes dos tipos que começam desligados -->
@@ -1402,10 +1436,10 @@ onBeforeUnmount(() => {
         <DockHost :model="dock">
           <template #actions-console><ConsoleActions /></template>
           <template #actions-code><SourceActions /></template>
-          <template #actions-msgs><MessagesActions /></template>
+          <template #actions-msgs><MessagesActions :mas="!selected" /></template>
           <template #actions-chat><ChatActions /></template>
           <template #body-code><SourcePanel /></template>
-          <template #body-msgs><MessagesPanel /></template>
+          <template #body-msgs><MessagesPanel :mas="!selected" /></template>
           <template #body-reason><ReasoningPanel /></template>
           <template #actions-activity>
             <IconButton icon="agents" :label="$t('allAgents.groupAgent')" :selected="groupBy === 'agent'" :pressed="groupBy === 'agent'" @click="groupBy = 'agent'" />
@@ -1436,7 +1470,7 @@ onBeforeUnmount(() => {
   transition: transform var(--dur) var(--ease);
 }
 .mi-tie {
-  transition: stroke-opacity var(--dur-slow) var(--ease);
+  transition: fill-opacity var(--dur-slow) var(--ease);
 }
 .mi-dim {
   transition: opacity var(--dur-slow) var(--ease);
@@ -1503,8 +1537,18 @@ onBeforeUnmount(() => {
   max-height: 45vh;
   overflow: auto;
 }
+.mi-hud > .mi-captions {
+  pointer-events: none;
+}
+.mi-captions :deep(.mi-belief),
+.mi-captions .mi-more,
+.mi-who > span {
+  pointer-events: auto;
+}
 .mi-caption {
   display: flex;
+  flex-shrink: 0;
+  max-width: min(420px, 100%);
   align-items: center;
   justify-content: safe flex-start;
   gap: var(--sp-4);
@@ -1543,6 +1587,20 @@ onBeforeUnmount(() => {
   justify-content: flex-end;
   align-items: flex-end;
   gap: var(--sp-4);
+}
+.mi-arrange {
+  position: relative;
+}
+.mi-performatives {
+  right: 0;
+  bottom: calc(100% + 8px);
+  min-width: 200px;
+}
+.mi-menuhead {
+  padding: var(--sp-4) var(--sp-8);
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--bd);
 }
 .mi-speeds {
   right: 0;
