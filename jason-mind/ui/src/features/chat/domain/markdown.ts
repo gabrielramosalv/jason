@@ -36,6 +36,14 @@ function viewCard(href: string, view: string): string {
   return `<a class="mi-view-card" role="link" tabindex="0" data-mind="${href}" title="Open ${entry.name}">${svg}<span class="mi-view-text"><span class="mi-view-name">${entry.name}</span><span class="mi-view-line">${entry.line}</span></span></a>`
 }
 
+/** Os agentes que existem no sistema: só um nome desses vira chip de agente na resposta. */
+let knownAgents = new Set<string>()
+let agentPattern: RegExp | null = null
+
+function agentSlot(name: string): string {
+  return `<span class="mi-agent-slot" data-agent-name="${name}">${name}</span>`
+}
+
 /** Markdown mínimo e seguro para as respostas do chat: negrito, itálico, código em linha, listas, títulos e tabelas. O texto é escapado antes. */
 const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
@@ -64,15 +72,15 @@ function inline(raw: string): string {
     if (!target) return t
     if (target.kind === 'view') return `\u0001${links.push(viewCard(u, target.view)) - 1}\u0001`
     if (target.kind === 'entity') return `\u0001${links.push(entitySlot(target.agent, target.id, target.type, t)) - 1}\u0001`
-    const kind = 'cycle'
-    return `\u0001${links.push(`<a class="mi-mind-link mi-ent mi-ent-${kind}" role="link" tabindex="0" data-mind="${u}" title="Go there">${t}</a>`) - 1}\u0001`
+    return `\u0001${links.push(`<span class="mi-cycle-slot" data-mind="${u}" data-ent-agent="${target.agent}" data-cycle="${target.cycle}">${t}</span>`) - 1}\u0001`
   })
   s = s.replace(/\*\*([^*\n]+?)\*\*|__([^_\n]+?)__/g, (_, a: string, b: string) => `<strong>${a ?? b}</strong>`)
   s = s.replace(/(^|[^*\w])\*([^*\s][^*\n]*?)\*(?!\*)/g, (_, p: string, t: string) => `${p}<em>${t}</em>`)
   s = s.replace(/(^|[^_\w])_([^_\s][^_\n]*?)_(?![_\w])/g, (_, p: string, t: string) => `${p}<em>${t}</em>`)
-  s = s.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, t: string, u: string) => `<a href="${u}" target="_blank" rel="noopener noreferrer">${t}</a>`)
+  s = s.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, t: string, u: string) => `\u0001${links.push(`<a href="${u}" target="_blank" rel="noopener noreferrer">${t}</a>`) - 1}\u0001`)
+  if (agentPattern) s = s.replace(agentPattern, (name: string) => `\u0001${links.push(agentSlot(name)) - 1}\u0001`)
   s = s.replace(/\u0001(\d+)\u0001/g, (_, i: string) => links[Number(i)]!)
-  return s.replace(/\u0000(\d+)\u0000/g, (_, i: string) => codeSpan(codes[Number(i)]!))
+  return s.replace(/\u0000(\d+)\u0000/g, (_, i: string) => (knownAgents.has(codes[Number(i)]!) ? agentSlot(codes[Number(i)]!) : codeSpan(codes[Number(i)]!)))
 }
 
 /** O código em linha que é um gatilho, objetivo ou ação do AgentSpeak vira um chip com a cor da entidade. */
@@ -120,13 +128,18 @@ function chunks(text: string): string[] {
 }
 
 /** Renderiza por trecho e guarda o HTML de cada um: no stream só o último trecho, o que ainda cresce, é reprocessado. */
-export function renderMarkdown(text: string): string {
+export function renderMarkdown(text: string, agents: string[] = []): string {
+  const names = agents.filter((n) => /^[A-Za-z][A-Za-z0-9_.-]{0,63}$/.test(n))
+  knownAgents = new Set(names)
+  agentPattern = names.length ? new RegExp(`(?<![\\w.-])(?:${[...names].sort((a, b) => b.length - a.length).map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![\\w-])`, 'g') : null
+  const scope = `${names.join(',')}\u0002`
   return chunks(text).map((chunk) => {
-    const hit = rendered.get(chunk)
+    const key = scope + chunk
+    const hit = rendered.get(key)
     if (hit !== undefined) return hit
     const html = renderUncached(chunk)
     if (rendered.size >= RENDERED_MAX) rendered.delete(rendered.keys().next().value as string)
-    rendered.set(chunk, html)
+    rendered.set(key, html)
     return html
   }).join('')
 }

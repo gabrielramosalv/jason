@@ -39,6 +39,18 @@ describe('parseMindLink de funcionalidades', () => {
     expect(plain(renderMarkdown('the time(2000) belief [time(2000)](mind://bob/entity/b4) holds'))).toBe('time(2000) holds')
   })
 
+  it('só um agente que existe vira chip de agente, e o ciclo vira um ponto para o chip de ciclo', () => {
+    const html = renderMarkdown('`bob` falou com alice e com carol; [ciclo 3](mind://bob/cycle/3) e <b>bobby</b>', ['bob', 'alice'])
+    expect(html.match(/mi-agent-slot/g)).toHaveLength(2)
+    expect(html).toContain('data-agent-name="bob"')
+    expect(html).toContain('data-agent-name="alice"')
+    expect(html).not.toContain('data-agent-name="carol"')
+    expect(html).not.toContain('data-agent-name="bobby"')
+    expect(html).toContain('class="mi-cycle-slot" data-mind="mind://bob/cycle/3"')
+    expect(renderMarkdown('bob', [])).not.toContain('mi-agent-slot')
+    expect(renderMarkdown('[bob](https://bob.example/bob)', ['bob'])).toContain('href="https://bob.example/bob"')
+  })
+
   it('deixa um ponto para o chip da entidade, sem o id cru escrito pelo modelo', () => {
     const html = renderMarkdown('[message m243](mind://leader/entity/m243)')
     expect(html).toContain('data-ent-id="m243"')

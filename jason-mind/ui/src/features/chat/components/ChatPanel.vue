@@ -3,6 +3,8 @@ import Spinner from '@/shared/ui/Spinner.vue'
 import { CHATGPT_USAGE_URL } from '../services/chatgpt.service'
 import JsonCode from './JsonCode.vue'
 import { computed, getCurrentInstance, h, nextTick, onBeforeUnmount, onMounted, onUpdated, ref, render, watch } from 'vue'
+import AgentTag from '@/shared/components/AgentTag.vue'
+import CycleLink from '@/shared/components/CycleLink.vue'
 import EntityChip from '@/shared/components/EntityChip.vue'
 import { lifecycleService } from '@/features/lifecycle/services/lifecycle.service'
 import { Button, Icon, IconButton, RingButton } from '@/shared/ui'
@@ -60,7 +62,7 @@ function openAbove(e: MouseEvent) {
   const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
   popStyle.value = { position: 'fixed', right: `${Math.max(8, window.innerWidth - r.right)}px`, bottom: `${window.innerHeight - r.top + 6}px`, left: 'auto', top: 'auto' }
 }
-const PALETTE = ['var(--c-0000ff)', 'var(--c-098658)', 'var(--c-d39b2a)', 'var(--c-af00db)', 'var(--c-0e6674)', 'var(--c-b4540a)', 'var(--c-6d3aa6)', 'var(--c-1d4f91)']
+const PALETTE = ['var(--blue)', 'var(--ok)', 'var(--warn)', 'var(--violet)', 'var(--teal)', 'var(--orange)', 'var(--violet)', 'var(--blue)']
 /** As medidas da última resposta, que vale para a conversa aberta (também a recarregada do Mind API). */
 const lastStats = computed(() => [...chat.turns].reverse().find((t) => t.stats)?.stats ?? null)
 const totalChars = computed(() => (chat.context ? chat.context.parts.reduce((n, p) => n + p.chars, 0) : 0))
@@ -151,6 +153,7 @@ function warn(text: string) {
 }
 onBeforeUnmount(() => clearTimeout(noticeTimer))
 
+const agentNames = computed(() => session.agents.map((agent) => agent.name))
 const instance = getCurrentInstance()
 const entityInfo = new Map<string, { type: string; label: string } | null>()
 const mountedChips = new Set<HTMLElement>()
@@ -184,6 +187,18 @@ async function mountChips() {
     }
   }
   const root = instance?.proxy?.$el as HTMLElement | undefined
+  for (const el of root?.querySelectorAll<HTMLElement>('.mi-cycle-slot:not([data-ready]), .mi-agent-slot:not([data-ready])') ?? []) {
+    el.setAttribute('data-ready', '')
+    const name = el.getAttribute('data-agent-name') ?? el.getAttribute('data-ent-agent')!
+    const cycle = el.getAttribute('data-cycle')
+    const vnode = cycle === null
+      ? h(AgentTag, { name })
+      : h('span', { class: 'mi-cycle-chip' }, [h(AgentTag, { name }), h(CycleLink, { cycle, title: `Go to cycle ${cycle} of ${name}` })])
+    vnode.appContext = instance?.appContext ?? null
+    el.textContent = ''
+    render(vnode, el)
+    mountedChips.add(el)
+  }
   const slots = root?.querySelectorAll<HTMLElement>('.mi-ent-slot:not([data-ready])') ?? []
   for (const el of slots) {
     el.setAttribute('data-ready', '')
@@ -424,14 +439,14 @@ const needsSignIn = computed(() => (ai.chatgpt !== null || ai.chatgptError !== n
                 <JsonCode :text="prettyJson(u.arguments)" />
                 <p>Result</p>
                 <pre v-if="u.status === 'running'">Running…</pre>
-                <div v-else-if="u.output && !isJson(u.output)" class="mi-chat-tool-md mi-md" v-html="renderMarkdown(u.output)" />
+                <div v-else-if="u.output && !isJson(u.output)" class="mi-chat-tool-md mi-md" v-html="renderMarkdown(u.output, agentNames)" />
                 <JsonCode v-else-if="u.output" :text="prettyJson(u.output)" />
                 <pre v-else>{{ u.error ?? 'No result.' }}</pre>
               </div>
             </li>
           </ul>
         </section>
-        <div v-if="t.role === 'assistant' && !t.error && t.content" class="mi-chat-text mi-md" @click="onAnswerClick" @keydown="onAnswerClick" v-html="renderMarkdown(t.content)" />
+        <div v-if="t.role === 'assistant' && !t.error && t.content" class="mi-chat-text mi-md" @click="onAnswerClick" @keydown="onAnswerClick" v-html="renderMarkdown(t.content, agentNames)" />
         <div v-else-if="!(t.role === 'assistant' && chat.busy && isLast(i) && t.phase !== 'writing')" class="mi-chat-text">{{ t.content }}</div>
         <ThinkingIndicator v-if="t.role === 'assistant' && chat.busy && isLast(i) && t.phase && t.phase !== 'writing'" :phase="t.phase" :subject="runningSubject(t)" />
         <a v-if="t.limit" class="mi-btn primary mi-chat-manage" :href="CHATGPT_USAGE_URL" target="_blank" rel="noopener noreferrer">Manage usage</a>
@@ -466,7 +481,7 @@ const needsSignIn = computed(() => (ai.chatgpt !== null || ai.chatgptError !== n
                 <button v-for="a in session.agents" :key="a.name" type="button" role="option" :aria-selected="targets.includes(a.name)" class="mi-row" :style="{ ...(targets.includes(a.name) ? { background: 'var(--sel-bg)' } : {}), height: '28px', padding: '0 var(--sp-12)', gap: 'var(--sp-8)' }" @click="toggleAgent(a.name)">
                   <span class="mi-dot" :style="{ background: agentDot(a) }" />
                   <strong style="font-weight: 500">{{ a.name }}</strong>
-                  <span style="margin-left: auto; padding-left: var(--sp-16); color: var(--c-8a8f99); font-size: calc(11.5px * var(--font-scale, 1)); font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: var(--sp-4)" title="cycles"><Icon name="cycle" :size="11" />{{ a.newestCycle ?? 0 }}</span>
+                  <span style="margin-left: auto; padding-left: var(--sp-16); color: var(--text-muted); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: var(--sp-4)" title="cycles"><Icon name="cycle" :size="11" />{{ a.newestCycle ?? 0 }}</span>
                   <Icon v-if="targets.includes(a.name)" name="check" :size="12" />
                 </button>
                 <p v-if="!session.agents.length" class="mi-empty">No agents registered yet</p>
@@ -495,11 +510,11 @@ const needsSignIn = computed(() => (ai.chatgpt !== null || ai.chatgptError !== n
                     <p class="mi-chat-ctx-total">{{ usedTokens.toLocaleString() }} / {{ ai.contextWindow.toLocaleString() }} tokens ({{ usedPct }}%) <em v-if="ai.contextWindowEstimated">estimated</em></p>
                     <div class="mi-chat-ctx-bar" role="img" :aria-label="`${usedPct}% of the context used`">
                       <span v-for="p in partTokens" :key="p.label" :style="{ width: `${(p.tokens / ai.contextWindow) * 100}%`, background: p.color }" :title="p.label" />
-                      <span v-if="answerTokens" :style="{ width: `${(answerTokens / ai.contextWindow) * 100}%`, background: 'var(--c-b4b8c2)' }" title="Current answer" />
+                      <span v-if="answerTokens" :style="{ width: `${(answerTokens / ai.contextWindow) * 100}%`, background: 'var(--text-faint)' }" title="Current answer" />
                     </div>
                     <ul class="mi-chat-ctx-list">
                       <li v-for="p in partTokens" :key="p.label"><i :style="{ background: p.color }" /><span class="mi-chat-ctx-name">{{ p.label }}</span><span>{{ p.tokens.toLocaleString() }}</span></li>
-                      <li v-if="answerTokens"><i style="background: var(--c-b4b8c2)" /><span class="mi-chat-ctx-name">Current answer</span><span>{{ answerTokens.toLocaleString() }}</span></li>
+                      <li v-if="answerTokens"><i style="background: var(--text-faint)" /><span class="mi-chat-ctx-name">Current answer</span><span>{{ answerTokens.toLocaleString() }}</span></li>
                       <li><i class="mi-chat-ctx-free" /><span class="mi-chat-ctx-name">Free</span><span>{{ freeTokens.toLocaleString() }}</span></li>
                     </ul>
                     <p class="mi-chat-ctx-note">{{ `Last round: prompt ${lastStats!.lastPromptCount.toLocaleString()} + answer ${lastStats!.lastEvalCount.toLocaleString()} tokens reported by ChatGPT; the split by part is estimated from its characters.` }}</p>
@@ -534,22 +549,22 @@ const needsSignIn = computed(() => (ai.chatgpt !== null || ai.chatgptError !== n
 <style scoped>
 .mi-chat-load { color: var(--btn-primary-bg); }
 .mi-chat-head { flex: none; display: flex; align-items: center; gap: var(--sp-8); padding: var(--sp-4); border-bottom: 1px solid var(--bd-card); }
-.mi-chat-title { flex: 1; min-width: 0; margin: 0; font-size: calc(12.5px * var(--font-scale, 1)); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mi-chat-title { flex: 1; min-width: 0; margin: 0; font-size: var(--fs-sm); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mi-chat-suggestions { display: flex; flex-direction: column; gap: var(--sp-4); margin-bottom: var(--sp-8); }
-.mi-chat-suggestions-head { display: flex; align-items: center; justify-content: space-between; font-size: calc(11.5px * var(--font-scale, 1)); color: var(--c-8a8f99); }
-.mi-chat-suggestions-wait { display: flex; align-items: center; gap: var(--sp-8); margin: 0; padding: var(--sp-8) var(--sp-12); font-size: calc(11.5px * var(--font-scale, 1)); color: var(--c-8a8f99); }
+.mi-chat-suggestions-head { display: flex; align-items: center; justify-content: space-between; font-size: var(--fs-xs); color: var(--text-muted); }
+.mi-chat-suggestions-wait { display: flex; align-items: center; gap: var(--sp-8); margin: 0; padding: var(--sp-8) var(--sp-12); font-size: var(--fs-xs); color: var(--text-muted); }
 .mi-chat-convs { display: flex; flex-direction: column; gap: var(--sp-8); }
-.mi-chat-convs ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border: 1px solid var(--bd-card); border-radius: 8px; overflow: hidden; }
+.mi-chat-convs ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border: 1px solid var(--bd-card); border-radius: var(--r-lg); overflow: hidden; }
 .mi-chat-convs li { display: flex; align-items: center; padding: 0 var(--sp-8); }
 .mi-chat-convs li + li { border-top: 1px solid var(--bd-card); }
 .mi-chat-convs li:hover { background: var(--sel-hover); }
 .mi-chat-conv { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: var(--sp-8); padding: var(--sp-8) 0; border: none; background: transparent; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .mi-chat-conv-title { flex: 1; min-width: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mi-chat-conv-meta { flex: none; display: inline-flex; align-items: center; gap: var(--sp-4); white-space: nowrap; font-size: calc(10.5px * var(--font-scale, 1)); color: var(--c-8a8f99); }
-.mi-chat { position: relative; box-sizing: border-box; flex: 1 1 0; min-height: 0; min-width: 0; display: flex; flex-direction: column; font-size: calc(12.5px * var(--font-scale, 1)); color: var(--c-1f2329); }
-.mi-chat-sub { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--c-8a8f99); font-size: calc(11.5px * var(--font-scale, 1)); }
+.mi-chat-conv-meta { flex: none; display: inline-flex; align-items: center; gap: var(--sp-4); white-space: nowrap; font-size: var(--fs-2xs); color: var(--text-muted); }
+.mi-chat { position: relative; box-sizing: border-box; flex: 1 1 0; min-height: 0; min-width: 0; display: flex; flex-direction: column; font-size: var(--fs-sm); color: var(--text); }
+.mi-chat-sub { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); font-size: var(--fs-xs); }
 .mi-chat-list { flex: 1 1 0; min-height: 0; overflow-y: auto; padding: var(--sp-12); display: flex; flex-direction: column; gap: var(--sp-12); }
-.mi-chat-empty { display: flex; flex-direction: column; gap: var(--sp-8); color: var(--c-5b5f6b); }
+.mi-chat-empty { display: flex; flex-direction: column; gap: var(--sp-8); color: var(--text-muted); }
 .mi-chat-suggest { height: auto; min-height: 28px; padding: var(--sp-8) var(--sp-12); text-align: left; white-space: normal; justify-content: flex-start; }
 .mi-chat-suggest:hover:not(:disabled) { background: var(--sel-hover); }
 .mi-chat-turn { display: flex; flex-direction: column; gap: var(--sp-4); max-width: 92%; }
@@ -557,37 +572,37 @@ const needsSignIn = computed(() => (ai.chatgpt !== null || ai.chatgptError !== n
 .mi-chat-user .mi-chat-text { background: var(--sel-bg); }
 .mi-chat-assistant .mi-chat-text { background: var(--bg-card, #eceef2); }
 .mi-chat-manage { align-self: flex-start; margin: var(--sp-8) 0 0; text-decoration: none; }
-.mi-chat-plan { margin: var(--sp-8) 0 0; text-align: center; font-size: calc(10.5px * var(--font-scale, 1)); color: var(--c-8a8f99); }
+.mi-chat-plan { margin: var(--sp-8) 0 0; text-align: center; font-size: var(--fs-2xs); color: var(--text-muted); }
 .mi-chat-plan a { color: inherit; text-decoration: underline; }
-.mi-chat-failed .mi-chat-text { border: 1px solid var(--c-b42318); }
-.mi-chat-text { white-space: pre-wrap; word-break: break-word; line-height: 1.45; padding: var(--sp-8) var(--sp-12); border-radius: 8px; }
-.mi-chat-meta { font-size: calc(10.5px * var(--font-scale, 1)); color: var(--c-8a8f99); padding: 0 var(--sp-4); }
+.mi-chat-failed .mi-chat-text { border: 1px solid var(--danger); }
+.mi-chat-text { white-space: pre-wrap; word-break: break-word; line-height: 1.45; padding: var(--sp-8) var(--sp-12); border-radius: var(--r-lg); }
+.mi-chat-meta { font-size: var(--fs-2xs); color: var(--text-muted); padding: 0 var(--sp-4); }
 /* Bloco das consultas ao Mind API: fica acima da resposta e permanece depois dela. */
-.mi-chat-tools { border: 1px solid var(--bd-card); border-radius: 8px; background: transparent; display: flex; flex-direction: column; overflow: hidden; }
+.mi-chat-tools { border: 1px solid var(--bd-card); border-radius: var(--r-lg); background: transparent; display: flex; flex-direction: column; overflow: hidden; }
 .mi-chat-tools ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.mi-chat-tools li { display: flex; flex-direction: column; width: 100%; box-sizing: border-box; font-size: calc(11.5px * var(--font-scale, 1)); color: var(--c-5b5f6b); }
+.mi-chat-tools li { display: flex; flex-direction: column; width: 100%; box-sizing: border-box; font-size: var(--fs-xs); color: var(--text-muted); }
 .mi-chat-tool-row { display: flex; align-items: flex-start; gap: var(--sp-8); width: 100%; box-sizing: border-box; padding: var(--sp-8); border: none; background: transparent; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .mi-chat-tool-row:hover { background: var(--sel-hover); }
 .mi-chat-tool-text { flex: 1; min-width: 0; }
-.mi-chat-tool-chev { flex: none; margin-top: 2px; color: var(--c-8a8f99); transition: transform .12s; }
+.mi-chat-tool-chev { flex: none; margin-top: 2px; color: var(--text-muted); transition: transform var(--dur-fast); }
 .mi-chat-tool-open { transform: rotate(180deg); }
 .mi-chat-tool-detail { padding: 0 var(--sp-8) var(--sp-8); display: flex; flex-direction: column; gap: var(--sp-4); }
-.mi-chat-tool-detail p { margin: 0; font-size: calc(10.5px * var(--font-scale, 1)); color: var(--c-8a8f99); }
-.mi-chat-tool-md { max-height: 220px; overflow: auto; padding: var(--sp-8); border: 1px solid var(--bd-card); border-radius: 6px; font-size: calc(11.5px * var(--font-scale, 1)); color: var(--c-1f2329); }
-.mi-chat-tool-detail pre, .mi-chat-tool-detail :deep(.mi-json) { margin: 0; max-height: 220px; overflow: auto; padding: var(--sp-8); border: 1px solid var(--bd-card); border-radius: 6px; font-family: var(--font-mono, ui-monospace, monospace); font-size: calc(10.5px * var(--font-scale, 1)); line-height: 1.45; white-space: pre-wrap; word-break: break-word; color: var(--c-1f2329); }
+.mi-chat-tool-detail p { margin: 0; font-size: var(--fs-2xs); color: var(--text-muted); }
+.mi-chat-tool-md { max-height: 220px; overflow: auto; padding: var(--sp-8); border: 1px solid var(--bd-card); border-radius: var(--r-md); font-size: var(--fs-xs); color: var(--text); }
+.mi-chat-tool-detail pre, .mi-chat-tool-detail :deep(.mi-json) { margin: 0; max-height: 220px; overflow: auto; padding: var(--sp-8); border: 1px solid var(--bd-card); border-radius: var(--r-md); font-family: var(--font-mono, ui-monospace, monospace); font-size: var(--fs-2xs); line-height: 1.45; white-space: pre-wrap; word-break: break-word; color: var(--text); }
 .mi-chat-tools li + li { border-top: 1px solid var(--bd-card); }
 .mi-chat-tool-state { flex: none; display: inline-grid; place-items: center; width: 14px; height: 16px; }
 .mi-chat-tool-state:empty { display: none; }
-.mi-chat-tool-text code { font-family: var(--font-mono, ui-monospace, monospace); font-size: calc(10.5px * var(--font-scale, 1)); background: var(--bg-snippet); border-radius: 4px; padding: 0 var(--sp-4); color: var(--c-1f2329); }
+.mi-chat-tool-text code { font-family: var(--font-mono, ui-monospace, monospace); font-size: var(--fs-2xs); background: var(--bg-snippet); border-radius: var(--r-sm); padding: 0 var(--sp-4); color: var(--text); }
 .mi-chat-tool-text em { font-style: normal; }
-.mi-chat-tool-failed .mi-chat-tool-state, .mi-chat-tool-failed .mi-chat-tool-text em { color: var(--c-b42318); }
+.mi-chat-tool-failed .mi-chat-tool-state, .mi-chat-tool-failed .mi-chat-tool-text em { color: var(--danger); }
 .mi-chat-caret { opacity: 0.6; }
-.mi-chat-error { color: var(--c-b42318); font-size: calc(11px * var(--font-scale, 1)); margin: 0 0 var(--sp-4); }
+.mi-chat-error { color: var(--danger); font-size: var(--fs-xs); margin: 0 0 var(--sp-4); }
 .mi-chat-composer-wrap { padding: 0 var(--sp-12) var(--sp-12); }
 /* Caixa no estilo do Claude: cantos bem arredondados, respiro grande, texto em cima e ações embaixo. */
-.mi-chat-composer { display: flex; flex-direction: column; gap: var(--sp-8); padding: var(--sp-8); border: 1px solid var(--bd-ctl); border-radius: 10px; background: var(--bg-card, #fff); }
+.mi-chat-composer { display: flex; flex-direction: column; gap: var(--sp-8); padding: var(--sp-8); border: 1px solid var(--bd-ctl); border-radius: var(--r-xl); background: var(--bg-card, #fff); }
 .mi-chat-composer textarea:hover, .mi-chat-composer textarea:focus { background: transparent; box-shadow: none; outline: none; }
-.mi-chat-composer textarea { width: 100%; box-sizing: border-box; min-height: 44px; max-height: 180px; resize: none; border: none; outline: none; background: transparent; font: inherit; font-size: calc(13.5px * var(--font-scale, 1)); line-height: 1.5; color: inherit; padding: var(--sp-4); }
+.mi-chat-composer textarea { width: 100%; box-sizing: border-box; min-height: 44px; max-height: 180px; resize: none; border: none; outline: none; background: transparent; font: inherit; font-size: var(--fs-md); line-height: 1.5; color: inherit; padding: var(--sp-4); }
 .mi-chat-chips { display: flex; flex-wrap: wrap; gap: var(--sp-4); }
 .mi-chat-chip { padding: 0 var(--sp-8); background: var(--sel-hover); }
 .mi-chat-chip:hover { background: var(--sel-bg); }
@@ -599,15 +614,15 @@ const needsSignIn = computed(() => (ai.chatgpt !== null || ai.chatgptError !== n
 .mi-chat-left { display: flex; align-items: flex-end; gap: var(--sp-4); flex: 1 1 120px; min-width: 0; }
 .mi-chat-left .mi-chat-chips { flex: 1 1 0; min-width: 0; }
 .mi-chat-right { display: flex; align-items: flex-end; gap: var(--sp-4); flex-shrink: 0; margin-left: auto; }
-.mi-chat-model { border-color: transparent; color: var(--c-8a8f99); }
+.mi-chat-model { border-color: transparent; color: var(--text-muted); }
 .mi-chat-logo { width: 40px; height: 40px; margin-bottom: var(--sp-4); }
 .mi-chat-signin-row { display: flex; align-items: center; gap: var(--sp-8); }
-.mi-chat-plan-note { max-width: 280px; font-size: calc(11px * var(--font-scale, 1)); line-height: 1.45; text-align: center; }
+.mi-chat-plan-note { max-width: 280px; font-size: var(--fs-xs); line-height: 1.45; text-align: center; }
 .mi-chat-signin-btn { width: fit-content; align-self: flex-start; }
 .mi-chat-choose { flex: 1; align-items: center; justify-content: center; text-align: center; }
 .mi-chat-choose .mi-chat-signin-btn { align-self: center; }
 .mi-chat-waiting { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-8); }
-.mi-chat-account { margin: 0; color: var(--c-8a8f99); font-size: calc(12px * var(--font-scale, 1)); }
+.mi-chat-account { margin: 0; color: var(--text-muted); font-size: var(--fs-s); }
 .mi-md :deep(p) { margin: 0 0 var(--sp-8); }
 .mi-md :deep(p:last-child), .mi-md :deep(ul:last-child), .mi-md :deep(ol:last-child) { margin-bottom: 0; }
 .mi-md :deep(ul), .mi-md :deep(ol) { margin: 0 0 var(--sp-8); padding-left: var(--sp-16); }
@@ -617,72 +632,74 @@ const needsSignIn = computed(() => (ai.chatgpt !== null || ai.chatgptError !== n
 .mi-md :deep(ul ul) { list-style: circle; }
 .mi-md :deep(ul ul ul) { list-style: square; }
 .mi-md :deep(ol ol) { list-style: lower-alpha; }
-.mi-md :deep(code) { font-family: var(--font-mono, ui-monospace, monospace); font-size: calc(11.5px * var(--font-scale, 1)); background: var(--bg-snippet); border-radius: 4px; padding: 0 var(--sp-4); }
-.mi-md :deep(pre) { margin: 0 0 var(--sp-8); padding: var(--sp-8); background: var(--bg-snippet); border-radius: 6px; overflow-x: auto; font-size: calc(11.5px * var(--font-scale, 1)); }
+.mi-md :deep(code) { font-family: var(--font-mono, ui-monospace, monospace); font-size: var(--fs-xs); background: var(--bg-snippet); border-radius: var(--r-sm); padding: 0 var(--sp-4); }
+.mi-md :deep(pre) { margin: 0 0 var(--sp-8); padding: var(--sp-8); background: var(--bg-snippet); border-radius: var(--r-md); overflow-x: auto; font-size: var(--fs-xs); }
 .mi-md :deep(strong) { font-weight: 600; }
 .mi-md :deep(.mi-mind-link) { color: var(--accent); cursor: pointer; text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 2px; }
-.mi-md :deep(.mi-ent), .mi-md :deep(.mi-chip) { padding: 0 var(--sp-4); border-radius: 4px; text-decoration: none; }
-.mi-md :deep(.mi-view-card) { display: flex; align-items: center; gap: var(--sp-8); margin: var(--sp-4) 0; padding: var(--sp-8) var(--sp-12); border: 1px solid var(--bd-ctl); border-radius: 8px; background: var(--bg-card); color: var(--c-1f2329); cursor: pointer; text-decoration: none; }
+.mi-md :deep(.mi-ent), .mi-md :deep(.mi-chip) { padding: 0 var(--sp-4); border-radius: var(--r-sm); text-decoration: none; }
+.mi-md :deep(.mi-view-card) { display: flex; align-items: center; gap: var(--sp-8); margin: var(--sp-4) 0; padding: var(--sp-8) var(--sp-12); border: 1px solid var(--bd-ctl); border-radius: var(--r-lg); background: var(--bg-card); color: var(--text); cursor: pointer; text-decoration: none; }
 .mi-md :deep(.mi-view-card:hover), .mi-md :deep(.mi-view-card:focus-visible) { background: var(--ov-05); border-color: var(--accent); }
 .mi-md :deep(.mi-view-card svg) { flex: none; }
 .mi-md :deep(.mi-view-text) { display: flex; flex-direction: column; min-width: 0; }
 .mi-md :deep(.mi-view-name) { font-weight: 600; }
-.mi-md :deep(.mi-view-line) { font-size: calc(11.5px * var(--font-scale, 1)); color: var(--c-5b5f6b); }
+.mi-md :deep(.mi-view-line) { font-size: var(--fs-xs); color: var(--text-muted); }
+.mi-md :deep(.mi-cycle-chip) { display: inline-flex; align-items: center; gap: var(--sp-2, 2px); }
+.mi-md :deep(.mi-cycle-slot), .mi-md :deep(.mi-agent-slot) { display: inline-block; vertical-align: middle; margin: 0 var(--sp-4); }
 .mi-md :deep(.mi-ent-slot:has(.mi-belief)) { display: inline-block; vertical-align: middle; max-width: 100%; margin: var(--sp-2, 2px) var(--sp-4); line-height: 1.4; }
-.mi-md :deep(.mi-ent-cycle) { background: var(--ov-08); color: var(--c-1f2329); }
-.mi-md :deep(.mi-ent-belief), .mi-md :deep(.mi-chip-belief) { background: var(--c-e2f6e2); color: var(--c-0a6a0a); }
-.mi-md :deep(.mi-ent-intention) { background: var(--c-e4d3f7); color: var(--c-6d3aa6); }
-.mi-md :deep(.mi-ent-intendedMeans), .mi-md :deep(.mi-chip-goal), .mi-md :deep(.mi-chip-test) { background: var(--c-fbe3ef); color: var(--c-b0306f); }
-.mi-md :deep(.mi-ent-event) { background: var(--c-ffe8d3); color: var(--c-b4540a); }
-.mi-md :deep(.mi-ent-message) { background: var(--c-e6f0fb); color: var(--c-1d4f91); }
-.mi-md :deep(.mi-ent-plan) { background: var(--c-fdf1d6); color: var(--c-8a5a00); }
-.mi-md :deep(.mi-ent-action), .mi-md :deep(.mi-chip-action) { background: var(--c-fde8e6); color: var(--c-b42318); }
-.mi-md :deep(.mi-h) { margin: var(--sp-12) 0 var(--sp-4); font-weight: 600; color: var(--c-1f2329); line-height: 1.3; }
+.mi-md :deep(.mi-ent-cycle) { background: var(--ov-08); color: var(--text); }
+.mi-md :deep(.mi-ent-belief), .mi-md :deep(.mi-chip-belief) { background: var(--ok-tint); color: var(--ok); }
+.mi-md :deep(.mi-ent-intention) { background: var(--violet-tint); color: var(--violet); }
+.mi-md :deep(.mi-ent-intendedMeans), .mi-md :deep(.mi-chip-goal), .mi-md :deep(.mi-chip-test) { background: var(--pink-tint); color: var(--pink); }
+.mi-md :deep(.mi-ent-event) { background: var(--orange-tint); color: var(--orange); }
+.mi-md :deep(.mi-ent-message) { background: var(--blue-tint-soft); color: var(--blue); }
+.mi-md :deep(.mi-ent-plan) { background: var(--warn-tint-strong); color: var(--warn); }
+.mi-md :deep(.mi-ent-action), .mi-md :deep(.mi-chip-action) { background: var(--danger-tint); color: var(--danger); }
+.mi-md :deep(.mi-h) { margin: var(--sp-12) 0 var(--sp-4); font-weight: 600; color: var(--text); line-height: 1.3; }
 .mi-md :deep(.mi-h:first-child) { margin-top: 0; }
-.mi-md :deep(.mi-h1) { font-size: calc(15px * var(--font-scale, 1)); font-weight: 700; padding-bottom: var(--sp-4); border-bottom: 1px solid var(--bd-card); }
-.mi-md :deep(.mi-h2) { font-size: calc(14px * var(--font-scale, 1)); font-weight: 700; }
-.mi-md :deep(.mi-h3) { font-size: calc(13px * var(--font-scale, 1)); }
-.mi-md :deep(.mi-h4), .mi-md :deep(.mi-h5), .mi-md :deep(.mi-h6) { font-size: calc(12.5px * var(--font-scale, 1)); color: var(--c-5b5f6b); }
+.mi-md :deep(.mi-h1) { font-size: var(--fs-xl); font-weight: 700; padding-bottom: var(--sp-4); border-bottom: 1px solid var(--bd-card); }
+.mi-md :deep(.mi-h2) { font-size: var(--fs-lg); font-weight: 700; }
+.mi-md :deep(.mi-h3) { font-size: var(--fs-md); }
+.mi-md :deep(.mi-h4), .mi-md :deep(.mi-h5), .mi-md :deep(.mi-h6) { font-size: var(--fs-sm); color: var(--text-muted); }
 .mi-md :deep(hr) { border: 0; border-top: 1px solid var(--bd-card); margin: var(--sp-12) 0; }
-.mi-md :deep(blockquote) { margin: 0 0 var(--sp-8); padding: var(--sp-4) var(--sp-12); border-left: 3px solid var(--bd-ctl); color: var(--c-5b5f6b); }
+.mi-md :deep(blockquote) { margin: 0 0 var(--sp-8); padding: var(--sp-4) var(--sp-12); border-left: 3px solid var(--bd-ctl); color: var(--text-muted); }
 .mi-md :deep(.mi-callout) { margin: 0 0 var(--sp-8); padding: var(--sp-8) var(--sp-12); border-left: 3px solid var(--accent); border-radius: 0 6px 6px 0; background: var(--ov-05); }
-.mi-md :deep(.mi-callout-title) { font-weight: 600; font-size: calc(11.5px * var(--font-scale, 1)); text-transform: uppercase; letter-spacing: .04em; margin-bottom: var(--sp-4); color: var(--accent); }
-.mi-md :deep(.mi-callout-tip) { border-left-color: var(--c-0a6a0a); }
-.mi-md :deep(.mi-callout-tip .mi-callout-title) { color: var(--c-0a6a0a); }
-.mi-md :deep(.mi-callout-important) { border-left-color: var(--c-6d3aa6); }
-.mi-md :deep(.mi-callout-important .mi-callout-title) { color: var(--c-6d3aa6); }
-.mi-md :deep(.mi-callout-warning) { border-left-color: var(--c-8a5a00); }
-.mi-md :deep(.mi-callout-warning .mi-callout-title) { color: var(--c-8a5a00); }
-.mi-md :deep(.mi-callout-caution) { border-left-color: var(--c-b42318); }
-.mi-md :deep(.mi-callout-caution .mi-callout-title) { color: var(--c-b42318); }
+.mi-md :deep(.mi-callout-title) { font-weight: 600; font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .04em; margin-bottom: var(--sp-4); color: var(--accent); }
+.mi-md :deep(.mi-callout-tip) { border-left-color: var(--ok); }
+.mi-md :deep(.mi-callout-tip .mi-callout-title) { color: var(--ok); }
+.mi-md :deep(.mi-callout-important) { border-left-color: var(--violet); }
+.mi-md :deep(.mi-callout-important .mi-callout-title) { color: var(--violet); }
+.mi-md :deep(.mi-callout-warning) { border-left-color: var(--warn); }
+.mi-md :deep(.mi-callout-warning .mi-callout-title) { color: var(--warn); }
+.mi-md :deep(.mi-callout-caution) { border-left-color: var(--danger); }
+.mi-md :deep(.mi-callout-caution .mi-callout-title) { color: var(--danger); }
 .mi-md :deep(.mi-callout > :last-child) { margin-bottom: 0; }
-.mi-md :deep(.mi-code-block) { margin: 0 0 var(--sp-8); border: 1px solid var(--bd-card); border-radius: 8px; overflow: hidden; }
-.mi-md :deep(.mi-code-head) { display: flex; align-items: center; justify-content: space-between; padding: var(--sp-4) var(--sp-8); background: var(--ov-05); font-size: calc(11px * var(--font-scale, 1)); color: var(--c-8a8f99); }
-.mi-md :deep(.mi-code-copy) { font: inherit; color: inherit; background: none; border: 0; border-radius: 4px; padding: 0 var(--sp-4); cursor: pointer; }
-.mi-md :deep(.mi-code-copy:hover) { background: var(--ov-08); color: var(--c-1f2329); }
+.mi-md :deep(.mi-code-block) { margin: 0 0 var(--sp-8); border: 1px solid var(--bd-card); border-radius: var(--r-lg); overflow: hidden; }
+.mi-md :deep(.mi-code-head) { display: flex; align-items: center; justify-content: space-between; padding: var(--sp-4) var(--sp-8); background: var(--ov-05); font-size: var(--fs-xs); color: var(--text-muted); }
+.mi-md :deep(.mi-code-copy) { font: inherit; color: inherit; background: none; border: 0; border-radius: var(--r-sm); padding: 0 var(--sp-4); cursor: pointer; }
+.mi-md :deep(.mi-code-copy:hover) { background: var(--ov-08); color: var(--text); }
 .mi-md :deep(.mi-code-block pre) { margin: 0; border-radius: 0; }
 .mi-md :deep(.mi-code-block code) { background: none; padding: 0; }
 .mi-md :deep(.mi-mind-link:hover) { text-decoration-style: solid; }
-.mi-md :deep(.mi-table-wrap) { margin: 0 0 var(--sp-8); overflow-x: auto; border: 1px solid var(--bd-card); border-radius: 8px; }
-.mi-md :deep(table) { width: 100%; border-collapse: collapse; font-size: calc(12px * var(--font-scale, 1)); font-variant-numeric: tabular-nums; }
+.mi-md :deep(.mi-table-wrap) { margin: 0 0 var(--sp-8); overflow-x: auto; border: 1px solid var(--bd-card); border-radius: var(--r-lg); }
+.mi-md :deep(table) { width: 100%; border-collapse: collapse; font-size: var(--fs-s); font-variant-numeric: tabular-nums; }
 .mi-md :deep(th), .mi-md :deep(td) { padding: var(--sp-8); vertical-align: top; }
-.mi-md :deep(th) { font-weight: 700; color: var(--c-1f2329); white-space: nowrap; text-align: left; border-bottom: 1px solid var(--bd-card); }
+.mi-md :deep(th) { font-weight: 700; color: var(--text); white-space: nowrap; text-align: left; border-bottom: 1px solid var(--bd-card); }
 .mi-md :deep(tbody tr + tr td) { border-top: 1px solid var(--bd-card); }
 .mi-md :deep(.mi-table-wrap:last-child) { margin-bottom: 0; }
 .mi-chat-assistant .mi-md { white-space: normal; }
 
 /* O botão do modelo usa o padding e o gap padrão do .mi-btn. */
 .mi-chat-ctx { width: 300px; max-width: calc(100vw - 24px); padding: var(--sp-12); gap: var(--sp-8); }
-.mi-chat-ctx-head { display: flex; justify-content: space-between; gap: var(--sp-8); font-size: calc(11.5px * var(--font-scale, 1)); color: var(--c-8a8f99); }
-.mi-chat-ctx-head strong { color: var(--c-1f2329); font-weight: 600; }
-.mi-chat-ctx-total { margin: 0; font-size: calc(12px * var(--font-scale, 1)); font-variant-numeric: tabular-nums; }
-.mi-chat-ctx-total em { color: var(--c-8a8f99); font-style: normal; }
-.mi-chat-ctx-bar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--bg-code); }
+.mi-chat-ctx-head { display: flex; justify-content: space-between; gap: var(--sp-8); font-size: var(--fs-xs); color: var(--text-muted); }
+.mi-chat-ctx-head strong { color: var(--text); font-weight: 600; }
+.mi-chat-ctx-total { margin: 0; font-size: var(--fs-s); font-variant-numeric: tabular-nums; }
+.mi-chat-ctx-total em { color: var(--text-muted); font-style: normal; }
+.mi-chat-ctx-bar { display: flex; height: 8px; border-radius: var(--r-sm); overflow: hidden; background: var(--bg-code); }
 .mi-chat-ctx-bar span { min-width: 1px; }
-.mi-chat-ctx-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-4); font-size: calc(11.5px * var(--font-scale, 1)); font-variant-numeric: tabular-nums; }
+.mi-chat-ctx-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-4); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
 .mi-chat-ctx-list li { display: flex; align-items: center; gap: var(--sp-8); }
-.mi-chat-ctx-list i { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
-.mi-chat-ctx-free { background: var(--bg-code); border: 1px solid var(--c-e1e3e8); box-sizing: border-box; }
+.mi-chat-ctx-list i { width: 8px; height: 8px; border-radius: var(--r-xs); flex-shrink: 0; }
+.mi-chat-ctx-free { background: var(--bg-code); border: 1px solid var(--bd-card); box-sizing: border-box; }
 .mi-chat-ctx-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mi-chat-ctx-note { margin: 0; font-size: calc(10.5px * var(--font-scale, 1)); color: var(--c-8a8f99); }
+.mi-chat-ctx-note { margin: 0; font-size: var(--fs-2xs); color: var(--text-muted); }
 </style>

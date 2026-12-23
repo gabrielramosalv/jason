@@ -57,7 +57,7 @@ describe('renderMarkdown', () => {
   })
   it('transforma links mind:// validos em chips da entidade', () => {
     const html = renderMarkdown('[cycle 4](mind://leader/cycle/4) e [belief](mind://leader/entity/b12)')
-    expect(html).toContain('mi-ent-cycle')
+    expect(html).toContain('mi-cycle-slot')
     expect(html).toContain('data-ent-type="belief"')
   })
   it('destaca AgentSpeak e JSON em blocos de codigo com botao de copiar', () => {
