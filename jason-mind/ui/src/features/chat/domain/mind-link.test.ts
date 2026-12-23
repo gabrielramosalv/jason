@@ -56,4 +56,11 @@ describe('parseMindLink de funcionalidades', () => {
     expect(html).toContain('data-ent-id="m243"')
     expect(html).toContain('data-ent-type="message"')
   })
+
+  it('lê as referências ao código-fonte com uma linha ou um intervalo', () => {
+    expect(parseMindLink('mind://leader/source/leader.asl:55-58')).toEqual({ kind: 'source', agent: 'leader', file: 'leader.asl', from: 55, to: 58 })
+    expect(parseMindLink('mind://leader/source/leader.asl:55')).toEqual({ kind: 'source', agent: 'leader', file: 'leader.asl', from: 55, to: 55 })
+    for (const bad of ['mind://leader/source/leader.asl:0', 'mind://leader/source/leader.asl:9-3', 'mind://leader/source/leader.txt:3', 'mind://leader/source/a/b.asl:3', 'mind://leader/source/leader.asl'])
+      expect(parseMindLink(bad), bad).toBeNull()
+  })
 })

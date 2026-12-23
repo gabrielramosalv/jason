@@ -89,4 +89,43 @@ describe('renderMarkdown', () => {
     expect(whole).toContain('<table>')
     expect(whole.match(/<pre>/g)).toHaveLength(1)
   })
+
+  it('junta o arquivo e as linhas citados num chip só, em qualquer forma', () => {
+    const one = renderMarkdown('The source shows this gate at `leader.asl` lines 55–58, and the logic at lines 63–67.')
+    expect(one).toContain('data-source-file="leader.asl" data-from="55" data-to="58"')
+    expect(one).toContain('>leader.asl:55–58<')
+    expect(one).toContain('data-source-file="leader.asl" data-from="63" data-to="67"')
+    expect(one).not.toContain('lines 55')
+    for (const written of ['see leader.asl:55-58 now', 'see leader.asl (lines 55-58) now', 'see leader.asl, line 55-58 now', 'see `leader.asl:55-58` now', 'see [x](mind://leader/source/leader.asl:55-58) now'])
+      expect(renderMarkdown(written), written).toContain('data-source-file="leader.asl" data-from="55" data-to="58"')
+    expect(renderMarkdown('see `leader.asl:55`')).toContain('data-from="55" data-to="55"')
+  })
+
+  it('não confunde linhas soltas nem arquivos com chips de agente ou texto comum', () => {
+    expect(renderMarkdown('at line 3 of the log')).not.toContain('data-source')
+    const html = renderMarkdown('open leader.asl', ['leader'])
+    expect(html).toContain('data-source-file="leader.asl"')
+    expect(html).not.toContain('mi-agent-slot')
+    expect(renderMarkdown('[x](mind://leader/source/leader.asl:9-3)')).not.toContain('data-source')
+    expect(renderMarkdown('[x](mind://leader/source/../x.asl:3)')).not.toContain('data-source')
+  })
+
+  it('liga o código que existe no fonte e deixa como código simples o que não existe', () => {
+    const lookup = (code: string) => (code === '.count(bid(Gold,_,_),3)' ? { agent: 'leader', file: 'leader.asl', from: 56, to: 56 } : null)
+    const html = renderMarkdown('Check `.count(bid(Gold,_,_),3)` and `.print(zzz)` and `+bid(Gold,D,Ag)`', [], { key: 'a', lookup, plan: () => null })
+    expect(html).toContain('data-source-file="leader.asl" data-from="56" data-to="56" data-agent="leader"')
+    expect(html).toContain('<code class="mi-chip mi-chip-action">.print(zzz)</code>')
+    expect(html).toContain('mi-chip-belief')
+    expect(renderMarkdown('Check `.count(bid(Gold,_,_),3)`')).toContain('mi-chip mi-chip-action')
+  })
+
+  it('troca o rótulo interno de plano por um chip de plano só quando o plano existe, sem virar negrito', () => {
+    const plan = (label: string) => (label === 'p__1' || label === 'p__2' ? 'leader' : null)
+    const html = renderMarkdown('O plano p__1 foi escolhido e `p__2` não; p__9 fica texto.', [], { key: 'p', lookup: () => null, plan })
+    expect(html).toContain('<span class="mi-plan-slot" data-plan="p__1" data-agent="leader">p__1</span>')
+    expect(html).toContain('<span class="mi-plan-slot" data-plan="p__2" data-agent="leader">p__2</span>')
+    expect(html).toContain('p__9 fica texto')
+    expect(html).not.toContain('<strong>')
+    expect(renderMarkdown('plano p__1')).not.toContain('mi-plan-slot')
+  })
 })

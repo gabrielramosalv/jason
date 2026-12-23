@@ -1,4 +1,6 @@
 import { highlightCode } from './code-highlight'
+import { SOURCE_FILE, formatRange, sourceLabel } from './source-ref'
+import type { SourceHint, SourceLookup } from './source-ref'
 import { parseMindLink } from './mind-link'
 import { ICONS } from '@/shared/ui/icons'
 import { VIEW_BY_ID } from './view-catalog'
@@ -39,6 +41,59 @@ function viewCard(href: string, view: string): string {
 /** Os agentes que existem no sistema: só um nome desses vira chip de agente na resposta. */
 let knownAgents = new Set<string>()
 let agentPattern: RegExp | null = null
+let sourceLookup: SourceLookup | null = null
+let planOwner: ((label: string) => string | null) | null = null
+let paragraphSource: SourceHint = { file: null, from: null, to: null }
+
+/** O fonte dos agentes da resposta, para reconhecer trechos de código que existem nele; `key` muda quando o fonte carregado muda. */
+export interface SourceContext {
+  key: string
+  lookup: SourceLookup
+  plan: (label: string) => string | null
+}
+
+const LINES_TAIL = '[ \\t]*(?:\\(|,[ \\t]*)?\\b(?:lines?|ll?\\.)[ \\t]+(\\d{1,6})(?:[ \\t]*[-–—][ \\t]*(\\d{1,6}))?\\)?'
+const CODE_REF = new RegExp(`\\u0000(\\d+)\\u0000(?::(\\d{1,6})(?:[-–](\\d{1,6}))?|${LINES_TAIL})?`, 'g')
+const BARE_REF = new RegExp(`(?<![\\w./\\u0000\\u0001-])([A-Za-z0-9_-][A-Za-z0-9_.-]{0,62}\\.asl)(?![\\w-])(?::(\\d{1,6})(?:[-–](\\d{1,6}))?|${LINES_TAIL})?`, 'g')
+const BARE_LINES = /(?<![\w.])\b(?:lines?|ll?\.)[ \t]+(\d{1,6})(?:[ \t]*[-–—][ \t]*(\d{1,6}))?(?![\w])/gi
+
+/** O chip único das citações do código-fonte: neutro, com o arquivo e as linhas, e o agente quando a resposta o disse. */
+function sourceChip(label: string, file: string | null, from: number | null, to: number | null, agent: string | null): string {
+  const where = file ? (from == null ? file : `${file}:${formatRange(from, to ?? from)}`) : from == null ? '' : `line ${formatRange(from, to ?? from)}`
+  const attrs = `${file ? ` data-source-file="${file}"` : ''}${from == null ? '' : ` data-from="${from}" data-to="${to ?? from}"`}${agent ? ` data-agent="${agent}"` : ''}`
+  return `<span class="mi-src-slot" data-source="1"${attrs} data-title="Open ${where || 'the source code'} in the Source code">${label}</span>`
+}
+
+/** O plano citado pelo rótulo interno (`p__1`): a interface o mostra pelo chip de plano do agente que o tem. */
+function planSlot(label: string, agent: string): string {
+  return `<span class="mi-plan-slot" data-plan="${label}" data-agent="${agent}">${label}</span>`
+}
+
+const PLAN_LABEL = /^p__\d{1,6}$/
+
+
+/** Guarda o arquivo e as linhas citados como contexto do restante do parágrafo e devolve o chip. */
+function cite(links: string[], file: string | null, a: string | undefined, b: string | undefined, agent: string | null = null): string {
+  const first = a === undefined ? null : Number(a)
+  const second = b === undefined ? first : Number(b)
+  const valid = first !== null && first >= 1 && second !== null
+  const from = valid ? Math.min(first, second) : null
+  const to = valid ? Math.max(first, second) : null
+  paragraphSource = { file: file ?? paragraphSource.file, from, to }
+  return `\u0001${links.push(sourceChip(sourceLabel(file ?? paragraphSource.file, from, to), file ?? paragraphSource.file, from, to, agent)) - 1}\u0001`
+}
+
+function planSpan(code: string): string | null {
+  const owner = PLAN_LABEL.test(code) ? planOwner?.(code) ?? null : null
+  return owner ? planSlot(code, owner) : null
+}
+
+/** O trecho de código que existe no fonte de um agente da resposta; gatilhos, objetivos e crenças ficam com a cor do conceito. */
+function sourceSnippet(code: string): string | null {
+  if (!sourceLookup || /^[+-]?[!?]/.test(code) || /^[+-][a-z]\w*(\(|$)/.test(code)) return null
+  const hit = sourceLookup(code.replace(/&quot;/g, '"').replace(/&gt;/g, '>').replace(/&lt;/g, '<').replace(/&amp;/g, '&'), paragraphSource)
+  return hit ? sourceChip(code, hit.file, hit.from, hit.to, hit.agent) : null
+}
 
 function agentSlot(name: string): string {
   return `<span class="mi-agent-slot" data-agent-name="${name}">${name}</span>`
@@ -71,8 +126,20 @@ function inline(raw: string): string {
     const target = parseMindLink(u)
     if (!target) return t
     if (target.kind === 'view') return `\u0001${links.push(viewCard(u, target.view)) - 1}\u0001`
+    if (target.kind === 'source') return `\u0001${links.push(sourceChip(sourceLabel(target.file, target.from, target.to), target.file, target.from, target.to, target.agent)) - 1}\u0001`
     if (target.kind === 'entity') return `\u0001${links.push(entitySlot(target.agent, target.id, target.type, t)) - 1}\u0001`
     return `\u0001${links.push(`<span class="mi-cycle-slot" data-mind="${u}" data-ent-agent="${target.agent}" data-cycle="${target.cycle}">${t}</span>`) - 1}\u0001`
+  })
+  s = s.replace(CODE_REF, (whole, index: string, a: string | undefined, b: string | undefined, c: string | undefined, d: string | undefined) => {
+    const file = /^([A-Za-z0-9_.-]{1,64}\.asl)(?::(\d{1,6})(?:[-–](\d{1,6}))?)?$/.exec(codes[Number(index)]!)
+    if (!file || !SOURCE_FILE.test(file[1]!)) return whole
+    return cite(links, file[1]!, a ?? c ?? file[2], b ?? d ?? file[3])
+  })
+  s = s.replace(BARE_REF, (_, file: string, a: string | undefined, b: string | undefined, c: string | undefined, d: string | undefined) => cite(links, file, a ?? c, b ?? d))
+  s = s.replace(BARE_LINES, (whole, a: string, b: string | undefined) => (paragraphSource.file ? cite(links, null, a, b) : whole))
+  s = s.replace(/(?<![\w\u0000\u0001])p__\d{1,6}(?!\w)/g, (label) => {
+    const owner = planOwner?.(label) ?? null
+    return owner ? `\u0001${links.push(planSlot(label, owner)) - 1}\u0001` : label
   })
   s = s.replace(/\*\*([^*\n]+?)\*\*|__([^_\n]+?)__/g, (_, a: string, b: string) => `<strong>${a ?? b}</strong>`)
   s = s.replace(/(^|[^*\w])\*([^*\s][^*\n]*?)\*(?!\*)/g, (_, p: string, t: string) => `${p}<em>${t}</em>`)
@@ -80,7 +147,7 @@ function inline(raw: string): string {
   s = s.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, t: string, u: string) => `\u0001${links.push(`<a href="${u}" target="_blank" rel="noopener noreferrer">${t}</a>`) - 1}\u0001`)
   if (agentPattern) s = s.replace(agentPattern, (name: string) => `\u0001${links.push(agentSlot(name)) - 1}\u0001`)
   s = s.replace(/\u0001(\d+)\u0001/g, (_, i: string) => links[Number(i)]!)
-  return s.replace(/\u0000(\d+)\u0000/g, (_, i: string) => (knownAgents.has(codes[Number(i)]!) ? agentSlot(codes[Number(i)]!) : codeSpan(codes[Number(i)]!)))
+  return s.replace(/\u0000(\d+)\u0000/g, (_, i: string) => (knownAgents.has(codes[Number(i)]!) ? agentSlot(codes[Number(i)]!) : (planSpan(codes[Number(i)]!) ?? sourceSnippet(codes[Number(i)]!) ?? codeSpan(codes[Number(i)]!))))
 }
 
 /** O código em linha que é um gatilho, objetivo ou ação do AgentSpeak vira um chip com a cor da entidade. */
@@ -128,11 +195,13 @@ function chunks(text: string): string[] {
 }
 
 /** Renderiza por trecho e guarda o HTML de cada um: no stream só o último trecho, o que ainda cresce, é reprocessado. */
-export function renderMarkdown(text: string, agents: string[] = []): string {
+export function renderMarkdown(text: string, agents: string[] = [], sources: SourceContext | null = null): string {
   const names = agents.filter((n) => /^[A-Za-z][A-Za-z0-9_.-]{0,63}$/.test(n))
   knownAgents = new Set(names)
   agentPattern = names.length ? new RegExp(`(?<![\\w.-])(?:${[...names].sort((a, b) => b.length - a.length).map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![\\w-])`, 'g') : null
-  const scope = `${names.join(',')}\u0002`
+  sourceLookup = sources?.lookup ?? null
+  planOwner = sources?.plan ?? null
+  const scope = `${names.join(',')}\u0002${sources?.key ?? ''}\u0002`
   return chunks(text).map((chunk) => {
     const key = scope + chunk
     const hit = rendered.get(key)
@@ -145,6 +214,7 @@ export function renderMarkdown(text: string, agents: string[] = []): string {
 }
 
 function renderUncached(text: string): string {
+  paragraphSource = { file: null, from: null, to: null }
   const out: string[] = []
   /** As listas abertas, da mais externa para a mais interna; o `<li>` de cada uma continua aberto até o próximo item ou o fim. */
   const stack: { kind: 'ul' | 'ol'; indent: number }[] = []
