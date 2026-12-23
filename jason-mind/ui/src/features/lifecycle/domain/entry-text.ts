@@ -103,6 +103,15 @@ function byCode(code: string, e: LifecycleEntry): string | null {
   }
 }
 
+/** O resultado chega como `SUCCESS`, `FAILURE` ou `FAILURE <motivo>`. */
+function resultText(value: string): string {
+  if (!value) return t('lc.noResult')
+  if (value === 'SUCCESS') return t('lc.actionSucceeded')
+  if (value === 'FAILURE') return t('lc.actionFailed')
+  if (value.startsWith('FAILURE ')) return t('lc.actionFailedWith', { reason: value.slice('FAILURE '.length) })
+  return t('lc.result', { value })
+}
+
 /** Mudança de uma linha do tempo sem código: o texto depende de qual linha mudou e do valor novo. */
 function byTimeline(e: LifecycleEntry): string {
   const value = e.value ?? ''
@@ -135,15 +144,16 @@ function byTimeline(e: LifecycleEntry): string {
       return Number.isInteger(n) ? t('lc.deedOf', { n: n + 1 }) : t('lc.executingThePlan')
     }
     case 'annotations':
-      return t('lc.annotations', { value: value || t('lc.empty') })
+      return value ? t('lc.annotations', { value }) : t('lc.noAnnotations')
     case 'sources':
-      return t('lc.sources', { value: value || t('lc.empty') })
+      return value ? t('lc.sources', { value }) : t('lc.noSources')
     case 'result':
-      return t('lc.result', { value: value || t('lc.none') })
+      return resultText(value)
     case 'stack':
       return t('lc.pushedAnIntendedMeans')
     default:
-      return e.timeline ? t('lc.timelineNow', { name: words(e.timeline), value: value || t('lc.empty') }) : t('lc.changed')
+      if (!e.timeline) return t('lc.changed')
+      return value ? t('lc.timelineNow', { name: words(e.timeline), value }) : t('lc.timelineEmpty', { name: words(e.timeline) })
   }
 }
 

@@ -30,8 +30,8 @@ describe('describeEntry', () => {
     expect(describeEntry(entry('CHANGE', { timeline: 'suspended', value: 'false' }), 'intention')).toBe('Resumed')
     expect(describeEntry(entry('CHANGE', { timeline: 'currentDeed', value: '4' }), 'intendedMeans')).toBe('Executing deed 5 of the plan')
     expect(describeEntry(entry('CHANGE', { timeline: 'state', value: 'NO_APPLICABLE' }), 'event')).toBe('No applicable plan was found')
-    expect(describeEntry(entry('CHANGE', { timeline: 'annotations', value: '[source(self)]' }), 'belief')).toBe('Annotations are now [source(self)]')
-    expect(describeEntry(entry('CHANGE', { timeline: 'unknown', value: 'SOME_VALUE' }), 'belief')).toBe('unknown is now SOME_VALUE')
+    expect(describeEntry(entry('CHANGE', { timeline: 'annotations', value: '[source(self)]' }), 'belief')).toBe('The annotations changed to [source(self)]')
+    expect(describeEntry(entry('CHANGE', { timeline: 'unknown', value: 'SOME_VALUE' }), 'belief')).toBe('The field unknown changed to SOME_VALUE')
   })
 
   it('escreve os efeitos pelo tipo da entidade afetada, no lugar do "Generated" seco', () => {
