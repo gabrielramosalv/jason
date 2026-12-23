@@ -76,8 +76,8 @@ function byPeer(list: MasMessage[], key: 'sender' | 'receiver'): [string, MasMes
 const groupKey = (section: string, peer: string) => `msg-${section}:${peer}`
 const isOut = (m: MasMessage) => m.sender === me.value
 const mode = computed(() => (isMas.value ? 'time' : filters.messages.mode))
-/** No MAS não há um agente de referência: a bolha ocupa a largura toda, arredondada dos quatro lados. */
-const bubble = (m: MasMessage) => (isMas.value ? { alignSelf: 'stretch', maxWidth: '100%', background: 'var(--msg-in-bg)', borderColor: 'var(--msg-in-bd)', borderRadius: 'var(--r-lg)' } : { alignSelf: isOut(m) ? 'flex-end' : 'flex-start', background: isOut(m) ? 'var(--msg-out-bg)' : 'var(--msg-in-bg)', borderColor: isOut(m) ? 'var(--msg-out-bd)' : 'var(--msg-in-bd)', borderRadius: isOut(m) ? 'var(--r-lg) var(--r-lg) 3px var(--r-lg)' : 'var(--r-lg) var(--r-lg) var(--r-lg) 3px' })
+/** No MAS não há um agente de referência: a bolha é a clara, ocupa a largura toda e é arredondada dos quatro lados. */
+const bubble = (m: MasMessage) => (isMas.value ? { alignSelf: 'stretch', maxWidth: '100%', background: 'var(--msg-out-bg)', borderColor: 'var(--msg-out-bd)', borderRadius: 'var(--r-lg)' } : { alignSelf: isOut(m) ? 'flex-end' : 'flex-start', background: isOut(m) ? 'var(--msg-out-bg)' : 'var(--msg-in-bg)', borderColor: isOut(m) ? 'var(--msg-out-bd)' : 'var(--msg-in-bd)', borderRadius: isOut(m) ? 'var(--r-lg) var(--r-lg) 3px var(--r-lg)' : 'var(--r-lg) var(--r-lg) var(--r-lg) 3px' })
 
 const chipColors = (m: MasMessage) => performativeColors(m.performative)
 
