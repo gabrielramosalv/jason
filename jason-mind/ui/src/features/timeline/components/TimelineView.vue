@@ -162,7 +162,7 @@ const lockBtn = (on: boolean) => ({ flexShrink: 0, position: 'relative' as const
       <div :style="{ position: 'relative', display: 'flex', alignItems: 'flex-start', padding: '0 var(--sp-12)', ...stripStyle }">
         <div class="mi-tlline" :style="{ left: `calc(var(--sp-12) + ${cell / 2}px)`, width: `${Math.max(0, cells.length - 1) * cell}px` }" />
         <TransitionGroup tag="div" name="mi-tlc" style="position: relative; display: flex; align-items: flex-start" @before-leave="pinLeaving">
-          <button v-for="c in cells" :key="c" type="button" class="mi-tlcell" :style="{ width: `${cell}px`, '--tl-delay': delayOf(c) }" :title="`Cycle ${c}`" :aria-label="`Select cycle ${c}`" :aria-pressed="c === current" @click="session.goToCycle(c)">
+          <button v-for="c in cells" :key="c" type="button" class="mi-tlcell" :style="{ width: `${cell}px`, '--tl-delay': delayOf(c) }" :title="$t('timeline.cycle', { cycle: c })" :aria-label="$t('timeline.selectCycle', { cycle: c })" :aria-pressed="c === current" @click="session.goToCycle(c)">
           <span class="mi-tlicons"><span v-for="p in PH" :key="p.key" :style="{ color: 'var(--tl-icon)', opacity: (phases.get(c) as Record<string, boolean> | undefined)?.[p.key] ? 1 : 0.3 }"><Icon :name="p.icon" /></span></span>
           <span class="mi-tldot" :style="{ borderColor: c === current ? 'var(--blue)' : 'transparent' }"><span :style="{ background: isHit(c) ? 'var(--hit)' : c === current ? 'var(--blue)' : 'var(--tl-on)' }" /></span>
           <span class="mi-tlnum">{{ c }}</span>
@@ -171,16 +171,16 @@ const lockBtn = (on: boolean) => ({ flexShrink: 0, position: 'relative' as const
       </div>
     </div>
     <div style="position: absolute; z-index: var(--z-raised); bottom: 12px; right: 12px; display: flex; align-items: flex-end; gap: var(--sp-4)">
-      <div v-if="offscreen" class="mi-zoombox" role="group" aria-label="Current cycle" style="opacity: 1">
-        <IconButton icon="go-current" label="Go to current cycle" muted @click="follow()" />
+      <div v-if="offscreen" class="mi-zoombox" role="group" :aria-label="$t('timeline.currentCycle')" style="opacity: 1">
+        <IconButton icon="go-current" :label="$t('timeline.goCurrent')" muted @click="follow()" />
       </div>
-      <div class="mi-zoombox" role="group" aria-label="Axes" style="opacity: 1">
-        <IconButton v-if="focus.focusMoved.value" icon="reset-focus" label="Reset focus" muted style="flex-shrink: 0" @click="focus.resetFocus()" />
-        <button type="button" class="mi-zbtn" :title="focus.lockX.value ? 'Unlock the horizontal axis' : 'Lock the horizontal axis'" :aria-label="focus.lockX.value ? 'Unlock the horizontal axis' : 'Lock the horizontal axis'" :aria-pressed="focus.lockX.value" :style="lockBtn(focus.lockX.value)" @click="focus.lockX.value = !focus.lockX.value">
+      <div class="mi-zoombox" role="group" :aria-label="$t('timeline.axes')" style="opacity: 1">
+        <IconButton v-if="focus.focusMoved.value" icon="reset-focus" :label="$t('timeline.resetFocus')" muted style="flex-shrink: 0" @click="focus.resetFocus()" />
+        <button type="button" class="mi-zbtn" :title="focus.lockX.value ? $t('timeline.unlockX') : $t('timeline.lockX')" :aria-label="focus.lockX.value ? $t('timeline.unlockX') : $t('timeline.lockX')" :aria-pressed="focus.lockX.value" :style="lockBtn(focus.lockX.value)" @click="focus.lockX.value = !focus.lockX.value">
           <Icon name="fit" />
           <span v-if="focus.lockX.value" class="mi-lockbadge"><Icon name="lock-badge" /></span>
         </button>
-        <button type="button" class="mi-zbtn" :title="focus.lockY.value ? 'Unlock the vertical axis' : 'Lock the vertical axis'" :aria-label="focus.lockY.value ? 'Unlock the vertical axis' : 'Lock the vertical axis'" :aria-pressed="focus.lockY.value" :style="lockBtn(focus.lockY.value)" @click="focus.lockY.value = !focus.lockY.value">
+        <button type="button" class="mi-zbtn" :title="focus.lockY.value ? $t('timeline.unlockY') : $t('timeline.lockY')" :aria-label="focus.lockY.value ? $t('timeline.unlockY') : $t('timeline.lockY')" :aria-pressed="focus.lockY.value" :style="lockBtn(focus.lockY.value)" @click="focus.lockY.value = !focus.lockY.value">
           <Icon name="lock-y" />
           <span v-if="focus.lockY.value" class="mi-lockbadge"><Icon name="lock-badge" /></span>
         </button>

@@ -7,6 +7,6 @@ const inspector = useInspectorStore()
 </script>
 
 <template>
-  <IconButton v-if="inspector.sourceMode === 'intendedMeans'" icon="chip-intention" label="By intention" @click="inspector.sourceMode = 'intention'" />
-  <IconButton v-else icon="chip-intended-means" label="By intended means" @click="inspector.sourceMode = 'intendedMeans'" />
+  <IconButton v-if="inspector.sourceMode === 'intendedMeans'" icon="chip-intention" :label="$t('inspector.byIntention')" @click="inspector.sourceMode = 'intention'" />
+  <IconButton v-else icon="chip-intended-means" :label="$t('inspector.byMeans')" @click="inspector.sourceMode = 'intendedMeans'" />
 </template>

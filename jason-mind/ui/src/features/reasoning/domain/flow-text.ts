@@ -1,3 +1,5 @@
+import { t } from '@/shared/i18n'
+import type { MessageKey } from '@/shared/i18n'
 import { deedConcept } from '@/shared/domain/deeds'
 import { describeEntry } from '@/features/lifecycle/domain/entry-text'
 import type { LifecycleEntry } from '@/features/lifecycle/types/lifecycle.types'
@@ -21,11 +23,11 @@ export interface FlowText {
 }
 
 /** A escolha de cada tipo de entidade, com as palavras que o Life cycle usa para ela. */
-const CHOSEN: Record<string, string> = {
-  message: 'Read and processed',
-  event: 'Selected to be handled',
-  intention: 'Selected to run in this cycle',
-  plan: 'Chosen for the event',
+const CHOSEN: Record<string, MessageKey> = {
+  message: 'reasoning.chosen.message',
+  event: 'reasoning.chosen.event',
+  intention: 'reasoning.chosen.intention',
+  plan: 'reasoning.chosen.plan',
 }
 
 /** Os códigos do servidor que o Life cycle conhece, deduzidos do tipo da entidade e do passo (o Reasoning não traz o código). */
@@ -78,7 +80,7 @@ export function flowText(edge: GraphEdge | undefined, node: GraphNode | undefine
   const type = at.entity.type
   const change = at.step.changed.find((c) => c.id === at.entity.id)
 
-  if (edge.role === 'chosen') return { text: CHOSEN[type] ?? 'Selected', rows: rowOf(target, null) }
+  if (edge.role === 'chosen') return { text: t(CHOSEN[type] ?? 'reasoning.chosen.default'), rows: rowOf(target, null) }
 
   if (source?.kind === 'step') {
     const key = `${type}@${at.step.step}`
@@ -86,7 +88,7 @@ export function flowText(edge: GraphEdge | undefined, node: GraphNode | undefine
     if (at.kind === 'END') return { text: describeEntry(entry(at.step, { kind: 'END', code: END_CODE[key] ?? null }), type), rows: rowOf(target, null) }
     const text = describeEntry(entry(at.step, { kind: 'CHANGE', timeline: change?.timeline ?? null, value: change?.value ?? null, deed: change?.deed ?? null }), type)
     // o intended means que executa um deed: "Executed", o chip do deed e quem o executou
-    if (change?.deed) return { text, rows: [{ verb: 'executed', type: deedConcept(change.deed.type), id: null, label: change.deed.content, badge: null }, ...rowOf(target, 'by')] }
+    if (change?.deed) return { text, rows: [{ verb: t('reasoning.verb.executed'), type: deedConcept(change.deed.type), id: null, label: change.deed.content, badge: null }, ...rowOf(target, t('reasoning.verb.by'))] }
     return { text, rows: rowOf(target, null) }
   }
 
@@ -100,6 +102,6 @@ export function flowText(edge: GraphEdge | undefined, node: GraphNode | undefine
     value: kind === 'MODIFIES' ? (change?.value ?? null) : null,
     entity: { type, id: at.entity.id, label: at.entity.label },
   })
-  const verb = kind === 'GENERATES' ? 'generated' : kind === 'REMOVES' ? 'removed' : 'modified'
-  return { text: describeEntry(effect, actorType), rows: [...rowOf(target, verb), ...rowOf(source, 'by')] }
+  const verb = kind === 'GENERATES' ? t('reasoning.verb.generated') : kind === 'REMOVES' ? t('reasoning.verb.removed') : t('reasoning.verb.modified')
+  return { text: describeEntry(effect, actorType), rows: [...rowOf(target, verb), ...rowOf(source, t('reasoning.verb.by'))] }
 }

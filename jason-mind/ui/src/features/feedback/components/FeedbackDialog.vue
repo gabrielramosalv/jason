@@ -7,7 +7,7 @@ import { useSessionStore } from '@/stores/session.store'
 import { useUiStore } from '@/stores/ui.store'
 import FeaturePreview from './FeaturePreview.vue'
 import { useFeedback } from '../composables/useFeedback'
-import { FEATURES, SCALE, SUS, TEXT, UX_LITE } from '../domain/questions'
+import { FEATURES, SCALE, SUS_COUNT, TEXT, UX_LITE, susText } from '../domain/questions'
 
 const SCALE_OPTIONS = SCALE.map((n) => ({ value: n, label: String(n) }))
 
@@ -45,17 +45,17 @@ watch(
 
       <template v-else-if="feature && answer">
         <span class="mi-fbhint">{{ TEXT.feature }} {{ state.step }} {{ TEXT.of }} {{ FEATURES.length }}</span>
-        <strong class="mi-fbtitle">{{ feature.label }}</strong>
+        <strong class="mi-fbtitle">{{ feature.title }}</strong>
         <div class="mi-fbcols">
           <figure class="mi-fbfig">
-            <FeaturePreview :feature="feature.key" :label="feature.label" />
+            <FeaturePreview :feature="feature.key" :label="feature.title" />
             <figcaption class="mi-fbhint">{{ feature.about }}</figcaption>
           </figure>
           <div class="mi-fbform">
         <fieldset v-for="q in UX_LITE" :key="q.key" class="mi-fbq">
           <legend>{{ q.text }}</legend>
           <Segmented v-model="answer[q.key]" :label="q.text" fill :options="SCALE_OPTIONS" />
-          <div class="mi-fbends"><span>Discordo totalmente</span><span>Concordo totalmente</span></div>
+          <div class="mi-fbends"><span>{{ TEXT.disagree }}</span><span>{{ TEXT.agree }}</span></div>
         </fieldset>
         <label class="mi-fbfield">
           <span>{{ TEXT.comment }}</span>
@@ -66,17 +66,17 @@ watch(
       </template>
 
       <template v-else-if="susIndex !== null">
-        <span class="mi-fbhint">{{ TEXT.whole }} · {{ susIndex + 1 }} {{ TEXT.of }} {{ SUS.length }}</span>
+        <span class="mi-fbhint">{{ TEXT.whole }} · {{ susIndex + 1 }} {{ TEXT.of }} {{ SUS_COUNT }}</span>
         <fieldset :key="susIndex" class="mi-fbq">
-          <legend class="mi-fbtitle">{{ SUS[susIndex] }}</legend>
-          <Segmented v-model="state.sus[susIndex]" :label="SUS[susIndex] ?? ''" fill :options="SCALE_OPTIONS" />
-          <div class="mi-fbends"><span>Discordo totalmente</span><span>Concordo totalmente</span></div>
+          <legend class="mi-fbtitle">{{ susText(susIndex) }}</legend>
+          <Segmented v-model="state.sus[susIndex]" :label="susText(susIndex)" fill :options="SCALE_OPTIONS" />
+          <div class="mi-fbends"><span>{{ TEXT.disagree }}</span><span>{{ TEXT.agree }}</span></div>
         </fieldset>
       </template>
 
       <template v-else>
         <strong class="mi-fbtitle" role="status">{{ state.sending === 'sent' ? TEXT.thanks : TEXT.review }}</strong>
-        <p>{{ TEXT.rated }}: {{ rated }} {{ TEXT.of }} {{ FEATURES.length }}<br />{{ TEXT.answered }}: {{ answered }} {{ TEXT.of }} {{ SUS.length }}</p>
+        <p>{{ TEXT.rated }}: {{ rated }} {{ TEXT.of }} {{ FEATURES.length }}<br />{{ TEXT.answered }}: {{ answered }} {{ TEXT.of }} {{ SUS_COUNT }}</p>
         <Notice v-if="state.sending === 'failed'" role="alert">{{ TEXT.failed }}</Notice>
         <p v-else-if="!rated && !answered" class="mi-muted">{{ TEXT.empty }}</p>
         <p v-else-if="state.sending !== 'sent'">{{ TEXT.consent }}</p>

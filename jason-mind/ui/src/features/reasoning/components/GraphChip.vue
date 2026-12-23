@@ -37,8 +37,8 @@ const kind = computed(() => (chip.value?.entityType === 'intendedMeans' ? 'inten
       <span v-if="chip.badge" class="mi-pill" :style="{ background: 'var(--ov-08)', color: chip.idle ? 'var(--text-muted)' : CONCEPT_COLORS[kind].fg, marginLeft: 'auto', flexShrink: 0 }">#{{ chip.badge }}</span>
     </button>
     <div v-if="badges.length || rejected" class="mi-gbadges">
-      <ChangeBadge v-if="rejected" icon="verdict-no" label="Not chosen" />
-      <ChangeBadge v-for="b in badges" :key="b.badge.icon" :icon="b.badge.icon" :label="`${b.badge.label}: open in Life cycle`" interactive tabindex="0" :class="b.flow && `mi-gflow-${b.flow}`" @click.stop="b.open()" @keydown.enter.stop="b.open()" />
+      <ChangeBadge v-if="rejected" icon="verdict-no" :label="$t('reasoning.notChosen')" />
+      <ChangeBadge v-for="b in badges" :key="b.badge.icon" :icon="b.badge.icon" :label="$t('reasoning.openLifecycle', { label: b.badge.label })" interactive tabindex="0" :class="b.flow && `mi-gflow-${b.flow}`" @click.stop="b.open()" @keydown.enter.stop="b.open()" />
     </div>
     <Handle id="b" type="source" :position="Position.Bottom" class="mi-ghandle mi-ghandle-trunk" />
     <Handle id="r" type="source" :position="Position.Right" class="mi-ghandle" />

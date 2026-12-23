@@ -65,7 +65,7 @@ const open = () => (props.data?.open as (() => void) | undefined)?.()
   <EdgeLabelRenderer v-if="badge">
     <ChangeBadge
       :icon="badge.icon"
-      :label="`${badge.label}: open in Life cycle`"
+      :label="$t('reasoning.openLifecycle', { label: badge.label })"
       interactive
       class="nodrag nopan"
       :class="flow && `mi-gflow-${flow}`"

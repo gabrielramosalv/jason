@@ -1,4 +1,5 @@
 import { API_CONTEXT } from '@/config/api-context'
+import { t } from '@/shared/i18n'
 import type { ApiErrorPayload, ApiResponse, QueryParams } from './types'
 
 export class ApiClientError extends Error {
@@ -55,7 +56,7 @@ class HttpClient {
       })
     } catch (cause) {
       if (cause instanceof DOMException && cause.name === 'AbortError') throw cause
-      throw new ApiClientError(0, 'Sem conexão com o Mind API.')
+      throw new ApiClientError(0, t('errors.noConnection'))
     }
 
     const etag = response.headers.get('ETag')
@@ -65,7 +66,7 @@ class HttpClient {
     const parsed = text ? safeParse(text) : null
     if (!response.ok) {
       const payload = (parsed ?? undefined) as ApiErrorPayload | undefined
-      throw new ApiClientError(response.status, payload?.error ?? payload?.message ?? `Erro ${response.status}`, payload)
+      throw new ApiClientError(response.status, payload?.error ?? payload?.message ?? t('errors.status', { status: response.status }), payload)
     }
     return { data: parsed as T, status: response.status, etag, notModified: false }
   }

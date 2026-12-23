@@ -82,7 +82,7 @@ const tabsOf = (leaf: { k: PanelKey; t?: PanelKey[] }) => leaf.t ?? [leaf.k]
       :class="h.o === 'h' ? 'mi-split-h' : 'mi-split-v'"
       role="separator"
       :aria-orientation="h.o === 'h' ? 'vertical' : 'horizontal'"
-      :aria-label="h.o === 'h' ? 'Resize width' : 'Resize height'"
+      :aria-label="h.o === 'h' ? $t('panel.resizeWidth') : $t('panel.resizeHeight')"
       :data-path="h.path.join('.')"
       :data-index="h.index"
       :style="handleStyle(h)"

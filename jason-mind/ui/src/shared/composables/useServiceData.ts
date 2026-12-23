@@ -1,3 +1,4 @@
+import { t } from '@/shared/i18n'
 import { onMounted, shallowRef } from 'vue'
 import type { ShallowRef } from 'vue'
 
@@ -19,7 +20,7 @@ export function useServiceData<T>(loader: () => Promise<T>, immediate = true): S
     try {
       data.value = await loader()
     } catch (cause) {
-      error.value = cause instanceof Error ? cause : new Error('Não foi possível carregar os dados.')
+      error.value = cause instanceof Error ? cause : new Error(t('errors.loadData'))
     } finally {
       isLoading.value = false
     }

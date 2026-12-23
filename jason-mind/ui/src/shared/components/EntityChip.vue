@@ -48,7 +48,7 @@ const annotated = computed(() => /\[[^\]]*\]$/.test(text.value))
 </script>
 
 <template>
-  <button type="button" class="mi-belief" :title="clickable ? 'Life cycle of this ' + kind : label" :style="!clickable && { cursor: 'default' }" @click="open">
+  <button type="button" class="mi-belief" :title="clickable ? $t('inspector.lifecycleOf', { kind }) : label" :style="!clickable && { cursor: 'default' }" @click="open">
     <span
       class="mi-bchip"
       :style="{ background: colors.bg, color: colors.fg, ...(annotated ? { maxWidth: '100%' } : {}), ...(icon || idBadge != null || prefix || suffix ? { display: 'inline-flex', alignItems: 'center', gap: 'var(--sp-4)' } : {}), boxShadow: selected ? '0 0 0 2px var(--blue)' : undefined }"
@@ -59,6 +59,6 @@ const annotated = computed(() => /\[[^\]]*\]$/.test(text.value))
       <span v-if="suffix" style="opacity: var(--op-dim); white-space: nowrap">{{ suffix }}</span>
       <span v-if="idBadge != null" style="opacity: var(--op-soft); white-space: nowrap; flex-shrink: 0">#{{ idBadge }}</span>
     </span>
-    <span v-if="change" class="mi-cbadge"><ChangeBadge :icon="change === 'new' ? 'badge-new' : 'badge-removed'" :label="change" /></span>
+    <span v-if="change" class="mi-cbadge"><ChangeBadge :icon="change === 'new' ? 'badge-new' : 'badge-removed'" :label="change === 'new' ? $t('shared.new') : $t('shared.removed')" /></span>
   </button>
 </template>

@@ -28,6 +28,6 @@ onBeforeUnmount(() => window.clearTimeout(timer))
 <template>
   <div v-if="lost" class="mi-conn" role="alert">
     <Spinner :size="14" />
-    <span><strong>Connection lost.</strong> The Mind API is not responding; it may have stopped or the MAS has ended. Trying again…</span>
+    <span><strong>{{ $t('shared.connectionLost') }}</strong>{{ $t('shared.connectionBody') }}</span>
   </div>
 </template>

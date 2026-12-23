@@ -108,10 +108,10 @@ watch(
 
 <template>
   <div ref="root" class="mi-gzoom">
-    <div class="mi-zoombox" role="group" aria-label="Zoom" style="opacity: 1">
-      <IconButton icon="fit" label="Fit to view" muted @click="fitByUser()" />
-      <IconButton icon="minimize" label="Zoom out" muted @click="zoomOut({ duration: 250 })" />
-      <IconButton icon="zoom-in" label="Zoom in" muted @click="zoomIn({ duration: 250 })" />
+    <div class="mi-zoombox" role="group" :aria-label="$t('reasoning.zoom')" style="opacity: 1">
+      <IconButton icon="fit" :label="$t('reasoning.fit')" muted @click="fitByUser()" />
+      <IconButton icon="minimize" :label="$t('reasoning.zoomOut')" muted @click="zoomOut({ duration: 250 })" />
+      <IconButton icon="zoom-in" :label="$t('reasoning.zoomIn')" muted @click="zoomIn({ duration: 250 })" />
     </div>
     <slot />
   </div>

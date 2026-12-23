@@ -14,7 +14,7 @@ const emit = defineEmits<{ close: [] }>()
 <template>
   <Teleport to=".mi-root">
     <div style="position: fixed; inset: 0; z-index: calc(var(--z-dialog) - 1)" @click="emit('close')" />
-    <div role="dialog" aria-label="Explanation" class="mi-dialog" :data-theme-root="true" :style="{ position: 'fixed', zIndex: 'var(--z-dialog)', left: `${anchor.left}px`, bottom: `${anchor.bottom}px`, width: '360px', maxHeight: `${anchor.maxHeight}px` }">
+    <div role="dialog" :aria-label="$t('reasoning.explanation')" class="mi-dialog" :data-theme-root="true" :style="{ position: 'fixed', zIndex: 'var(--z-dialog)', left: `${anchor.left}px`, bottom: `${anchor.bottom}px`, width: '360px', maxHeight: `${anchor.maxHeight}px` }">
       <DialogHeader :title="step.title" @close="emit('close')" />
       <div style="flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0 var(--sp-12) var(--sp-12)">
         <ExplainCard :chip="chip" :step="step" :plans="plans" />

@@ -1,69 +1,58 @@
+import { t, type MessageKey } from '@/shared/i18n'
+
 /** O roteiro de feedback: código, UX-Lite por funcionalidade, SUS e fim. */
 export const FEATURES = [
-  { key: 'general', label: 'Geral (o Mind Inspector como um todo)', about: 'O Mind Inspector inteiro: navegação, visual e desempenho.' },
-  { key: 'all-agents', label: 'Visão de todos os agentes (Agents view)', about: 'Os agentes juntos, o que cada um persegue e as mensagens entre eles.' },
-  { key: 'cycle', label: 'Visão do ciclo (Agent view)', about: 'Um agente por vez, ciclo a ciclo.' },
-  { key: 'timeline', label: 'Timeline', about: 'Cada crença, intenção e evento ao longo dos ciclos.' },
-  { key: 'bei', label: 'Crenças, intenções e eventos', about: 'Os painéis Beliefs, Intentions e Events.' },
-  { key: 'reasoning', label: 'Raciocínio', about: 'O encadeamento do que o agente decidiu e por quê.' },
-  { key: 'lifecycle', label: 'Life cycle', about: 'A história de um item específico, do começo ao fim.' },
-  { key: 'messages', label: 'Mensagens', about: 'As mensagens trocadas entre os agentes.' },
-  { key: 'console', label: 'Console', about: 'O que os agentes imprimem.' },
-  { key: 'code', label: 'Código-fonte', about: 'O programa do agente, com o que está em execução.' },
-  { key: 'activity', label: 'Gráfico de atividade', about: 'Quanto aconteceu ao longo do tempo, por agente e por tipo.' },
-  { key: 'search', label: 'Busca', about: 'A procura de um termo ou ação nos ciclos.' },
+  { key: 'general', label: 'Geral (o Mind Inspector como um todo)', get title() { return t('feedback.f.general.title') }, get about() { return t('feedback.f.general.about') } },
+  { key: 'all-agents', label: 'Visão de todos os agentes (Agents view)', get title() { return t('feedback.f.all-agents.title') }, get about() { return t('feedback.f.all-agents.about') } },
+  { key: 'cycle', label: 'Visão do ciclo (Agent view)', get title() { return t('feedback.f.cycle.title') }, get about() { return t('feedback.f.cycle.about') } },
+  { key: 'timeline', label: 'Timeline', get title() { return t('feedback.f.timeline.title') }, get about() { return t('feedback.f.timeline.about') } },
+  { key: 'bei', label: 'Crenças, intenções e eventos', get title() { return t('feedback.f.bei.title') }, get about() { return t('feedback.f.bei.about') } },
+  { key: 'reasoning', label: 'Raciocínio', get title() { return t('feedback.f.reasoning.title') }, get about() { return t('feedback.f.reasoning.about') } },
+  { key: 'lifecycle', label: 'Life cycle', get title() { return t('feedback.f.lifecycle.title') }, get about() { return t('feedback.f.lifecycle.about') } },
+  { key: 'messages', label: 'Mensagens', get title() { return t('feedback.f.messages.title') }, get about() { return t('feedback.f.messages.about') } },
+  { key: 'console', label: 'Console', get title() { return t('feedback.f.console.title') }, get about() { return t('feedback.f.console.about') } },
+  { key: 'code', label: 'Código-fonte', get title() { return t('feedback.f.code.title') }, get about() { return t('feedback.f.code.about') } },
+  { key: 'activity', label: 'Gráfico de atividade', get title() { return t('feedback.f.activity.title') }, get about() { return t('feedback.f.activity.about') } },
+  { key: 'search', label: 'Busca', get title() { return t('feedback.f.search.title') }, get about() { return t('feedback.f.search.about') } },
 ]
 
 export const UX_LITE = [
-  { key: 'ease', text: 'Esta funcionalidade é fácil de usar.' },
-  { key: 'usefulness', text: 'Esta funcionalidade atende ao que eu preciso.' },
+  { key: 'ease', get text() { return t('feedback.ux.ease') } },
+  { key: 'usefulness', get text() { return t('feedback.ux.usefulness') } },
 ] as const
 
-/**
- * System Usability Scale (John Brooke). Tradução para o português atribuída a Tenório et al. (2011), escrita de memória:
- * PENDENTE de conferir com a publicação antes de usar no TCC.
- */
-export const SUS = [
-  'Eu acho que gostaria de usar esse sistema com frequência.',
-  'Eu acho o sistema desnecessariamente complexo.',
-  'Eu achei o sistema fácil de usar.',
-  'Eu acho que precisaria de ajuda de uma pessoa com conhecimentos técnicos para usar o sistema.',
-  'Eu acho que as várias funções do sistema estão muito bem integradas.',
-  'Eu acho que o sistema apresenta muita inconsistência.',
-  'Eu imagino que as pessoas aprenderão como usar esse sistema rapidamente.',
-  'Eu achei o sistema atrapalhado de usar.',
-  'Eu me senti confiante ao usar o sistema.',
-  'Eu precisei aprender várias coisas novas antes de conseguir usar o sistema.',
-]
+/** System Usability Scale (John Brooke); o texto em inglês é o original, o em português é atribuído a Tenório et al. (2011), PENDENTE de conferir com a publicação. */
+export const SUS_COUNT = 10
+export const susText = (index: number) => t(`feedback.sus.${index}` as MessageKey)
 
 export const SCALE = [1, 2, 3, 4, 5]
 
-/** Textos da caixa, juntos para a escolha de idioma ser feita num lugar só. */
+/** Textos da caixa. */
 export const TEXT = {
-  title: 'Feedback',
-  close: 'Fechar',
-  intro: 'Primeiro você avalia as funcionalidades, uma por vez, e depois responde 10 afirmações sobre o Mind Inspector como um todo. Pode pular o que não usou.',
-  consent: 'Serão enviados o que você preencher aqui, a versão do Mind e a data; nada do seu sistema multiagente.',
-  code: 'Código de participação (opcional)',
-  codeHint: 'Se você recebeu um código de participação, informe aqui.',
-  comment: 'Comentário (opcional)',
-  commentHint: 'O que ajudou? O que atrapalhou ou faltou?',
-  disagree: 'Discordo totalmente',
-  agree: 'Concordo totalmente',
-  feature: 'Funcionalidade',
-  whole: 'Sobre o Mind Inspector como um todo',
-  of: 'de',
-  review: 'Pronto para enviar',
-  send: 'Enviar',
-  sending: 'Enviando…',
-  retry: 'Tentar de novo',
-  thanks: 'Obrigado! Suas respostas foram enviadas.',
-  failed: 'Não foi possível enviar. Confira a conexão e tente de novo; as respostas continuam aqui.',
-  empty: 'Nada foi respondido, então não há o que enviar.',
-  rated: 'Funcionalidades avaliadas',
-  answered: 'Afirmações respondidas',
-  back: 'Voltar',
-  skip: 'Pular',
-  next: 'Próximo',
-  restart: 'Recomeçar',
+  get title() { return t('feedback.title') },
+  get close() { return t('feedback.close') },
+  get intro() { return t('feedback.intro') },
+  get consent() { return t('feedback.consent') },
+  get code() { return t('feedback.code') },
+  get codeHint() { return t('feedback.codeHint') },
+  get comment() { return t('feedback.comment') },
+  get commentHint() { return t('feedback.commentHint') },
+  get disagree() { return t('feedback.disagree') },
+  get agree() { return t('feedback.agree') },
+  get feature() { return t('feedback.feature') },
+  get whole() { return t('feedback.whole') },
+  get of() { return t('feedback.of') },
+  get review() { return t('feedback.review') },
+  get send() { return t('feedback.send') },
+  get sending() { return t('feedback.sending') },
+  get retry() { return t('feedback.retry') },
+  get thanks() { return t('feedback.thanks') },
+  get failed() { return t('feedback.failed') },
+  get empty() { return t('feedback.empty') },
+  get rated() { return t('feedback.rated') },
+  get answered() { return t('feedback.answered') },
+  get back() { return t('feedback.back') },
+  get skip() { return t('feedback.skip') },
+  get next() { return t('feedback.next') },
+  get restart() { return t('feedback.restart') },
 }

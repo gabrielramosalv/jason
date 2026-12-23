@@ -1,3 +1,4 @@
+import { t } from '@/shared/i18n'
 import { shallowRef, watch } from 'vue'
 import type { Ref } from 'vue'
 import { ApiClientError } from '@/shared/api'
@@ -34,7 +35,7 @@ export function useReasoning(agent: Ref<string | null>, cycle: Ref<number | null
     } catch (cause) {
       if (mine !== generation) return
       data.value = null
-      error.value = cause instanceof ApiClientError && cause.status === 410 ? 'Ciclo podado.' : cause instanceof Error ? cause.message : 'Falha ao ler o raciocínio.'
+      error.value = cause instanceof ApiClientError && cause.status === 410 ? t('reasoning.pruned') : cause instanceof Error ? cause.message : t('reasoning.failure')
     } finally {
       if (mine === generation) loading.value = false
     }

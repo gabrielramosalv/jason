@@ -50,23 +50,23 @@ function goTo(agent: string, cycle: number) {
   <div style="position: relative; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column">
   <div ref="scroller" class="mi-code" style="flex: 1 1 0; min-height: 0; overflow-y: auto; padding: var(--sp-4); font-size: var(--fs-body); background: var(--bg-main); border-radius: var(--r-lg); margin: 0 var(--sp-4) var(--sp-4)" @scroll.passive="onScroll">
     <Notice v-if="error">{{ error }}</Notice>
-    <Notice v-if="behind">The console is behind the flow; catching up.</Notice>
-    <div v-if="lines.length && hasOlder" style="text-align: center; padding: var(--sp-4)"><Button @click="loadOlder">Earlier lines</Button></div>
-    <EmptyState v-if="!lines.length && !loading" icon="console" text="No console output in this slice" />
+    <Notice v-if="behind">{{ $t('console.behind') }}</Notice>
+    <div v-if="lines.length && hasOlder" style="text-align: center; padding: var(--sp-4)"><Button @click="loadOlder">{{ $t('console.earlier') }}</Button></div>
+    <EmptyState v-if="!lines.length && !loading" icon="console" :text="$t('console.none')" />
     <template v-for="line in visible" :key="line.sequence">
       <div v-for="g in gaps.filter((x) => x.sequence === line.sequence)" :key="`gap-${g.sequence}`" class="mi-gap">
-        <span>Lines omitted: the flow outran the screen</span>
-        <Button @click="fillGap(g)">Load</Button>
+        <span>{{ $t('console.omitted') }}</span>
+        <Button @click="fillGap(g)">{{ $t('messages.load') }}</Button>
       </div>
       <div class="mi-logrow">
         <span class="mi-logtime">{{ formatTime(line.timeMilliseconds) }}</span>
-        <button type="button" class="mi-cyclink" :title="`Go to cycle ${line.cycle} in Reasoning`" style="color: var(--text-muted); white-space: nowrap; min-width: 56px; flex-shrink: 0; height: 18.5px; box-sizing: content-box" @click="goTo(line.agent, line.cycle)"><Icon name="cycle" />{{ line.cycle }}</button>
+        <button type="button" class="mi-cyclink" :title="$t('console.goTo', { cycle: line.cycle })" style="color: var(--text-muted); white-space: nowrap; min-width: 56px; flex-shrink: 0; height: 18.5px; box-sizing: content-box" @click="goTo(line.agent, line.cycle)"><Icon name="cycle" />{{ line.cycle }}</button>
         <span v-if="showAgent" style="width: 72px; flex-shrink: 0; color: var(--text-muted)">{{ line.agent }}</span>
         <span style="min-width: 0; overflow-wrap: anywhere">{{ line.text }}</span>
       </div>
     </template>
   </div>
-  <button v-if="!atBottom && pending > 0" type="button" class="mi-tobottom" :title="pending ? `${pending} new lines: go to the latest` : 'Go to the latest'" aria-label="Go to the latest" @click="toBottom()"><span>{{ pending }} new</span><Icon name="chevron-down" /></button>
+  <button v-if="!atBottom && pending > 0" type="button" class="mi-tobottom" :title="pending ? $t('console.newLatest', { count: pending }) : $t('messages.latest')" :aria-label="$t('messages.latest')" @click="toBottom()"><span>{{ $t('messages.newCount', { count: pending }) }}</span><Icon name="chevron-down" /></button>
   </div>
 </template>
 

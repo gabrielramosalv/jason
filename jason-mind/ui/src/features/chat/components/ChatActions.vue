@@ -12,7 +12,7 @@ const layout = useLayoutStore()
 
 <template>
   <template v-if="ai.chatgpt?.connected">
-  <IconButton icon="settings" label="ChatGPT settings" @click="ui.openSettings('chatgpt')" />
+  <IconButton icon="settings" :label="$t('chat.settings')" @click="ui.openSettings('chatgpt')" />
   </template>
-  <IconButton :icon="layout.chatFloating ? 'dock-right' : 'float-window'" :label="layout.chatFloating ? 'Dock the chat' : 'Float the chat'" @click="layout.setChatFloating(!layout.chatFloating)" />
+  <IconButton :icon="layout.chatFloating ? 'dock-right' : 'float-window'" :label="layout.chatFloating ? $t('chat.dock') : $t('chat.float')" @click="layout.setChatFloating(!layout.chatFloating)" />
 </template>

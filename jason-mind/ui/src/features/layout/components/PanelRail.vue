@@ -10,7 +10,7 @@ const novelty = useNoveltyStore()
 </script>
 
 <template>
-  <aside class="mi-rail mi-rail-r" aria-label="Sidebar" data-tour="rail">
+  <aside class="mi-rail mi-rail-r" :aria-label="$t('panel.sidebar')" data-tour="rail">
     <IconButton
       v-for="key in RAIL_ORDER"
       :key="key"
@@ -21,6 +21,6 @@ const novelty = useNoveltyStore()
       :dot="!!PANEL_NOVELTY[key] && novelty.isNew(PANEL_NOVELTY[key]!)"
       @click="PANEL_NOVELTY[key] && novelty.markSeen(PANEL_NOVELTY[key]!); layout.toggle(key)"
     />
-    <IconButton icon="reset-layout" label="Reset layout" style="margin-top: auto" @click="layout.reset()" />
+    <IconButton icon="reset-layout" :label="$t('panel.resetLayout')" style="margin-top: auto" @click="layout.reset()" />
   </aside>
 </template>

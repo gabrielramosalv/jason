@@ -18,7 +18,7 @@ const LINES: { n: number; tokens: Token[]; current?: boolean }[] = [
 </script>
 
 <template>
-  <PreviewPanel :tabs="[{ icon: 'code', label: 'Source code' }]">
+  <PreviewPanel :tabs="[{ icon: 'code', label: $t('panel.code') }]">
     <div style="display: flex; gap: var(--sp-8); padding: 0 var(--sp-8) var(--sp-8)">
       <EntityChip type="intendedMeans" label="+!around(16,16)" icon :id-badge="129" static />
       <EntityChip type="intendedMeans" label="+!next_step(16,16)" icon :id-badge="131" static />

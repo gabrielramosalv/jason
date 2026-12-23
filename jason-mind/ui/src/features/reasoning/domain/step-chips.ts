@@ -1,3 +1,4 @@
+import { t } from '@/shared/i18n'
 import { chipText, conceptOf } from '@/shared/domain/entities'
 import type { ConceptKind } from '@/shared/domain/entities'
 import { numericId } from '@/shared/domain/ids'
@@ -66,7 +67,7 @@ function natureChips(step: ReasoningStep, plans?: ReadonlyMap<string, Plan>): St
       {
         key: 'nature-no-relevant-plan',
         zone: 'nature',
-        text: 'No relevant plan',
+        text: t('reasoning.noRelevantPlan'),
         kind: 'plan',
         entityType: 'plan',
         id: null,
@@ -78,17 +79,17 @@ function natureChips(step: ReasoningStep, plans?: ReadonlyMap<string, Plan>): St
         effects: [],
         isNew: false,
         candidate: null,
-        tip: 'No plan has this event as trigger: the event is discarded',
+        tip: t('reasoning.noRelevantPlanTip'),
       },
     ]
   }
   if (candidates.length) {
-    return candidates.map((c) => fromRef(c, 'nature', { key: `nature-cand-${c.id}`, ...(c.type === 'plan' ? { text: planLabelOf(c, plans) } : {}), idle: !c.chosen, chosen: c.chosen, candidate: c, tip: c.chosen ? 'Chosen' : 'Not chosen' }))
+    return candidates.map((c) => fromRef(c, 'nature', { key: `nature-cand-${c.id}`, ...(c.type === 'plan' ? { text: planLabelOf(c, plans) } : {}), idle: !c.chosen, chosen: c.chosen, candidate: c, tip: c.chosen ? t('reasoning.chosen') : t('reasoning.notChosen') }))
   }
   const seen = new Set<string>()
   return usedOf(step)
     .filter((e) => !seen.has(e.id) && !!seen.add(e.id))
-    .map((e) => fromRef(e, 'nature', { tip: 'Used by the step' }))
+    .map((e) => fromRef(e, 'nature', { tip: t('reasoning.usedByStep') }))
 }
 
 /** O que o passo fez ao modelo: o que nasceu, mudou ou saiu. Várias mudanças da mesma entidade se acumulam num chip só. */
@@ -100,7 +101,7 @@ function resultChips(step: ReasoningStep): StepChip[] {
     seen.add(c.key)
     out.push(c)
   }
-  step.created.forEach((e) => push(fromRef(e, 'result', { isNew: true, tip: 'Created in this step' })))
+  step.created.forEach((e) => push(fromRef(e, 'result', { isNew: true, tip: t('reasoning.createdInStep') })))
   const changes = new Map<string, { ref: EntityRef; lines: string[] }>()
   step.changed.forEach((e) => {
     const group = changes.get(e.id) ?? { ref: e, lines: [] }
@@ -108,7 +109,7 @@ function resultChips(step: ReasoningStep): StepChip[] {
     changes.set(e.id, group)
   })
   changes.forEach(({ ref, lines }, id) => {
-    const tip = `Changed in this step: ${lines.join('; ')}`
+    const tip = t('reasoning.changedInStep', { lines: lines.join('; ') })
     const existing = out.find((c) => c.id === id)
     if (existing) {
       existing.changed = true
@@ -116,14 +117,14 @@ function resultChips(step: ReasoningStep): StepChip[] {
     } else push(fromRef(ref, 'result', { changed: true, tip }))
   })
   // removida: mantém a cor do conceito; só o indicador diz que saiu
-  step.removed.forEach((e) => push(fromRef(e, 'result', { removed: true, tip: 'Removed in this step' })))
+  step.removed.forEach((e) => push(fromRef(e, 'result', { removed: true, tip: t('reasoning.removedInStep') })))
   return out
 }
 
 /** Os chips de um passo, cada um na sua zona; o que um chip fez a outras entidades entra no indicador dele (primeiro a natureza, depois o resultado). */
 export function chipsOf(step: ReasoningStep, plans?: ReadonlyMap<string, Plan>): StepChip[] {
   const out = [...natureChips(step, plans), ...resultChips(step)]
-  const VERB = { GENERATES: 'Generated', MODIFIES: 'Modified', REMOVES: 'Removed' } as const
+  const VERB = { GENERATES: t('reasoning.generated'), MODIFIES: t('reasoning.modified'), REMOVES: t('reasoning.removed') } as const
   const actors = new Set<string>()
   for (const chip of out) {
     if (!chip.id || actors.has(chip.id)) continue
@@ -145,9 +146,9 @@ export const splitZones = (chips: StepChip[]) => ({
 /** O indicador do canto do chip reúne tudo o que aconteceu com ele no passo: criado, modificado, gerou ou mexeu em outros. */
 export function badgesOf(c: StepChip): { icon: 'badge-new' | 'badge-change' | 'badge-effect' | 'badge-removed'; label: string }[] {
   const out: { icon: 'badge-new' | 'badge-change' | 'badge-effect' | 'badge-removed'; label: string }[] = []
-  if (c.isNew) out.push({ icon: 'badge-new', label: 'created' })
-  if (c.removed) out.push({ icon: 'badge-removed', label: 'removed' })
-  if (c.changed) out.push({ icon: 'badge-change', label: 'modified' })
-  if (c.effects.length) out.push({ icon: 'badge-effect', label: 'acted on other entities' })
+  if (c.isNew) out.push({ icon: 'badge-new', label: t('reasoning.badge.created') })
+  if (c.removed) out.push({ icon: 'badge-removed', label: t('reasoning.badge.removed') })
+  if (c.changed) out.push({ icon: 'badge-change', label: t('reasoning.badge.modified') })
+  if (c.effects.length) out.push({ icon: 'badge-effect', label: t('reasoning.badge.acted') })
   return out
 }

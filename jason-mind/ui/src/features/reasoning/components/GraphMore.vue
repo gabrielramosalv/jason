@@ -14,7 +14,7 @@ const next = computed(() => Math.min(SHOW_MORE_STEP, node.value.hidden))
 <template>
   <div class="mi-gnode" :style="{ width: `${node.width}px` }">
     <Handle id="l" type="target" :position="Position.Left" class="mi-ghandle" />
-    <button type="button" class="mi-tchip mi-tchip-flow mi-gmore" :title="`Show ${next} more of the ${node.hidden} hidden options`">Show more (+{{ node.hidden }})</button>
+    <button type="button" class="mi-tchip mi-tchip-flow mi-gmore" :title="$t('reasoning.showMoreTitle', { shown: next, count: node.hidden })">{{ $t('reasoning.showMore', { count: node.hidden }) }}</button>
     <Handle id="r" type="source" :position="Position.Right" class="mi-ghandle" />
   </div>
 </template>

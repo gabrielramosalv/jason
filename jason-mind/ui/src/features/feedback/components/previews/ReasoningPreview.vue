@@ -5,7 +5,7 @@ import PreviewPanel from './PreviewPanel.vue'
 </script>
 
 <template>
-  <PreviewPanel :tabs="[{ icon: 'reasoning', label: 'Reasoning' }, { icon: 'console', label: 'Console' }, { icon: 'message', label: 'Messages' }]">
+  <PreviewPanel :tabs="[{ icon: 'reasoning', label: $t('panel.reason') }, { icon: 'console', label: $t('panel.console') }, { icon: 'message', label: $t('panel.msgs') }]">
     <div style="position: relative; height: 186px">
       <div class="mi-gphasehead"><Icon name="phase-act" />Act</div>
       <svg width="100%" height="100%" style="position: absolute; inset: 0; pointer-events: none">

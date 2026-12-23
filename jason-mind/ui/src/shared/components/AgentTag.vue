@@ -16,7 +16,7 @@ function open() {
 </script>
 
 <template>
-  <button v-if="agent" type="button" class="mi-cyclink" :title="session.allAgents ? 'Focus this agent' : 'Open this agent'" @click.stop="open">
+  <button v-if="agent" type="button" class="mi-cyclink" :title="session.allAgents ? $t('agents.focus') : $t('agents.open')" @click.stop="open">
     <StatusDot :color="agentDot(agent)" />{{ name }}
   </button>
   <span v-else>{{ name }}</span>

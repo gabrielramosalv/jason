@@ -39,14 +39,14 @@ function toggleKind(kind: string) {
     <div style="position: fixed; inset: 0; z-index: calc(var(--z-dialog) - 1)" @click="emit('close')" />
     <div role="dialog" :aria-label="title" class="mi-dialog" :style="{ position: 'fixed', zIndex: 'var(--z-dialog)', left: `${anchor.left}px`, bottom: `${anchor.bottom}px`, width: '320px', maxHeight: `${anchor.maxHeight}px`,  }">
       <DialogHeader :title="title" :count="items.length" @close="emit('close')" />
-      <div v-if="searchable" style="padding: 0 var(--sp-8) var(--sp-8); flex-shrink: 0"><TextField v-model="q" type="text" style="width: 100%" placeholder="Search…" aria-label="Search" /></div>
+      <div v-if="searchable" style="padding: 0 var(--sp-8) var(--sp-8); flex-shrink: 0"><TextField v-model="q" type="text" style="width: 100%" :placeholder="$t('shared.searchPlaceholder')" :aria-label="$t('shared.search')" /></div>
       <div v-if="searchable && kinds.length > 1" style="padding: 0 var(--sp-8) var(--sp-8); display: flex; flex-wrap: wrap; gap: var(--sp-4)">
         <button v-for="k in kinds" :key="k" type="button" class="mi-bchip" :aria-pressed="!off.includes(k)" :style="{ cursor: 'pointer', textTransform: 'capitalize', background: off.includes(k) ? 'transparent' : 'var(--sel-hover)', color: off.includes(k) ? 'var(--text-muted)' : 'var(--text)' }" @click="toggleKind(k)">{{ k }}</button>
       </div>
       <div style="flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0 var(--sp-8) var(--sp-8); display: flex; flex-direction: column; gap: var(--sp-4)">
         <button v-for="i in shown" :key="i.key" type="button" :title="i.tip" class="mi-moreitem" :style="{ background: i.bg, color: i.color }" @click="emit('pick', i.key)">
           <span :style="{ flex: 1, minWidth: 0, overflowWrap: 'anywhere', textAlign: 'left' }">{{ i.text }}</span>
-          <span v-if="i.chosen" role="img" aria-label="Chosen" title="Chosen" style="display: inline-grid; flex-shrink: 0"><Icon name="chosen-small" /></span>
+          <span v-if="i.chosen" role="img" :aria-label="$t('shared.chosen')" :title="$t('shared.chosen')" style="display: inline-grid; flex-shrink: 0"><Icon name="chosen-small" /></span>
           <span v-if="i.badge" class="mi-pill" :style="{ background: 'var(--ov-08)', color: i.color }">#{{ i.badge }}</span>
         </button>
       </div>

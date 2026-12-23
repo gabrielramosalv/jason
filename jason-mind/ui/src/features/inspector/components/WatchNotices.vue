@@ -23,12 +23,12 @@ const kept = (n: WatchNotice) => {
     <section v-for="n in watchpoints.notices" :key="n.key" class="mi-watch-notice">
       <Icon name="eye" :size="14" class="mi-watch-icon" />
       <div class="mi-watch-text">
-        <span><strong>{{ n.agent }}</strong>, line {{ n.line }}, reached at cycle {{ n.cycle }}</span>
+        <span>{{ $t('inspector.watchReached', { agent: n.agent, line: n.line, cycle: n.cycle }) }}</span>
         <code :title="n.content">{{ n.content }}</code>
-        <span v-if="!kept(n)" class="mi-watch-gone">This cycle is no longer kept.</span>
+        <span v-if="!kept(n)" class="mi-watch-gone">{{ $t('inspector.cycleGone') }}</span>
       </div>
-      <Button v-if="kept(n)" variant="primary" @click="watchpoints.goTo(n)">Go to cycle {{ n.cycle }}</Button>
-      <IconButton icon="close" label="Dismiss" muted @click="watchpoints.dismiss(n.key)" />
+      <Button v-if="kept(n)" variant="primary" @click="watchpoints.goTo(n)">{{ $t('inspector.goToCycle', { cycle: n.cycle }) }}</Button>
+      <IconButton icon="close" :label="$t('inspector.dismiss')" muted @click="watchpoints.dismiss(n.key)" />
     </section>
   </div>
 </template>

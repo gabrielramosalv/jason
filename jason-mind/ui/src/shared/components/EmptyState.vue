@@ -12,6 +12,6 @@ const ui = useUiStore()
   <div class="mi-empty-c" role="status">
     <span class="mi-empty-ico"><Icon :name="icon" /></span>
     <span>{{ text }}</span>
-    <Button v-if="relevant && !ui.relevantOnly" @click="ui.relevantOnly = true">Show only relevant cycles</Button>
+    <Button v-if="relevant && !ui.relevantOnly" @click="ui.relevantOnly = true">{{ $t('shared.showRelevant') }}</Button>
   </div>
 </template>

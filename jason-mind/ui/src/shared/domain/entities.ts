@@ -1,3 +1,4 @@
+import { formatNumber } from '@/shared/i18n'
 import type { IconName } from '@/shared/ui'
 
 /** Conceitos da legenda e as cores de fundo e de texto de cada um (variáveis do tema). */
@@ -57,7 +58,7 @@ export function formatBytes(value: number): string {
     v /= 1024
     i++
   }
-  return `${v.toFixed(v < 10 ? 2 : 1)} ${units[i]}`
+  return `${formatNumber(v, { minimumFractionDigits: v < 10 ? 2 : 1, maximumFractionDigits: v < 10 ? 2 : 1 })} ${units[i]}`
 }
 
 export function formatTime(ms: number): string {

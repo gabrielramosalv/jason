@@ -44,7 +44,7 @@ const MESSAGES = [
 <template>
   <div style="display: flex; flex-direction: column; width: 100%; height: 100%; overflow: hidden">
     <div style="display: flex; align-items: center; justify-content: center; gap: var(--sp-16); height: 30px; flex: 0 0 auto; border-bottom: 1px solid var(--bd)">
-      <b style="margin-right: auto; padding-left: var(--sp-12)">All agents</b><Icon name="first" /><Icon name="previous" /><Icon name="pause" /><Icon name="next" /><Icon name="last" /><span style="margin-left: auto; padding-right: var(--sp-12); display: inline-flex; align-items: center; gap: var(--sp-4)"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M2.5 12a6 6 0 1 1 11 0" /><path d="M8 9.5l3-3" /><circle cx="8" cy="9.5" r="1" /></svg>1x</span>
+      <b style="margin-right: auto; padding-left: var(--sp-12)">{{ $t('allAgents.label') }}</b><Icon name="first" /><Icon name="previous" /><Icon name="pause" /><Icon name="next" /><Icon name="last" /><span style="margin-left: auto; padding-right: var(--sp-12); display: inline-flex; align-items: center; gap: var(--sp-4)"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M2.5 12a6 6 0 1 1 11 0" /><path d="M8 9.5l3-3" /><circle cx="8" cy="9.5" r="1" /></svg>1x</span>
     </div>
     <div style="position: relative; flex: 1 1 0; min-height: 0">
       <svg viewBox="0 8 640 362" style="position: absolute; inset: 0; width: 100%; height: 100%">

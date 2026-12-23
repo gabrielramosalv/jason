@@ -30,6 +30,7 @@ import { performativeColors } from '@/features/messages/domain/performative'
 import type { MasMessage } from '@/features/messages/types/message.types'
 import { agentColor, eyeColor, hash } from '@/shared/domain/agent-color'
 import { usePolling } from '@/shared/composables/usePolling'
+import { t } from '@/shared/i18n'
 import { Button, Icon, IconButton, MenuItem } from '@/shared/ui'
 import { CONCEPT_COLORS, CONCEPT_ICON, conceptOf } from '@/shared/domain/entities'
 import type { IconName } from '@/shared/ui/icons'
@@ -92,14 +93,14 @@ type Point = { x: number; y: number }
 /** A barra anda pela sequence: um passo é o que um agente fez num ciclo, entre os tipos marcados. */
 type StepType = 'message' | 'goal' | 'subgoal' | 'percept' | 'belief' | 'event' | 'action'
 /** Cada tipo pode ser exibido ou escondido; os exibidos também são os passos do replay. */
-const STEP_TYPES: { type: StepType; label: string; color: string; icon: IconName }[] = [
-  { type: 'message', label: 'Messages', color: CONCEPT_COLORS.message.fg, icon: 'chip-message' },
-  { type: 'goal', label: 'Goals', color: CONCEPT_COLORS.goal.fg, icon: 'chip-goal' },
-  { type: 'percept', label: 'Percepts', color: CONCEPT_COLORS.belief.fg, icon: 'filter-environment' },
-  { type: 'belief', label: 'Beliefs', color: CONCEPT_COLORS.belief.fg, icon: 'filter-notes' },
-  { type: 'action', label: 'Actions', color: CONCEPT_COLORS.action.fg, icon: 'chip-action' },
-  { type: 'subgoal', label: 'Subgoals', color: CONCEPT_COLORS.goal.fg, icon: 'chip-intended-means' },
-  { type: 'event', label: 'Events', color: CONCEPT_COLORS.event.fg, icon: 'chip-event' },
+const STEP_TYPES: { type: StepType; readonly label: string; color: string; icon: IconName }[] = [
+  { type: 'message', get label() { return t('step.message') }, color: CONCEPT_COLORS.message.fg, icon: 'chip-message' },
+  { type: 'goal', get label() { return t('step.goal') }, color: CONCEPT_COLORS.goal.fg, icon: 'chip-goal' },
+  { type: 'percept', get label() { return t('step.percept') }, color: CONCEPT_COLORS.belief.fg, icon: 'filter-environment' },
+  { type: 'belief', get label() { return t('step.belief') }, color: CONCEPT_COLORS.belief.fg, icon: 'filter-notes' },
+  { type: 'action', get label() { return t('step.action') }, color: CONCEPT_COLORS.action.fg, icon: 'chip-action' },
+  { type: 'subgoal', get label() { return t('step.subgoal') }, color: CONCEPT_COLORS.goal.fg, icon: 'chip-intended-means' },
+  { type: 'event', get label() { return t('step.event') }, color: CONCEPT_COLORS.event.fg, icon: 'chip-event' },
 ]
 const HIDDEN_KINDS = new Set(['percept_removed', 'plan', 'intention', 'intended_means'])
 const typeOf = (e: Activity): StepType =>
@@ -339,7 +340,7 @@ const activity = computed(() => {
   // os agentes dividem a mesma escala, para as alturas serem comparáveis entre eles
   const top = Math.max(1, ...each.flatMap((a) => a.values))
   return [
-    { name: 'All', color: 'var(--text-muted)', d: curvePath(total, Math.max(...total)) },
+    { name: t('allAgents.curveAll'), color: 'var(--text-muted)', d: curvePath(total, Math.max(...total)) },
     ...each.map((a) => ({ name: a.name, color: agentColor(a.name), d: curvePath(a.values, top) })),
   ]
 })
@@ -444,7 +445,7 @@ function toggleFilter(type: StepType) {
 }
 const running = computed(() => mode.value === 'live' || playing.value)
 
-const messageChip = (m: MasMessage): StepChip => ({ type: 'message', prefix: `from ${m.sender}`, label: `${m.performative}(${m.content})` })
+const messageChip = (m: MasMessage): StepChip => ({ type: 'message', prefix: t('allAgents.from', { sender: m.sender }), label: `${m.performative}(${m.content})` })
 /** Cada origem de crença tem o seu ícone, o mesmo do painel Beliefs: do ambiente, de uma mensagem ou nota mental. */
 function beliefIcon(agent: string, content: string): IconName {
   const told = messages.value.some((m) => m.receiver === agent && m.performative === 'tell' && m.content === content)
@@ -1052,7 +1053,7 @@ const graphs = computed<{ rows: Curve[]; first: number; span: number }>(() => {
     // cada tipo na sua escala, senão os raros somem ao lado dos frequentes
     const top = peak(agents.map((a) => `agent:${a}`))
     rows = [
-      { ...curve('All', 'var(--text-muted)', 'all'), children: STEP_TYPES.map((t) => curve(t.label, t.color, `type:${t.type}`)) },
+      { ...curve(t('allAgents.curveAll'), 'var(--text-muted)', 'all'), children: STEP_TYPES.map((t) => curve(t.label, t.color, `type:${t.type}`)) },
       ...agents.map((a) => ({ ...curve(a, agentColor(a), `agent:${a}`, top), children: STEP_TYPES.map((t) => curve(t.label, t.color, `${a}:${t.type}`)) })),
     ]
   } else
@@ -1252,36 +1253,36 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section aria-label="All agents" style="flex: 1 1 0; min-height: 0; min-width: 0; display: flex; flex-direction: column">
+  <section :aria-label="$t('allAgents.label')" style="flex: 1 1 0; min-height: 0; min-width: 0; display: flex; flex-direction: column">
   <div class="mi-bar mi-playbar" :class="{ 'mi-scrubbing': scrubbing }">
     <AgentSwitcher />
     <div class="mi-cyc">
     <div class="mi-cycgroup">
-      <IconButton icon="first" label="First step" :style="{ opacity: atFirst ? 'var(--op-dim)' : 1 }" @click="goToStart" />
-      <IconButton icon="previous" label="Previous step" :style="{ opacity: atFirst ? 'var(--op-dim)' : 1 }" @click="stepBy(-1)" />
-      <IconButton :icon="running ? 'pause' : 'play'" :size="14" :label="running ? 'Pause' : 'Play'" @click="togglePlay" />
-      <IconButton icon="next" label="Next step" :style="{ opacity: mode === 'live' ? 0.6 : 1 }" @click="stepBy(1)" />
-      <IconButton icon="last" label="Go to the last step (live)" :style="{ opacity: mode === 'live' ? 0.6 : 1 }" @click="goLive" />
+      <IconButton icon="first" :label="$t('allAgents.first')" :style="{ opacity: atFirst ? 'var(--op-dim)' : 1 }" @click="goToStart" />
+      <IconButton icon="previous" :label="$t('allAgents.previous')" :style="{ opacity: atFirst ? 'var(--op-dim)' : 1 }" @click="stepBy(-1)" />
+      <IconButton :icon="running ? 'pause' : 'play'" :size="14" :label="running ? $t('allAgents.pause') : $t('allAgents.play')" @click="togglePlay" />
+      <IconButton icon="next" :label="$t('allAgents.next')" :style="{ opacity: mode === 'live' ? 0.6 : 1 }" @click="stepBy(1)" />
+      <IconButton icon="last" :label="$t('allAgents.last')" :style="{ opacity: mode === 'live' ? 0.6 : 1 }" @click="goLive" />
     </div>
     </div>
     <div class="mi-track" @pointerenter="trackHover = true" @pointerleave="trackHover = false">
         <ActivityRows v-if="(scrubbing || trackHover) && activity.length" class="mi-activity" :rows="scrubbing ? activity : activity.slice(0, 1)" />
       <div class="mi-trackrow">
-        <input class="mi-progress" type="range" min="0" :max="mode === 'live' ? 1 : steps.length" :value="mode === 'live' ? 1 : position" :style="{ '--p': `${progress}%` }" aria-label="Step" @pointerdown="startScrub" @input="goTo(Number(($event.target as HTMLInputElement).value))" />
-        <span v-if="mode === 'replay'" class="mi-stepcount" :title="`Current step of ${steps.length}`">
+        <input class="mi-progress" type="range" min="0" :max="mode === 'live' ? 1 : steps.length" :value="mode === 'live' ? 1 : position" :style="{ '--p': `${progress}%` }" :aria-label="$t('allAgents.step')" @pointerdown="startScrub" @input="goTo(Number(($event.target as HTMLInputElement).value))" />
+        <span v-if="mode === 'replay'" class="mi-stepcount" :title="$t('allAgents.stepOf', { total: steps.length })">
           <Icon name="sequence" />
           {{ position }} / {{ steps.length }}
         </span>
       </div>
     </div>
     <div style="position: relative; display: inline-flex; margin-left: auto">
-      <Button variant="ghost" style="padding: 0 var(--sp-4)" title="Playback speed" aria-label="Playback speed" aria-haspopup="menu" :aria-expanded="speedMenu" @click="speedMenu = !speedMenu">
+      <Button variant="ghost" style="padding: 0 var(--sp-4)" :title="$t('allAgents.speed')" :aria-label="$t('allAgents.speed')" aria-haspopup="menu" :aria-expanded="speedMenu" @click="speedMenu = !speedMenu">
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M2.5 12a6 6 0 1 1 11 0" /><path d="M8 9.5l3-3" /><circle cx="8" cy="9.5" r="1" /></svg>
         {{ speed }}x
       </Button>
       <template v-if="speedMenu">
         <div class="mi-scrim" @click="speedMenu = false" />
-        <div role="menu" aria-label="Playback speed" class="mi-pop mi-speeds">
+        <div role="menu" :aria-label="$t('allAgents.speed')" class="mi-pop mi-speeds">
           <MenuItem v-for="s in SPEEDS" :key="s" role="menuitemradio" :selected="s === speed" @click="pickSpeed(s)">{{ s }}x</MenuItem>
         </div>
       </template>
@@ -1358,11 +1359,11 @@ onBeforeUnmount(() => {
       <AgentWindows :agent="selected" />
       <template v-if="logPop">
         <div style="position: absolute; inset: 0; z-index: calc(var(--z-popover) - 1)" @click="closeLog()" />
-        <div role="dialog" :aria-label="`Log of ${logPop.agent}`" class="mi-pop" :style="{ left: `${logPop.x}px`, top: `${logPop.y}px`, width: '320px', maxHeight: '180px', padding: 'var(--sp-8)', gap: 'var(--sp-4)', zIndex: 'var(--z-popover)' }" @keydown.esc="closeLog()">
+        <div role="dialog" :aria-label="$t('allAgents.logOf', { agent: logPop.agent })" class="mi-pop" :style="{ left: `${logPop.x}px`, top: `${logPop.y}px`, width: '320px', maxHeight: '180px', padding: 'var(--sp-8)', gap: 'var(--sp-4)', zIndex: 'var(--z-popover)' }" @keydown.esc="closeLog()">
           <div style="display: flex; align-items: center; gap: var(--sp-8); font-size: inherit; color: var(--text)">
-            <span title="agent" style="display: inline-flex; align-items: center; gap: var(--sp-4)"><Icon name="agents" :size="12" />{{ logPop.agent }}</span>
-            <span title="cycle" style="display: inline-flex; align-items: center; gap: var(--sp-4)"><Icon name="cycle" :size="11" />{{ logPop.cycle }}</span>
-            <IconButton icon="close" label="Close" muted :size="14" style="margin-left: auto; color: var(--text-muted)" @click="closeLog()" />
+            <span :title="$t('agents.agent')" style="display: inline-flex; align-items: center; gap: var(--sp-4)"><Icon name="agents" :size="12" />{{ logPop.agent }}</span>
+            <span :title="$t('agents.cycle')" style="display: inline-flex; align-items: center; gap: var(--sp-4)"><Icon name="cycle" :size="11" />{{ logPop.cycle }}</span>
+            <IconButton icon="close" :label="$t('common.close')" muted :size="14" style="margin-left: auto; color: var(--text-muted)" @click="closeLog()" />
           </div>
           <div style="white-space: pre-wrap; overflow-wrap: anywhere; overflow-y: auto; font-size: var(--fs-small); padding: var(--sp-8) 0; color: var(--text); user-select: text">{{ logPop.text }}</div>
         </div>
@@ -1371,31 +1372,31 @@ onBeforeUnmount(() => {
       <div class="mi-captions">
         <div v-for="c in captions" :key="c.agent" class="mi-caption" :class="{ 'mi-active': c.active }">
           <span class="mi-who">
-            <span title="agent"><Icon name="agents" :size="12" />{{ c.agent }}</span>
-            <span title="cycle"><Icon name="cycle" :size="11" />{{ c.cycle }}</span>
+            <span :title="$t('agents.agent')"><Icon name="agents" :size="12" />{{ c.agent }}</span>
+            <span :title="$t('agents.cycle')"><Icon name="cycle" :size="11" />{{ c.cycle }}</span>
           </span>
           <EntityChip v-for="(item, i) in c.items" :key="i" :type="item.type" :label="item.label" :prefix="item.prefix" :suffix="item.suffix" :id="item.id" :agent="item.agent" :icon-name="item.icon" icon />
-          <button v-if="c.more" type="button" class="mi-bchip mi-more" :title="`Show ${Math.min(MORE_CHIPS, c.more)} more of the ${c.more} hidden events`" @click="c.active ? showMore() : extra.set(c.agent, (extra.get(c.agent) ?? 0) + MORE_CHIPS)">Show more (+{{ c.more }})</button>
+          <button v-if="c.more" type="button" class="mi-bchip mi-more" :title="$t('allAgents.showMoreTitle', { shown: Math.min(MORE_CHIPS, c.more), count: c.more })" @click="c.active ? showMore() : extra.set(c.agent, (extra.get(c.agent) ?? 0) + MORE_CHIPS)">{{ $t('allAgents.showMore', { count: c.more }) }}</button>
         </div>
       </div>
       <div class="mi-tools">
-        <div class="mi-zoombox" role="group" aria-label="Zoom" style="opacity: 1">
-          <IconButton icon="fit" label="Fit to view" muted @click="fitView" />
-          <IconButton icon="minimize" label="Zoom out" muted @click="zoomBy(1 / 1.2)" />
-          <IconButton icon="zoom-in" label="Zoom in" muted @click="zoomBy(1.2)" />
+        <div class="mi-zoombox" role="group" :aria-label="$t('allAgents.zoom')" style="opacity: 1">
+          <IconButton icon="fit" :label="$t('allAgents.fit')" muted @click="fitView" />
+          <IconButton icon="minimize" :label="$t('allAgents.zoomOut')" muted @click="zoomBy(1 / 1.2)" />
+          <IconButton icon="zoom-in" :label="$t('allAgents.zoomIn')" muted @click="zoomBy(1.2)" />
         </div>
-      <div role="group" aria-label="Shown entities" class="mi-player">
+      <div role="group" :aria-label="$t('allAgents.shown')" class="mi-player">
         <template v-for="f in STEP_TYPES" :key="f.type">
           <!-- os logs ligados por padrão ficam antes dos tipos que começam desligados -->
-          <IconButton v-if="f.type === 'subgoal'" icon="console" :size="15" :label="`${showLogs ? 'Hide' : 'Show'} log bubbles`" :pressed="showLogs" :style="{ color: showLogs ? LOG_COLOR : 'var(--text-muted)', opacity: showLogs ? 1 : 'var(--op-faint)' }" @click="showLogs = !showLogs" />
-          <IconButton :icon="f.icon" :size="15" :label="`${filters.has(f.type) ? 'Hide' : 'Show'} ${f.label.toLowerCase()}`" :pressed="filters.has(f.type)" :style="{ color: filters.has(f.type) ? f.color : 'var(--text-muted)', opacity: filters.has(f.type) ? 1 : 'var(--op-faint)' }" @click="toggleFilter(f.type)" />
+          <IconButton v-if="f.type === 'subgoal'" icon="console" :size="15" :label="showLogs ? $t('allAgents.hideLogs') : $t('allAgents.showLogs')" :pressed="showLogs" :style="{ color: showLogs ? LOG_COLOR : 'var(--text-muted)', opacity: showLogs ? 1 : 'var(--op-faint)' }" @click="showLogs = !showLogs" />
+          <IconButton :icon="f.icon" :size="15" :label="$t(filters.has(f.type) ? 'allAgents.hideType' : 'allAgents.showType', { what: f.label.toLowerCase() })" :pressed="filters.has(f.type)" :style="{ color: filters.has(f.type) ? f.color : 'var(--text-muted)', opacity: filters.has(f.type) ? 1 : 'var(--op-faint)' }" @click="toggleFilter(f.type)" />
         </template>
       </div>
       </div>
       </div>
     </div>
     <template v-if="dock.tree">
-      <div class="mi-dockgrip" role="separator" aria-orientation="horizontal" aria-label="Resize height" @pointerdown.prevent="resizeDock" />
+      <div class="mi-dockgrip" role="separator" aria-orientation="horizontal" :aria-label="$t('allAgents.resizeHeight')" @pointerdown.prevent="resizeDock" />
       <div class="mi-dockbox" :style="{ height: `${dock.height}px` }">
         <DockHost :model="dock">
           <template #actions-console><ConsoleActions /></template>
@@ -1406,8 +1407,8 @@ onBeforeUnmount(() => {
           <template #body-msgs><MessagesPanel /></template>
           <template #body-reason><ReasoningPanel /></template>
           <template #actions-activity>
-            <IconButton icon="agents" label="Group by agent" :selected="groupBy === 'agent'" :pressed="groupBy === 'agent'" @click="groupBy = 'agent'" />
-            <IconButton icon="entities" label="Group by entity" :selected="groupBy === 'entity'" :pressed="groupBy === 'entity'" @click="groupBy = 'entity'" />
+            <IconButton icon="agents" :label="$t('allAgents.groupAgent')" :selected="groupBy === 'agent'" :pressed="groupBy === 'agent'" @click="groupBy = 'agent'" />
+            <IconButton icon="entities" :label="$t('allAgents.groupEntity')" :selected="groupBy === 'entity'" :pressed="groupBy === 'entity'" @click="groupBy = 'entity'" />
           </template>
           <template #body-console><ConsolePanel :everyone="!selected" /></template>
           <template #body-activity>
@@ -1418,12 +1419,12 @@ onBeforeUnmount(() => {
     </template>
     </div>
     <ChatSideColumn v-if="layout.chatSide" />
-    <aside class="mi-rail mi-rail-r" aria-label="Sidebar">
+    <aside class="mi-rail mi-rail-r" :aria-label="$t('panel.sidebar')">
       <IconButton icon="sparkle" :label="PANELS.chat.rail" :selected="layout.chatOpen" :pressed="layout.chatOpen" @click="layout.toggleChat()" />
-      <IconButton v-for="key in DOCK_KEYS" :key="key" :icon="PANELS[key].icon" :label="key === 'console' ? 'Console (all agents)' : PANELS[key].title" :selected="!dock.hidden.includes(key)" :pressed="!dock.hidden.includes(key)" @click="dock.toggle(key)" />
+      <IconButton v-for="key in DOCK_KEYS" :key="key" :icon="PANELS[key].icon" :label="key === 'console' ? $t('panel.consoleAll') : PANELS[key].title" :selected="!dock.hidden.includes(key)" :pressed="!dock.hidden.includes(key)" @click="dock.toggle(key)" />
       <div v-if="selected" style="width: 20px; height: 1px; background: var(--border); margin: var(--sp-2) 0" />
       <IconButton v-for="key in selected ? RAIL_ORDER.filter((k) => k !== 'chat') : []" :key="key" :icon="key === 'code' ? 'rail-code' : key === 'reason' ? 'rail-reasoning' : PANELS[key].icon" :label="PANELS[key].rail" :selected="isOpen(key)" :pressed="isOpen(key)" @click="togglePanel(key)" />
-      <IconButton icon="reset-layout" label="Reset layout" style="margin-top: auto" @click="resetLayout" />
+      <IconButton icon="reset-layout" :label="$t('panel.resetLayout')" style="margin-top: auto" @click="resetLayout" />
     </aside>
   </div>
   </section>

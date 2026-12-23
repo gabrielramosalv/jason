@@ -6,11 +6,11 @@ defineProps<{ label?: string; skeleton?: boolean }>()
 </script>
 
 <template>
-  <div v-if="skeleton" class="mi-skeleton" role="status" aria-live="polite" :aria-label="label ?? 'Loading…'">
+  <div v-if="skeleton" class="mi-skeleton" role="status" aria-live="polite" :aria-label="label ?? $t('shared.loading')">
     <span v-for="w in [62, 88, 74, 48, 80]" :key="w" class="mi-skel" :style="{ width: `${w}%` }" />
   </div>
   <div v-else class="mi-loading" role="status" aria-live="polite">
     <Spinner :size="20" class="mi-loading-icon" />
-    <span class="mi-muted">{{ label ?? 'Loading…' }}</span>
+    <span class="mi-muted">{{ label ?? $t('shared.loading') }}</span>
   </div>
 </template>

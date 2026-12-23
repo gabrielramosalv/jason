@@ -453,7 +453,7 @@ function onLeave() {
 
 <template>
   <div ref="wrap" class="mi-graph" style="position: relative; flex: 1 1 0; min-height: 0" @pointerdown.stop>
-    <EmptyState v-if="!graph.nodes.length" icon="reasoning" text="No reasoning in this cycle" relevant />
+    <EmptyState v-if="!graph.nodes.length" icon="reasoning" :text="$t('reasoning.none')" relevant />
     <VueFlow
       v-else
       :nodes="nodes"
@@ -477,18 +477,18 @@ function onLeave() {
       <template #edge-badged="p"><GraphEdge v-bind="p" /></template>
       <GraphTools :signature="signature" :hold="active" :follow="active" :focus="focusIds" />
     </VueFlow>
-    <section v-if="graph.nodes.length" class="mi-panel mi-card mi-gflowlog" aria-label="Step by Step" :style="flowStyle">
+    <section v-if="graph.nodes.length" class="mi-panel mi-card mi-gflowlog" :aria-label="$t('reasoning.stepByStep')" :style="flowStyle">
       <div class="mi-ph" :style="{ cursor: listOpen ? 'grab' : 'default', userSelect: 'none' }" @pointerdown="listOpen && dragFlow($event, 'move')">
-        <IconButton v-if="active" icon="rollback" label="Exit Step by Step" muted @click="stop" />
+        <IconButton v-if="active" icon="rollback" :label="$t('reasoning.exitStepByStep')" muted @click="stop" />
         <span style="color: var(--text); display: inline-grid; margin-left: var(--sp-8)"><Icon name="play" /></span>
-        <h2>Step by Step</h2>
+        <h2>{{ $t('reasoning.stepByStep') }}</h2>
         <Count v-if="active">{{ frames.length ? cursor + 1 : 0 }} / {{ frames.length }}</Count>
         <span style="margin-left: auto; display: inline-flex; align-items: center; gap: var(--sp-4)">
-          <IconButton icon="previous" label="Previous" :disabled="!active || (cursor <= 0 && !canPreviousCycle)" @click="step(-1)" />
-          <IconButton :icon="playing ? 'pause' : 'play'" :label="playing ? 'Pause' : 'Play'" :disabled="!frames.length" @click="onPlay" />
-          <IconButton icon="next" label="Next" :disabled="!frames.length || (active && cursor >= frames.length - 1 && !canNextCycle)" @click="onNext" />
+          <IconButton icon="previous" :label="$t('reasoning.previous')" :disabled="!active || (cursor <= 0 && !canPreviousCycle)" @click="step(-1)" />
+          <IconButton :icon="playing ? 'pause' : 'play'" :label="playing ? $t('reasoning.pause') : $t('reasoning.play')" :disabled="!frames.length" @click="onPlay" />
+          <IconButton icon="next" :label="$t('reasoning.next')" :disabled="!frames.length || (active && cursor >= frames.length - 1 && !canNextCycle)" @click="onNext" />
         </span>
-        <button type="button" class="mi-btn mi-icon mi-x" :title="listOpen ? 'Hide history' : 'Show history'" :aria-label="listOpen ? 'Hide history' : 'Show history'" :aria-expanded="listOpen" @click="toggleList"><span class="mi-gchev" :class="listOpen && 'mi-gchev-open'"><Icon name="chevron-down" /></span></button>
+        <button type="button" class="mi-btn mi-icon mi-x" :title="listOpen ? $t('reasoning.hideHistory') : $t('reasoning.showHistory')" :aria-label="listOpen ? $t('reasoning.hideHistory') : $t('reasoning.showHistory')" :aria-expanded="listOpen" @click="toggleList"><span class="mi-gchev" :class="listOpen && 'mi-gchev-open'"><Icon name="chevron-down" /></span></button>
       </div>
       <template v-if="listOpen">
         <div class="mi-gflowlog-rule" />
@@ -505,10 +505,10 @@ function onLeave() {
         </ol>
         <div aria-hidden="true" style="position: absolute; top: 36px; right: 0; bottom: 12px; width: 6px; cursor: ew-resize; z-index: var(--z-raised)" @pointerdown.stop.prevent="dragFlow($event, 'e')" />
         <div aria-hidden="true" style="position: absolute; left: 0; right: 12px; bottom: 0; height: 6px; cursor: ns-resize; z-index: var(--z-raised)" @pointerdown.stop.prevent="dragFlow($event, 's')" />
-        <div aria-hidden="true" title="Resize" style="position: absolute; right: 0; bottom: 0; width: 12px; height: 12px; cursor: nwse-resize; z-index: var(--z-raised)" @pointerdown.stop.prevent="dragFlow($event, 'se')" />
+        <div aria-hidden="true" :title="$t('reasoning.resize')" style="position: absolute; right: 0; bottom: 0; width: 12px; height: 12px; cursor: nwse-resize; z-index: var(--z-raised)" @pointerdown.stop.prevent="dragFlow($event, 'se')" />
       </template>
     </section>
-    <section v-if="peekItem && peek" class="mi-panel mi-card mi-gpop mi-gpeek" aria-label="Step by Step reading" :style="{ left: `${peek.x}px`, top: `${peek.y}px` }">
+    <section v-if="peekItem && peek" class="mi-panel mi-card mi-gpop mi-gpeek" :aria-label="$t('reasoning.reading')" :style="{ left: `${peek.x}px`, top: `${peek.y}px` }">
       <div class="mi-gflowlog-item">
         <span class="mi-gflowlog-sq"><Icon v-if="peekItem.icon" :name="peekItem.icon === 'badge-new' ? 'plus-lg' : peekItem.icon === 'badge-removed' ? 'minus-lg' : peekItem.icon === 'badge-change' ? 'life-change' : peekItem.icon" /><template v-else>{{ peekItem.index + 1 }}</template></span>
         <span class="mi-gflowlog-body">

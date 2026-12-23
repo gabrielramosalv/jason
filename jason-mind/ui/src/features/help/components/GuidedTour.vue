@@ -161,17 +161,17 @@ onBeforeUnmount(() => {
     class="mi-spot"
     :style="rect ? { left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px` } : { left: '50%', top: '50%', width: '0px', height: '0px' }"
   />
-  <div ref="card" data-tut="card" role="dialog" aria-label="Tutorial" class="mi-tutcard" :style="{ left: `${cardPos.left}px`, top: `${cardPos.top}px` }">
-    <DialogHeader :title="chapter.title" accent close-label="Close tutorial" @close="close" />
+  <div ref="card" data-tut="card" role="dialog" :aria-label="$t('header.tutorial')" class="mi-tutcard" :style="{ left: `${cardPos.left}px`, top: `${cardPos.top}px` }">
+    <DialogHeader :title="chapter.title" accent :close-label="$t('common.closeTutorial')" @close="close" />
     <div style="display: flex; flex-direction: column; gap: var(--sp-8); padding: 0 var(--sp-12) var(--sp-12)">
       <div style="font-size: var(--fs-lead); font-weight: var(--fw-strong)">{{ step.title }}</div>
       <div style="font-size: var(--fs-body); line-height: var(--lh-body); color: var(--text-muted)">{{ step.text }}</div>
       <div style="height: 3px; border-radius: var(--r-sm); background: var(--ov-08); overflow: hidden; margin-top: var(--sp-4)"><div :style="{ height: '100%', width: `${((index + 1) / steps.length) * 100}%`, background: 'var(--accent)', transition: 'width var(--dur) var(--ease)' }" /></div>
       <div style="display: flex; align-items: center; gap: var(--sp-8)">
-        <span style="flex: 1; font-size: var(--fs-small); color: var(--text-muted); font-variant-numeric: tabular-nums">{{ index + 1 }} of {{ steps.length }}</span>
-        <Button @click="chapters">Chapters</Button>
-        <Button :disabled="index === 0" @click="go(index - 1)">Back</Button>
-        <Button variant="primary" @click="go(index + 1)">{{ index === steps.length - 1 ? 'Done' : 'Next' }}</Button>
+        <span style="flex: 1; font-size: var(--fs-small); color: var(--text-muted); font-variant-numeric: tabular-nums">{{ $t('tourUi.stepOf', { index: index + 1, total: steps.length }) }}</span>
+        <Button @click="chapters">{{ $t('tourUi.chapters') }}</Button>
+        <Button :disabled="index === 0" @click="go(index - 1)">{{ $t('tourUi.back') }}</Button>
+        <Button variant="primary" @click="go(index + 1)">{{ index === steps.length - 1 ? $t('tourUi.done') : $t('tourUi.next') }}</Button>
       </div>
     </div>
   </div>

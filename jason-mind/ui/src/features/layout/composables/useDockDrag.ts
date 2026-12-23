@@ -1,5 +1,7 @@
 import { ref } from 'vue'
 import type { Ref } from 'vue'
+import { t } from '@/shared/i18n'
+import type { MessageKey } from '@/shared/i18n'
 import { useLayoutStore } from '@/stores/layout.store'
 import { dropSide, leavesOf, nodeAt, isLeaf } from '../domain/dock-tree'
 import type { DockNode, DropSide, PanelKey } from '../domain/dock-tree'
@@ -24,11 +26,11 @@ export interface DropHint {
   line?: { left: number; top: number; height: number }
 }
 
-const LABELS: Record<Exclude<DropSide, 'tab'>, string> = {
-  left: 'Move to the left',
-  right: 'Move to the right',
-  top: 'Move above',
-  bottom: 'Move below',
+const LABELS: Record<Exclude<DropSide, 'tab'>, MessageKey> = {
+  left: 'drop.left',
+  right: 'drop.right',
+  top: 'drop.top',
+  bottom: 'drop.bottom',
 }
 const THRESHOLD = 5
 
@@ -90,7 +92,7 @@ export function useDockDrag(host: Ref<HTMLElement | null>, model?: DockModel) {
         top: { left: r.left, top: r.top, width: r.width, height: half(r.height) },
         bottom: { left: r.left, top: r.top + half(r.height), width: r.width, height: half(r.height) },
       }[side]
-      return { kind: 'panel', sib, side, box, label: LABELS[side] }
+      return { kind: 'panel', sib, side, box, label: t(LABELS[side]) }
     }
     const header = sec.querySelector<HTMLElement>('.mi-ph')
     const box = boxOf((header ?? sec).getBoundingClientRect())

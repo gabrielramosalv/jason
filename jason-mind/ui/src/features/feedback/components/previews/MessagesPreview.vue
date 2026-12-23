@@ -11,7 +11,7 @@ const ROWS = [
 </script>
 
 <template>
-  <PreviewPanel :tabs="[{ icon: 'message', label: 'Messages' }, { icon: 'reasoning', label: 'Reasoning' }, { icon: 'console', label: 'Console' }]">
+  <PreviewPanel :tabs="[{ icon: 'message', label: $t('panel.msgs') }, { icon: 'reasoning', label: $t('panel.reason') }, { icon: 'console', label: $t('panel.console') }]">
     <div style="display: flex; gap: var(--sp-8); height: 100%; padding: 0 var(--sp-8) var(--sp-8)">
       <nav class="mi-contacts" style="flex: 0 0 150px">
         <div v-for="(c, i) in ['All', 'leader', 'miner2', 'miner3']" :key="c" class="mi-row mi-ct" :style="{ padding: 'var(--sp-8)', background: i ? undefined : 'var(--sel-code)' }"><strong style="font-weight: var(--fw-medium)">{{ c }}</strong></div>

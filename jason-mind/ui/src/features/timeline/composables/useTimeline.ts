@@ -1,4 +1,5 @@
 import { computed, ref, shallowRef, watch } from 'vue'
+import { t } from '@/shared/i18n'
 import type { Ref } from 'vue'
 import { cyclesService } from '@/features/cycles/services/cycles.service'
 import type { CyclePhases } from '@/features/cycles/types/cycle.types'
@@ -65,7 +66,7 @@ export function useTimeline(agent: Ref<string | null>, bounds: Ref<Bounds | null
       }
       error.value = null
     } catch (cause) {
-      error.value = cause instanceof Error ? cause.message : 'Falha ao ler os ciclos.'
+      error.value = cause instanceof Error ? cause.message : t('timeline.readError')
     } finally {
       inflight--
     }

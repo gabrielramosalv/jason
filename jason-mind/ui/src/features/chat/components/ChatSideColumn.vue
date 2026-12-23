@@ -34,7 +34,7 @@ function startResize(e: PointerEvent) {
 
 <template>
   <div class="mi-chatcol" :style="{ width: `${layout.chatColumnWidth}px` }" data-tour="chat">
-    <div class="mi-chatcol-grip" role="separator" aria-orientation="vertical" aria-label="Resize the chat" @pointerdown.prevent="startResize" />
+    <div class="mi-chatcol-grip" role="separator" aria-orientation="vertical" :aria-label="$t('chat.resize')" @pointerdown.prevent="startResize" />
     <DockHost :model="model as never">
       <template #actions-chat><ChatActions /></template>
       <template #body-chat><ChatPanel /></template>

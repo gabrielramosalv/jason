@@ -1,3 +1,4 @@
+import { t } from '@/shared/i18n'
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import type { Leaf, PanelKey } from '@/features/layout/domain/dock-tree'
@@ -66,7 +67,7 @@ export const useSessionStore = defineStore('session', () => {
       const oldest = selected.value?.oldestCycle
       if (cycle.value !== null && oldest != null && cycle.value < oldest) cycle.value = oldest
     } catch (cause) {
-      masError.value = cause instanceof Error ? cause.message : 'Falha ao consultar o MAS.'
+      masError.value = cause instanceof Error ? cause.message : t('inspector.masFailure')
       throw cause
     }
   }

@@ -1,3 +1,4 @@
+import { t } from '@/shared/i18n'
 import { computed, shallowRef, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { ApiClientError } from '@/shared/api'
@@ -79,7 +80,7 @@ export function useAgentState() {
         else session.goLive()
         return
       }
-      error.value = cause instanceof Error ? cause.message : 'Falha ao ler o estado.'
+      error.value = cause instanceof Error ? cause.message : t('inspector.stateFailure')
       throw cause
     }
   }

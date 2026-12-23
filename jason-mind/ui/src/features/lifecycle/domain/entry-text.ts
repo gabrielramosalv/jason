@@ -1,3 +1,5 @@
+import { enumLabel, t } from '@/shared/i18n'
+import type { MessageKey } from '@/shared/i18n'
 import { numericId } from '@/shared/domain/ids'
 import type { LifecycleEntry } from '../types/lifecycle.types'
 
@@ -8,94 +10,94 @@ import type { LifecycleEntry } from '../types/lifecycle.types'
  */
 
 /** Como cada tipo de entidade aparece no meio de uma frase, com o artigo. */
-const THING: Record<string, string> = {
-  belief: 'a belief',
-  event: 'an event',
-  intention: 'an intention',
-  intendedMeans: 'an intended means',
-  subgoal: 'an intended means',
-  message: 'a message',
-  plan: 'a plan',
-  action: 'an action',
-  timer: 'a timer',
+const THING: Record<string, MessageKey> = {
+  belief: 'lc.thing.belief',
+  event: 'lc.thing.event',
+  intention: 'lc.thing.intention',
+  intendedMeans: 'lc.thing.intendedMeans',
+  subgoal: 'lc.thing.subgoal',
+  message: 'lc.thing.message',
+  plan: 'lc.thing.plan',
+  action: 'lc.thing.action',
+  timer: 'lc.thing.timer',
 }
-const thing = (type: string | undefined) => THING[type ?? ''] ?? 'an entity'
+const thing = (type: string | undefined) => t(THING[type ?? ''] ?? 'lc.thing.entity')
 
 /** `SELECTED_INTENTION` vira `selected intention`. */
-const words = (value: string) => value.toLowerCase().replace(/_/g, ' ')
+const words = (value: string) => enumLabel(value)
 
 
 /** O que cada código do servidor quer dizer para a entidade que o recebeu. */
 function byCode(code: string, e: LifecycleEntry): string | null {
   switch (code) {
     case 'BELIEF_PERCEIVED':
-      return 'Perceived in the environment'
+      return t('lc.perceivedInTheEnvironment')
     case 'BELIEF_ADDED_BY_MESSAGE':
-      return `Learned from a message`
+      return t('lc.learnedMessage')
     case 'BELIEF_ADDED_BY_INTENTION':
-      return 'Added by an intended means'
+      return t('lc.addedByAnIntendedMeans')
     case 'BELIEF_REMOVED_BY_ENVIRONMENT':
-      return 'No longer perceived: removed from the belief base'
+      return t('lc.noLongerPerceivedRemovedFrom')
     case 'BELIEF_REMOVED_BY_INTENTION':
-      return 'Removed by an intended means'
+      return t('lc.removedByAnIntendedMeans')
     case 'MESSAGE_RECEIVED':
-      return 'Received by the agent'
+      return t('lc.receivedByTheAgent')
     case 'MESSAGE_READ':
-      return 'Read and processed'
+      return t('lc.readAndProcessed')
     case 'EVENT_TRIGGERED_BY_PERCEPTION':
-      return 'Triggered by a change in the environment'
+      return t('lc.triggeredByAChangeIn')
     case 'EVENT_TRIGGERED_BY_MESSAGE':
-      return `Triggered by a message`
+      return t('lc.triggeredMessage')
     case 'EVENT_TRIGGERED_BY_INTENTION':
-      return 'Triggered by an intended means'
+      return t('lc.triggeredByAnIntendedMeans')
     case 'EVENT_TRIGGERED_BY_FAILURE':
-      return 'Triggered by a failure'
+      return t('lc.triggeredByAFailure')
     case 'EVENT_TRIGGERED_BY_ACTION_FAILURE':
-      return 'Triggered by an action that failed'
+      return t('lc.triggeredByAnActionThat')
     case 'EVENT_SELECTED':
-      return 'Selected to be handled'
+      return t('lc.selectedToBeHandled')
     case 'EVENT_NO_APPLICABLE_PLAN':
-      return 'No applicable plan was found'
+      return t('lc.noApplicablePlanWasFound')
     case 'EVENT_HANDLED':
-      return 'Handled: a plan was chosen for it'
+      return t('lc.handledAPlanWasChosen')
     case 'EVENT_INTENTION_CONTINUED':
-      return 'Handled: the intention waiting for it continued'
+      return t('lc.handledTheIntentionWaitingFor')
     case 'EVENT_GOAL_FAILED':
-      return 'Goal failed: no plan could achieve it'
+      return t('lc.goalFailedNoPlanCould')
     case 'EVENT_DISCARDED':
-      return 'Discarded: no plan was interested in it'
+      return t('lc.discardedNoPlanWasInterested')
     case 'INTENTION_CREATED':
-      return 'Created'
+      return t('lc.created')
     case 'INTENTION_CLEARED':
-      return 'Finished and cleared'
+      return t('lc.finishedAndCleared')
     case 'INTENTION_SELECTED':
-      return 'Selected to run in this cycle'
+      return t('lc.selectedToRunInThis')
     case 'INTENTION_WAITING_EVENT':
-      return 'Waiting for an event to be handled'
+      return t('lc.waitingForAnEventTo')
     case 'INTENTION_WAITING':
-      return 'Waiting'
+      return t('lc.waiting')
     case 'INTENTION_BACK_IN_QUEUE':
-      return 'Back in the queue of running intentions'
+      return t('lc.backInTheQueueOf')
     case 'INTENTION_WAITING_ACTION':
-      return 'Waiting for an action to finish'
+      return t('lc.waitingForAnActionTo')
     case 'INTENTION_SUSPENDED':
-      return 'Suspended'
+      return t('lc.suspended')
     case 'INTENTION_SUBGOAL_PUSHED':
-      return 'Pushed an intended means'
+      return t('lc.pushedAnIntendedMeans')
     case 'MESSAGE_GENERATED_BELIEF':
-      return 'Added a belief to the agent'
+      return t('lc.addedABeliefToThe')
     case 'MESSAGE_GENERATED_EVENT':
-      return 'Triggered an event'
+      return t('lc.triggeredAnEvent')
     case 'MESSAGE_MODIFIED_BELIEF':
-      return 'Updated a belief'
+      return t('lc.updatedABelief')
     case 'EVENT_GENERATED_INTENTION':
-      return 'Started a new intention'
+      return t('lc.startedANewIntention')
     case 'EVENT_GENERATED_SUBGOAL':
-      return 'Pushed an intended means on an existing intention'
+      return t('lc.pushedAnIntendedMeansOn')
     case 'EVENT_GENERATED_FAILURE_EVENT':
-      return 'Triggered a failure event'
+      return t('lc.triggeredAFailureEvent')
     case 'EVENT_REQUEUED':
-      return 'Put back as a new event'
+      return t('lc.putBackAsANew')
     default:
       return null
   }
@@ -106,42 +108,42 @@ function byTimeline(e: LifecycleEntry): string {
   const value = e.value ?? ''
   switch (e.timeline) {
     case 'place':
-      if (value === 'QUEUE') return 'Put in the event queue'
-      if (value === 'PENDING') return 'Set aside as a pending event'
-      if (value === 'SELECTED') return 'Selected to be handled'
-      if (value === 'NONE') return 'Left the queue of running intentions'
-      if (value === 'RUNNING') return 'Back in the queue of running intentions'
-      if (value === 'SELECTED_INTENTION') return 'Selected to run in this cycle'
-      if (value === 'PENDING_INTENTIONS') return 'Waiting'
-      return `Moved to ${words(value)}`
+      if (value === 'QUEUE') return t('lc.putInTheEventQueue')
+      if (value === 'PENDING') return t('lc.setAsideAsAPending')
+      if (value === 'SELECTED') return t('lc.selectedToBeHandled')
+      if (value === 'NONE') return t('lc.leftTheQueueOfRunning')
+      if (value === 'RUNNING') return t('lc.backInTheQueueOf')
+      if (value === 'SELECTED_INTENTION') return t('lc.selectedToRunInThis')
+      if (value === 'PENDING_INTENTIONS') return t('lc.waiting')
+      return t('lc.movedTo', { value: words(value) })
     case 'state':
-      if (value === 'NO_APPLICABLE') return 'No applicable plan was found'
-      if (value === 'SELECTED') return 'Selected to be handled'
-      if (value === 'PENDING') return 'Waiting to be handled'
-      return `Now ${words(value)}`
+      if (value === 'NO_APPLICABLE') return t('lc.noApplicablePlanWasFound')
+      if (value === 'SELECTED') return t('lc.selectedToBeHandled')
+      if (value === 'PENDING') return t('lc.waitingToBeHandled')
+      return t('lc.nowValue', { value: words(value) })
     case 'waitingOn':
-      if (!value || value === 'null') return 'Stopped waiting'
-      if (/^e\d+$/.test(value)) return 'Waiting for an event to be handled'
-      if (/^a\d+$/.test(value)) return 'Waiting for an action to finish'
-      return `Waiting for ${value}`
+      if (!value || value === 'null') return t('lc.stoppedWaiting')
+      if (/^e\d+$/.test(value)) return t('lc.waitingForAnEventTo')
+      if (/^a\d+$/.test(value)) return t('lc.waitingForAnActionTo')
+      return t('lc.waitingFor', { value })
     case 'suspended':
-      return value === 'true' ? 'Suspended' : 'Resumed'
+      return value === 'true' ? t('lc.suspended') : t('lc.resumed')
     case 'currentDeed': {
       // com o deed derivado pela API a frase é "Executed" e o deed aparece num chip
-      if (e.deed) return 'Executed'
+      if (e.deed) return t('lc.executed')
       const n = Number(value)
-      return Number.isInteger(n) ? `Executing deed ${n + 1} of the plan` : 'Executing the plan'
+      return Number.isInteger(n) ? t('lc.deedOf', { n: n + 1 }) : t('lc.executingThePlan')
     }
     case 'annotations':
-      return `Annotations are now ${value || 'empty'}`
+      return t('lc.annotations', { value: value || t('lc.empty') })
     case 'sources':
-      return `Sources are now ${value || 'empty'}`
+      return t('lc.sources', { value: value || t('lc.empty') })
     case 'result':
-      return `Result: ${value || 'none'}`
+      return t('lc.result', { value: value || t('lc.none') })
     case 'stack':
-      return 'Pushed an intended means'
+      return t('lc.pushedAnIntendedMeans')
     default:
-      return e.timeline ? `${words(e.timeline)} is now ${value || 'empty'}` : 'Changed'
+      return e.timeline ? t('lc.timelineNow', { name: words(e.timeline), value: value || t('lc.empty') }) : t('lc.changed')
   }
 }
 
@@ -150,20 +152,20 @@ function effectOnIntention(e: LifecycleEntry): string {
   const value = e.value ?? ''
   switch (e.timeline) {
     case 'place':
-      if (value === 'RUNNING') return 'Put the intention back in the queue'
-      if (value === 'NONE') return 'Took the intention out of the queue'
-      if (value === 'SELECTED_INTENTION') return 'Gave the intention the turn'
-      if (value === 'PENDING_INTENTIONS') return 'Made the intention wait'
-      return `Moved the intention to ${words(value)}`
+      if (value === 'RUNNING') return t('lc.putTheIntentionBackIn')
+      if (value === 'NONE') return t('lc.tookTheIntentionOutOf')
+      if (value === 'SELECTED_INTENTION') return t('lc.gaveTheIntentionTheTurn')
+      if (value === 'PENDING_INTENTIONS') return t('lc.madeTheIntentionWait')
+      return t('lc.movedIntention', { value: words(value) })
     case 'waitingOn':
-      if (!value || value === 'null') return 'Released the intention from its wait'
-      if (/^e\d+$/.test(value)) return 'Made the intention wait for an event'
-      if (/^a\d+$/.test(value)) return 'Made the intention wait for an action'
-      return `Made the intention wait for ${value}`
+      if (!value || value === 'null') return t('lc.releasedTheIntentionFromIts')
+      if (/^e\d+$/.test(value)) return t('lc.madeTheIntentionWaitFor')
+      if (/^a\d+$/.test(value)) return t('lc.madeTheIntentionWaitFor2')
+      return t('lc.madeWaitFor', { value })
     case 'suspended':
-      return value === 'true' ? 'Suspended the intention' : 'Resumed the intention'
+      return value === 'true' ? t('lc.suspendedTheIntention') : t('lc.resumedTheIntention')
     default:
-      return 'Changed the intention'
+      return t('lc.changedTheIntention')
   }
 }
 
@@ -172,31 +174,31 @@ function byEffect(e: LifecycleEntry): string {
   const type = e.entity?.type
   switch (e.kind) {
     case 'GENERATES':
-      if (type === 'message') return 'Sent a message'
-      if (type === 'action') return 'Requested an action'
-      if (type === 'event') return 'Triggered an event'
-      if (type === 'belief') return 'Added a belief'
-      return `Started ${thing(type)}`
+      if (type === 'message') return t('lc.sentAMessage')
+      if (type === 'action') return t('lc.requestedAnAction')
+      if (type === 'event') return t('lc.triggeredAnEvent')
+      if (type === 'belief') return t('lc.addedABelief')
+      return t('lc.startedThing', { thing: thing(type) })
     case 'MODIFIES':
       if (type === 'intention') return effectOnIntention(e)
       if (type === 'belief') {
-        if (e.timeline === 'annotations') return 'Changed the annotations of a belief'
-        if (e.timeline === 'sources') return 'Changed the sources of a belief'
-        return 'Updated a belief'
+        if (e.timeline === 'annotations') return t('lc.changedTheAnnotationsOfA')
+        if (e.timeline === 'sources') return t('lc.changedTheSourcesOfA')
+        return t('lc.updatedABelief')
       }
       if (type === 'intendedMeans' || type === 'subgoal') {
         const n = Number(e.value)
-        if (e.deed) return 'Executed'
-        return e.timeline === 'currentDeed' && Number.isInteger(n) ? `Moved an intended means to deed ${n + 1}` : 'Changed an intended means'
+        if (e.deed) return t('lc.executed')
+        return e.timeline === 'currentDeed' && Number.isInteger(n) ? t('lc.movedDeed', { n: n + 1 }) : t('lc.changedAnIntendedMeans')
       }
-      return `Changed ${thing(type)}`
+      return t('lc.changedThing', { thing: thing(type) })
     case 'REMOVES':
-      if (type === 'belief') return 'Removed a belief'
-      if (type === 'event') return 'Dropped an event'
-      if (type === 'intendedMeans' || type === 'subgoal') return 'Ended an intended means'
-      return `Removed ${thing(type)}`
+      if (type === 'belief') return t('lc.removedABelief')
+      if (type === 'event') return t('lc.droppedAnEvent')
+      if (type === 'intendedMeans' || type === 'subgoal') return t('lc.endedAnIntendedMeans')
+      return t('lc.removedThing', { thing: thing(type) })
     default:
-      return 'Changed'
+      return t('lc.changed')
   }
 }
 
@@ -206,19 +208,19 @@ function byOwner(e: LifecycleEntry, ownerType: string): string {
   const loaded = start && e.moment.step === 'INITIAL_LOAD'
   switch (ownerType) {
     case 'belief':
-      return loaded ? 'Loaded with the program' : start ? 'Added to the belief base' : 'Removed from the belief base'
+      return loaded ? t('lc.loadedWithTheProgram') : start ? t('lc.addedToTheBeliefBase') : t('lc.removedFromTheBeliefBase')
     case 'message':
-      return start ? 'Sent' : 'Discarded'
+      return start ? t('lc.sent') : 'Discarded'
     case 'event':
-      return loaded ? 'Triggered by the program load' : start ? 'Triggered' : 'Ended'
+      return loaded ? t('lc.triggeredByTheProgramLoad') : start ? t('lc.triggered') : t('lc.ended')
     case 'intention':
-      return start ? 'Created' : 'Finished'
+      return start ? t('lc.created') : 'Finished'
     case 'intendedMeans':
-      return start ? 'Started: a plan was chosen for its event' : 'Finished: its plan ended'
+      return start ? t('lc.startedAPlanWasChosen') : t('lc.finishedItsPlanEnded')
     case 'plan':
-      return loaded ? 'Loaded with the program' : start ? 'Added to the plan library' : 'Removed from the plan library'
+      return loaded ? t('lc.loadedWithTheProgram') : start ? t('lc.addedToThePlanLibrary') : t('lc.removedFromThePlanLibrary')
     default:
-      return start ? 'Started' : 'Ended'
+      return start ? t('lc.started') : t('lc.ended')
   }
 }
 
@@ -245,9 +247,9 @@ export function isRedundant(e: LifecycleEntry, all: readonly LifecycleEntry[]): 
 /** O rótulo da linha que mostra a entidade para a qual o valor aponta: o que a intenção espera ou o intended means que empilhou. */
 export function valueEntityLabel(e: LifecycleEntry): string | null {
   if (!e.valueEntity) return null
-  if (e.timeline === 'waitingOn') return 'waiting on'
-  if (e.timeline === 'stack') return 'pushed'
-  return 'now'
+  if (e.timeline === 'waitingOn') return t('lc.waitingOn')
+  if (e.timeline === 'stack') return t('lc.pushed')
+  return t('lc.now')
 }
 
 /** O título da entrada: o que aconteceu, com os dados da própria ocorrência. `ownerType` é o tipo da entidade da janela. */

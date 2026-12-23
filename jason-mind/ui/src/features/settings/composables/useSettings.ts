@@ -1,6 +1,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { describeError } from '@/shared/api/describe-error'
+import { formatNumber, t } from '@/shared/i18n'
 import { useMetricsStore } from '@/stores/metrics.store'
 import { useSessionStore } from '@/stores/session.store'
 import { settingsService } from '../services/settings.service'
@@ -70,7 +71,7 @@ export function useSettings() {
       if (budgetBytes.value !== settings.value.memoryBudgetBytes) body.memoryBudgetBytes = budgetBytes.value
       const res = await settingsService.update(body)
       if (res.data) apply(res.data)
-      notice.value = 'Saved. If the window shrank, the prune runs at the end of the next cycle of each agent; a stopped agent only applies it when it runs again. Values return to the default when the MAS restarts.'
+      notice.value = t('settings.saved')
       error.value = null
     } catch (cause) {
       error.value = describeError(cause)
@@ -80,7 +81,7 @@ export function useSettings() {
   async function saveOverride(agent: string) {
     const n = Number(overrides.value[agent])
     if (!Number.isInteger(n) || n < MIN_RETENTION || n > MAX_RETENTION) {
-      error.value = `Retention of ${agent}: use an integer from ${MIN_RETENTION} to ${MAX_RETENTION.toLocaleString('en-US')}.`
+      error.value = t('settings.retentionRange', { agent, min: formatNumber(MIN_RETENTION), max: formatNumber(MAX_RETENTION) })
       return
     }
     try {
@@ -107,7 +108,7 @@ export function useSettings() {
     const a = agents.value.find((x) => x.name === agent)
     const kept = metrics.value?.agents.find((m) => m.name === agent)?.retainedCycles
     if (!a || kept == null || a.newestCycle == null) return null
-    return kept < configured && a.newestCycle + 1 >= configured ? `${kept} cycles retained of ${configured} configured: the window shrank because of the memory budget or a manual prune.` : null
+    return kept < configured && a.newestCycle + 1 >= configured ? t('settings.windowShrank', { kept, configured }) : null
   }
 
   // poda manual [D-149]

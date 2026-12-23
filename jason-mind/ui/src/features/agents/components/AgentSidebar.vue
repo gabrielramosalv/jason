@@ -27,8 +27,8 @@ function startResize(e: PointerEvent) {
 </script>
 
 <template>
-  <aside class="mi-panel mi-flat mi-agside" data-tour="agents" aria-label="Agents" :style="{ width: `${layout.agentsWidth + 1}px` }">
-    <div class="mi-agres" role="separator" aria-orientation="vertical" aria-label="Resize agents sidebar" @pointerdown.prevent="startResize" />
+  <aside class="mi-panel mi-flat mi-agside" data-tour="agents" :aria-label="$t('agents.title')" :style="{ width: `${layout.agentsWidth + 1}px` }">
+    <div class="mi-agres" role="separator" aria-orientation="vertical" :aria-label="$t('agents.resize')" @pointerdown.prevent="startResize" />
     <div class="mi-aglist" style="flex: 1 1 0; min-height: 0; overflow-y: auto; padding: var(--sp-4); display: flex; flex-direction: column; gap: var(--sp-4)">
       <button
         v-for="a in agents"
@@ -39,13 +39,13 @@ function startResize(e: PointerEvent) {
         @click="session.allAgents ? session.toggleFocus(a.name) : session.openAgent(a.name)"
       >
         <span style="display: flex; align-items: center; gap: var(--sp-8)">
-          <StatusDot style="flex-shrink: 0" title="state" :color="agentDot(a)" />
+          <StatusDot style="flex-shrink: 0" :title="$t('agents.state')" :color="agentDot(a)" />
           
           <strong style="font-weight: var(--fw-medium); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{ a.name }}</strong>
-          <span style="flex-shrink: 0; margin-left: auto; color: var(--text-muted); font-size: var(--fs-small); font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: var(--sp-4)" title="cycles"><Icon name="cycle" :size="11" />{{ a.newestCycle ?? 0 }}</span>
+          <span style="flex-shrink: 0; margin-left: auto; color: var(--text-muted); font-size: var(--fs-small); font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: var(--sp-4)" :title="$t('agents.cycles')"><Icon name="cycle" :size="11" />{{ a.newestCycle ?? 0 }}</span>
         </span>
       </button>
-      <p v-if="!agents.length" class="mi-empty">No agents registered yet</p>
+      <p v-if="!agents.length" class="mi-empty">{{ $t('agents.none') }}</p>
     </div>
   </aside>
 </template>

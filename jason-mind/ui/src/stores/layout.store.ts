@@ -36,10 +36,10 @@ export const CHAT_WIDTH_MIN = 260
 
 /** Tamanhos de texto: cada um é o fator que multiplica todos os font-size da UI (`--font-scale`); o layout não ganha zoom. */
 export const TEXT_SIZES = [
-  { key: 'small', label: 'Small', scale: 0.9 },
-  { key: 'default', label: 'Default', scale: 1 },
-  { key: 'large', label: 'Large', scale: 1.15 },
-  { key: 'xlarge', label: 'Extra large', scale: 1.3 },
+  { key: 'small', label: 'settings.textSize.small', scale: 0.9 },
+  { key: 'default', label: 'settings.textSize.default', scale: 1 },
+  { key: 'large', label: 'settings.textSize.large', scale: 1.15 },
+  { key: 'xlarge', label: 'settings.textSize.xlarge', scale: 1.3 },
 ] as const
 export type TextSize = (typeof TEXT_SIZES)[number]['key']
 

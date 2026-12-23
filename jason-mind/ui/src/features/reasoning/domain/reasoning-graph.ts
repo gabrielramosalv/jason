@@ -1,3 +1,4 @@
+import { t } from '@/shared/i18n'
 import type { Plan } from '@/features/inspector/types/state.types'
 import type { EntityRef, PhaseName, ReasoningStep } from '../types/reasoning.types'
 import { STEPS } from './step-catalog'
@@ -127,7 +128,7 @@ const nodeId = (entity: string, step: ReasoningStep) => `${entity}@${selectionKe
 const entityOf = (id: string) => (id.includes('@') ? id.slice(0, id.lastIndexOf('@')) : id)
 
 /** O título do passo, com a iteração e a ocorrência quando o passo se repete no ciclo. */
-const stepTitle = (info: StepInfo, s: ReasoningStep) => `${info.title}${s.ordinal > 1 ? ` ${s.ordinal}` : ''}${s.iteration > 0 ? ` · it ${s.iteration + 1}` : ''}`
+const stepTitle = (info: StepInfo, s: ReasoningStep) => `${info.title}${s.ordinal > 1 ? ` ${s.ordinal}` : ''}${s.iteration > 0 ? t('reasoning.iteration', { n: s.iteration + 1 }) : ''}`
 
 /** O tipo da ocorrência do Life cycle que o chip teve no passo; nulo quando só foi escolhido ou usado. */
 export const lifecycleKind = (c: StepChip): LifecycleTarget['kind'] => (c.removed ? 'END' : c.isNew ? 'START' : c.changed ? 'CHANGE' : null)
@@ -141,13 +142,13 @@ const targetOf = (c: StepChip, step: ReasoningStep, kind: LifecycleTarget['kind'
 const changeBadges = (c: StepChip, step: ReasoningStep): EdgeBadge[] => [
   // a mensagem enviada leva o ícone de enviar; a que chega ao receptor (Perceive) continua sendo criada
   ...(c.isNew
-    ? [c.entityType === 'message' && step.step !== 'PERCEIVE' ? { icon: 'send' as const, label: 'sent', at: targetOf(c, step, 'START') } : { icon: 'badge-new' as const, label: 'created', at: targetOf(c, step, 'START') }]
+    ? [c.entityType === 'message' && step.step !== 'PERCEIVE' ? { icon: 'send' as const, label: t('reasoning.badge.sent'), at: targetOf(c, step, 'START') } : { icon: 'badge-new' as const, label: t('reasoning.badge.created'), at: targetOf(c, step, 'START') }]
     : []),
   // o intended means que executa um deed (muda o `currentDeed`) é o único modificar com ícone próprio: o raio da ação
   ...(c.changed
-    ? [{ icon: (step.changed.some((e) => e.id === c.id && e.timeline === 'currentDeed') ? 'chip-action' : 'badge-change') as 'chip-action' | 'badge-change', label: 'modified', at: targetOf(c, step, 'CHANGE') }]
+    ? [{ icon: (step.changed.some((e) => e.id === c.id && e.timeline === 'currentDeed') ? 'chip-action' : 'badge-change') as 'chip-action' | 'badge-change', label: t('reasoning.badge.modified'), at: targetOf(c, step, 'CHANGE') }]
     : []),
-  ...(c.removed ? [{ icon: 'badge-removed' as const, label: 'removed', at: targetOf(c, step, 'END') }] : []),
+  ...(c.removed ? [{ icon: 'badge-removed' as const, label: t('reasoning.badge.removed'), at: targetOf(c, step, 'END') }] : []),
 ]
 
 /**
@@ -271,7 +272,7 @@ export function buildGraph(steps: readonly ReasoningStep[], plans: ReadonlyMap<s
         if (!chip.chosen || !chip.id) continue
         putChip(chip, chip.id, info, step)
         chosenIds.add(chip.id)
-        link(stepId, nodeId(chip.id, step), 'chosen', [{ icon: 'verdict-ok', label: 'selected', at: targetOf(chip, step, null) }])
+        link(stepId, nodeId(chip.id, step), 'chosen', [{ icon: 'verdict-ok', label: t('reasoning.badge.selected'), at: targetOf(chip, step, null) }])
       }
       // duas opções rejeitadas aparecem de início; cada clique no "Show more" acrescenta mais 3, até aparecerem todas
       const rejected = nature.filter((c) => !c.chosen && !!c.id)
@@ -313,7 +314,7 @@ export function buildGraph(steps: readonly ReasoningStep[], plans: ReadonlyMap<s
       // quem causou entra na etapa (usado, sem ação) quando só agiu noutra; sem chip conhecido a causa se perde e a etapa liga o efeito
       const causes = [...(causesOf.get(id) ?? (chip.isNew ? eventCauses : []))].filter((by) => {
         if (by === id) return false
-        if (!nodes.has(nodeId(by, step)) && known.has(by)) putChip({ ...known.get(by)!, zone: 'nature', effects: [], isNew: false, changed: false, removed: false, tip: 'Used by the step' }, by, info, step, false)
+        if (!nodes.has(nodeId(by, step)) && known.has(by)) putChip({ ...known.get(by)!, zone: 'nature', effects: [], isNew: false, changed: false, removed: false, tip: t('reasoning.usedByStep') }, by, info, step, false)
         return nodes.has(nodeId(by, step))
       })
       if (causes.length) for (const by of causes) link(nodeId(by, step), nid, 'cause', badges)
@@ -336,7 +337,7 @@ export function buildGraph(steps: readonly ReasoningStep[], plans: ReadonlyMap<s
       changedAt = new Map()
       removedAt = new Map()
       pending.push({ source: `step:${selectionKey(step)}`, target: ownerNode, role: 'step', badge: null, order: base + 1 })
-      putChip({ ...known.get(owner)!, zone: 'nature', effects: [], isNew: false, changed: false, removed: false, tip: 'Used by the step' }, owner, info, step, false)
+      putChip({ ...known.get(owner)!, zone: 'nature', effects: [], isNew: false, changed: false, removed: false, tip: t('reasoning.usedByStep') }, owner, info, step, false)
     }
   }
 

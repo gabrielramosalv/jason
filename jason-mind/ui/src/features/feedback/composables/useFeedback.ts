@@ -1,5 +1,5 @@
 import { computed, reactive } from 'vue'
-import { FEATURES, SUS } from '../domain/questions'
+import { FEATURES, SUS_COUNT } from '../domain/questions'
 import { sendFeedback } from '../services/feedback.service'
 
 export interface FeatureAnswer {
@@ -24,7 +24,7 @@ const state = reactive(blank())
 
 // passo 0: código; depois uma funcionalidade por passo; depois uma afirmação do SUS por passo; por último, o fim
 const FIRST_SUS = 1 + FEATURES.length
-const END = FIRST_SUS + SUS.length
+const END = FIRST_SUS + SUS_COUNT
 
 export function useFeedback() {
   const feature = computed(() => (state.step >= 1 && state.step < FIRST_SUS ? FEATURES[state.step - 1]! : null))
@@ -64,7 +64,7 @@ export function useFeedback() {
     if (state.sending === 'sending' || state.sending === 'sent') return
     state.sending = 'sending'
     try {
-      await sendFeedback({ id: state.id, code: state.code.trim(), version, features: ratings(), sus: SUS.map((_, i) => state.sus[i] ?? null) })
+      await sendFeedback({ id: state.id, code: state.code.trim(), version, features: ratings(), sus: Array.from({ length: SUS_COUNT }, (_, i) => state.sus[i] ?? null) })
       state.sending = 'sent'
     } catch {
       state.sending = 'failed'

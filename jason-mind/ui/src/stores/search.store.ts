@@ -1,4 +1,5 @@
 import { computed, ref } from 'vue'
+import { t } from '@/shared/i18n'
 import { defineStore } from 'pinia'
 import { searchService } from '@/features/search/services/search.service'
 import type { SearchHit, SearchResponse, SearchType } from '@/features/search/types/search.types'
@@ -44,7 +45,7 @@ export const useSearchStore = defineStore('search', () => {
       index.value = 0
       error.value = null
     } catch (cause) {
-      if (mine === generation) error.value = cause instanceof Error ? cause.message : 'Falha na busca.'
+      if (mine === generation) error.value = cause instanceof Error ? cause.message : t('search.failed')
     } finally {
       if (mine === generation) loading.value = false
     }
@@ -64,7 +65,7 @@ export const useSearchStore = defineStore('search', () => {
       index.value = 0
       error.value = null
     } catch (cause) {
-      if (mine === generation) error.value = cause instanceof Error ? cause.message : 'Falha na busca.'
+      if (mine === generation) error.value = cause instanceof Error ? cause.message : t('search.failed')
     } finally {
       if (mine === generation) loading.value = false
     }

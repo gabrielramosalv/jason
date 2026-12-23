@@ -44,12 +44,12 @@ function drag(e: PointerEvent, mode: 'move' | 'size') {
 </script>
 
 <template>
-  <section v-if="layout.chatFloating && layout.chatFloatOpen" class="mi-chatfloat" aria-label="Chat" data-tour="chat" :style="{ left: `${box.x}px`, top: `${box.y}px`, width: `${box.w}px`, height: `${box.h}px` }">
+  <section v-if="layout.chatFloating && layout.chatFloatOpen" class="mi-chatfloat" :aria-label="$t('chat.title')" data-tour="chat" :style="{ left: `${box.x}px`, top: `${box.y}px`, width: `${box.w}px`, height: `${box.h}px` }">
     <div class="mi-ph" style="cursor: grab" @pointerdown.prevent="drag($event, 'move')">
       <span style="color: var(--text); display: inline-grid; margin-left: var(--sp-8)"><Icon name="sparkle" /></span>
-      <h2>Chat</h2>
+      <h2>{{ $t('chat.title') }}</h2>
       <span style="margin-left: auto; display: inline-flex; align-items: center; gap: var(--sp-4)"><ChatActions /></span>
-      <IconButton icon="hide" label="Hide" muted @click="layout.chatFloatOpen = false" />
+      <IconButton icon="hide" :label="$t('panel.hide')" muted @click="layout.chatFloatOpen = false" />
     </div>
     <ChatPanel />
     <span class="mi-chatfloat-rz" aria-hidden="true" @pointerdown.prevent="drag($event, 'size')" />

@@ -10,6 +10,7 @@ import EntityChip from '@/shared/components/EntityChip.vue'
 import SourceChip from '@/shared/components/SourceChip.vue'
 import { planText } from '@/features/reasoning/domain/plan-text'
 import { lifecycleService } from '@/features/lifecycle/services/lifecycle.service'
+import { formatNumber, locale, localeTag, t } from '@/shared/i18n'
 import { Button, Icon, IconButton, RingButton, MenuItem } from '@/shared/ui'
 import { agentDot } from '@/features/agents/domain/agent-status'
 import { renderMarkdown } from '../domain/markdown'
@@ -77,6 +78,15 @@ const totalChars = computed(() => (chat.context ? chat.context.parts.reduce((n, 
 /** Só depois da primeira resposta: a janela ocupada é a da última rodada (entrada + saída), não a soma das rodadas de ferramentas. */
 const perChar = computed(() => (lastStats.value && totalChars.value ? lastStats.value.lastPromptCount / totalChars.value : 0))
 const partTokens = computed(() => (lastStats.value ? chat.context?.parts ?? [] : []).map((p, i) => ({ ...p, tokens: Math.round(p.chars * perChar.value), color: PALETTE[i % PALETTE.length]! })))
+/** O Mind API nomeia as partes do prompt em inglês ("Instructions", "alice · cycle 3"); a tela mostra no idioma escolhido. */
+function partLabel(p: { label: string; kind: string }): string {
+  if (p.kind === 'harness') return t('chat.part.instructions')
+  if (p.kind === 'question') return t('chat.part.question')
+  if (p.kind === 'history') return t('chat.part.history', { count: /\((\d+)\)/.exec(p.label)?.[1] ?? 0 })
+  if (p.label === 'System summary') return t('chat.part.summary')
+  const state = /^(.*) · cycle (\d+)$/.exec(p.label)
+  return state ? t('chat.part.state', { agent: state[1]!, cycle: state[2]! }) : p.label
+}
 const promptTokens = computed(() => lastStats.value?.lastPromptCount ?? 0)
 const answerTokens = computed(() => lastStats.value?.lastEvalCount ?? 0)
 const usedTokens = computed(() => promptTokens.value + answerTokens.value)
@@ -86,32 +96,20 @@ const nearLimit = computed(() => usedPct.value >= 80)
 const scroller = ref<HTMLElement | null>(null)
 const field = ref<HTMLTextAreaElement | null>(null)
 
-const SINGLE_SUGGESTIONS = [
-  'Sobre o que é esse exemplo e qual é o objetivo do agente?',
-  'O que o agente está fazendo agora e por quê?',
-  'Algo aqui parece errado, parado ou repetitivo?',
-  'De onde veio cada crença importante (percepção, outro agente ou nota própria)?',
-  'O que vale investigar em seguida neste agente?',
-]
-const MULTI_SUGGESTIONS = [
-  'Sobre o que é esse exemplo?',
-  'Como esses agentes colaboram e o que trocam entre si?',
-  'Onde está o gargalo ou o problema neste momento?',
-  'Qual agente está mais ativo e qual está só esperando?',
-  'O que vale investigar em seguida?',
-]
-const fixedSuggestions = computed(() => (targets.value.length === 1 ? SINGLE_SUGGESTIONS : MULTI_SUGGESTIONS))
+const SINGLE_SUGGESTIONS = ['chat.fixed.single.1', 'chat.fixed.single.2', 'chat.fixed.single.3', 'chat.fixed.single.4', 'chat.fixed.single.5'] as const
+const MULTI_SUGGESTIONS = ['chat.fixed.multi.1', 'chat.fixed.multi.2', 'chat.fixed.multi.3', 'chat.fixed.multi.4', 'chat.fixed.multi.5'] as const
+const fixedSuggestions = computed(() => (targets.value.length === 1 ? SINGLE_SUGGESTIONS : MULTI_SUGGESTIONS).map((key) => t(key)))
 /** As perguntas do modelo; sem elas (falha ou ainda sem resposta), as fixas. */
 const shownSuggestions = computed(() => (chat.suggestions.length ? chat.suggestions : fixedSuggestions.value).slice(0, 4))
 /** As perguntas sugeridas são do sistema ou do agente em foco; pedem-se só com a conta conectada e a lista à vista. */
-watch(() => [ai.chatgpt?.connected, ai.model, followed.value, chat.view] as const, ([connected, model, agent, view]) => {
+watch(() => [ai.chatgpt?.connected, ai.model, followed.value, chat.view, locale.value] as const, ([connected, model, agent, view]) => {
   if (connected && model && view === 'list') void chat.loadSuggestions(agent)
 }, { immediate: true })
 
 function toggleAgent(name: string) {
   const on = targets.value.includes(name)
   if (!on && targets.value.length >= MAX_AGENTS) {
-    notice.value = `No máximo ${MAX_AGENTS} agentes por pergunta.`
+    notice.value = t('chat.maxAgents', { max: MAX_AGENTS })
     return
   }
   notice.value = null
@@ -122,7 +120,7 @@ function toggleAgent(name: string) {
 const cycleOf = (name: string) => (name === followed.value ? session.cycle : null)
 /** Com um agente selecionado a pergunta é só sobre ele, no ciclo visto na linha do tempo; o chip mostra isso. */
 const scoped = computed(() => (followed.value ? session.agents.find((a) => a.name === followed.value) ?? null : null))
-const scopeLabel = computed(() => (session.cycle === null ? 'latest cycle' : `cycle ${session.cycle}`))
+const scopeLabel = computed(() => (session.cycle === null ? t('chat.scopeLatest') : t('chat.scopeCycle', { cycle: session.cycle })))
 
 /** A consulta em andamento, para o indicador dizer o que o modelo está lendo. */
 function runningSubject(t: ChatTurn): string | undefined {
@@ -241,7 +239,7 @@ async function mountChips() {
     const cycle = el.getAttribute('data-cycle')
     const vnode = cycle === null
       ? h(AgentTag, { name })
-      : h('span', { class: 'mi-cycle-chip' }, [h(AgentTag, { name }), h(CycleLink, { cycle, title: `Go to cycle ${cycle} of ${name}` })])
+      : h('span', { class: 'mi-cycle-chip' }, [h(AgentTag, { name }), h(CycleLink, { cycle, title: t('chat.goToCycle', { cycle, agent: name }) })])
     vnode.appContext = instance?.appContext ?? null
     el.textContent = ''
     render(vnode, el)
@@ -270,7 +268,7 @@ const VIEW_PANELS: Record<string, PanelKey> = { source: 'code', intentions: 'int
 function openView(link: Extract<MindLink, { kind: 'view' }>) {
   const named = link.agent ? session.agents.find((a) => a.name === link.agent) : null
   if (link.agent && !named) {
-    warn(`Agent ${link.agent} does not exist in this system.`)
+    warn(t('chat.noAgent', { agent: link.agent }))
     return
   }
   if (link.view === 'agents-map') {
@@ -318,14 +316,14 @@ function followLink(el: Element) {
   }
   const agent = link ? session.agents.find((a) => a.name === link.agent) : null
   if (!link || !agent) {
-    warn(link ? `Agent ${link.agent} does not exist in this system.` : 'This reference is not valid.')
+    warn(link ? t('chat.noAgent', { agent: link.agent }) : t('chat.invalidRef'))
     return
   }
   if (link.kind === 'cycle') {
     const oldest = agent.oldestCycle
     const newest = agent.newestCycle
     if (oldest == null || newest == null || link.cycle < oldest || link.cycle > newest) {
-      warn(`Cycle ${link.cycle} of ${agent.name} is not kept (kept: ${oldest ?? '—'} to ${newest ?? '—'}).`)
+      warn(t('chat.cycleGone', { cycle: link.cycle, agent: agent.name, oldest: oldest ?? '—', newest: newest ?? '—' }))
       return
     }
     session.openAgentAt(agent.name, link.cycle)
@@ -346,7 +344,7 @@ async function openSource(el: HTMLElement) {
   await sourceIndex.ensure(candidates)
   const agent = candidates.find((n) => !file || sourceIndex.has(n, file))
   if (!agent) {
-    warn(file ? `${file} is not part of the code of ${candidates.join(', ') || 'any agent here'}.` : 'No agent to show this code for.')
+    warn(file ? t('chat.fileNotIn', { file, agents: candidates.join(', ') || t('chat.anyAgent') }) : t('chat.noAgentCode'))
     return
   }
   session.openAgent(agent)
@@ -369,8 +367,8 @@ function onAnswerClick(e: MouseEvent | KeyboardEvent) {
     if (e instanceof KeyboardEvent) return
     const code = copy.closest('.mi-code-block')?.querySelector('pre')?.textContent ?? ''
     void navigator.clipboard.writeText(code).then(() => {
-      copy.textContent = 'Copied'
-      window.setTimeout(() => (copy.textContent = 'Copy'), 1500)
+      copy.textContent = t('chat.copied')
+      window.setTimeout(() => (copy.textContent = t('chat.copy')), 1500)
     })
     return
   }
@@ -386,15 +384,16 @@ const isLast = (i: number) => i === chat.turns.length - 1
 const heading = computed(() => {
   if (chat.title) return chat.title
   const first = chat.turns.find((t) => t.role === 'user')?.content.replace(/\s+/g, ' ').trim() ?? ''
-  return first.length > 60 ? `${first.slice(0, 59).trimEnd()}…` : first || 'New conversation'
+  return first.length > 60 ? `${first.slice(0, 59).trimEnd()}…` : first || t('chat.newConversation')
 })
-/** "now", "5 min ago", "2 h ago", "3 d ago": há quanto tempo foi a última atividade da conversa. */
+/** "agora", "há 5 min", "há 2 h", "há 3 d": há quanto tempo foi a última atividade da conversa, no idioma da interface. */
 function ago(at: number): string {
   const s = Math.max(0, Math.round((Date.now() - at) / 1000))
-  if (s < 60) return 'now'
-  if (s < 3600) return `${Math.floor(s / 60)} min ago`
-  if (s < 86400) return `${Math.floor(s / 3600)} h ago`
-  return `${Math.floor(s / 86400)} d ago`
+  if (s < 60) return t('chat.now')
+  const relative = new Intl.RelativeTimeFormat(localeTag.value, { numeric: 'always', style: 'narrow' })
+  if (s < 3600) return relative.format(-Math.floor(s / 60), 'minute')
+  if (s < 86400) return relative.format(-Math.floor(s / 3600), 'hour')
+  return relative.format(-Math.floor(s / 86400), 'day')
 }
 const listError = ref<string | null>(null)
 async function openConversation(id: string) {
@@ -402,7 +401,7 @@ async function openConversation(id: string) {
   try {
     await chat.openConversation(id)
   } catch {
-    listError.value = 'This conversation is no longer kept by the Mind API.'
+    listError.value = t('chat.convGone')
     await chat.loadConversations()
   }
 }
@@ -411,7 +410,7 @@ async function removeConversation(id: string) {
   try {
     await chat.deleteConversation(id)
   } catch {
-    listError.value = 'Could not delete the conversation.'
+    listError.value = t('chat.deleteFailed')
     /** Se a conversa já não existe no Mind API, o destino é o mesmo: a lista. */
     if (id === chat.conversationId) chat.showList()
     else await chat.loadConversations()
@@ -460,45 +459,45 @@ const needsSignIn = computed(() => (ai.chatgpt !== null || ai.chatgptError !== n
 </script>
 
 <template>
-  <div class="mi-chat" aria-label="Chat with the agent" data-tour="chat">
+  <div class="mi-chat" :aria-label="$t('chat.label')" data-tour="chat">
     <header v-if="!needsSignIn && chat.view === 'conversation'" class="mi-chat-head">
-      <IconButton icon="arrow-left" label="Back to the conversations" @click="chat.showList()" />
+      <IconButton icon="arrow-left" :label="$t('chat.back')" @click="chat.showList()" />
       <h3 class="mi-chat-title" :title="heading">{{ heading }}</h3>
-      <IconButton v-if="chat.conversationId" icon="trash-simple" label="Delete the conversation" @click="removeConversation(chat.conversationId)" />
+      <IconButton v-if="chat.conversationId" icon="trash-simple" :label="$t('chat.delete')" @click="removeConversation(chat.conversationId)" />
     </header>
     <div ref="scroller" class="mi-chat-list">
       <div v-if="needsSignIn" class="mi-chat-empty mi-chat-choose">
         <img v-if="!logoFailed" :src="logoSrc" alt="ChatGPT" width="40" height="40" class="mi-chat-logo" referrerpolicy="no-referrer" @error="logoFailed = true" />
-        <p v-if="ai.chatgpt && !ai.chatgpt.storageAvailable" class="mi-chat-error">This machine cannot protect the credentials, so sign-in is disabled.</p>
+        <p v-if="ai.chatgpt && !ai.chatgpt.storageAvailable" class="mi-chat-error">{{ $t('chat.noStorage') }}</p>
         <Button variant="primary" class="mi-chat-signin-btn" :loading="waiting ? true : undefined" :disabled="!!ai.chatgpt && !ai.chatgpt.storageAvailable" @click="connectChatGpt()">
-          {{ waiting ? 'Waiting for the browser…' : 'Continue with ChatGPT' }}
+          {{ waiting ? $t('settings.waiting') : $t('settings.continueChatGpt') }}
         </Button>
         <div v-if="waiting" class="mi-chat-signin-row">
-          <Button class="mi-chat-signin-btn" @click="connectChatGpt()">Open the sign-in page again</Button>
-          <Button class="mi-chat-signin-btn" @click="cancelSignIn()">Cancel</Button>
+          <Button class="mi-chat-signin-btn" @click="connectChatGpt()">{{ $t('settings.reopenSignIn') }}</Button>
+          <Button class="mi-chat-signin-btn" @click="cancelSignIn()">{{ $t('common.cancel') }}</Button>
         </div>
-        <p v-if="manualUrl" class="mi-chat-account">The browser did not open. <a :href="manualUrl" target="_blank" rel="noopener noreferrer">Open the sign-in page</a></p>
+        <p v-if="manualUrl" class="mi-chat-account">{{ $t('settings.browserFailed') }} <a :href="manualUrl" target="_blank" rel="noopener noreferrer">{{ $t('settings.openSignIn') }}</a></p>
         <p v-if="ai.chatgptError" class="mi-chat-error">{{ ai.chatgptError }}</p>
-        <p class="mi-chat-account mi-chat-plan-note">Uses the plan of your own ChatGPT account. Limits are shared with ChatGPT; see ChatGPT Settings → Usage.</p>
+        <p class="mi-chat-account mi-chat-plan-note">{{ $t('chat.planNote') }}</p>
       </div>
-      <section v-else-if="chat.view === 'list' && chat.conversations.length" class="mi-chat-convs" aria-label="Conversations">
+      <section v-else-if="chat.view === 'list' && chat.conversations.length" class="mi-chat-convs" :aria-label="$t('chat.conversations')">
         <p v-if="listError" class="mi-chat-error" role="alert">{{ listError }}</p>
         <ul>
           <li v-for="c in chat.conversations" :key="c.id">
             <button type="button" class="mi-chat-conv" @click="openConversation(c.id)">
-              <span class="mi-chat-conv-title">{{ c.title || 'Untitled' }}</span>
+              <span class="mi-chat-conv-title">{{ c.title || $t('chat.untitled') }}</span>
               <span class="mi-chat-conv-meta"><Icon name="clock" :size="11" />{{ ago(c.updatedAt) }}</span>
             </button>
           </li>
         </ul>
       </section>
       <div v-else-if="chat.view === 'list'" class="mi-chat-empty">
-        <p v-if="targets.length === 1">Ask about <strong>{{ targets[0] }}</strong>. Its state at the selected cycle goes with your question, and the model can query the Mind API for anything else.</p>
-        <p v-else-if="targets.length">Ask about <strong>{{ targets.length }} agents</strong>. The state of each one goes with your question, and the model can query the Mind API for anything else.</p>
-        <p v-else>Ask about the system. A summary of every agent goes with your question, and the model queries the Mind API for the details.</p>
+        <p v-if="targets.length === 1"><strong>{{ $t('chat.askOneLead', { name: targets[0]! }) }}</strong> {{ $t('chat.askOne') }}</p>
+        <p v-else-if="targets.length"><strong>{{ $t('chat.askManyLead', { count: targets.length }) }}</strong> {{ $t('chat.askMany') }}</p>
+        <p v-else>{{ $t('chat.askSystem') }}</p>
       </div>
       <div v-for="(t, i) in needsSignIn || chat.view === 'list' ? [] : chat.turns" :key="i" class="mi-chat-turn" :class="[`mi-chat-${t.role}`, { 'mi-chat-failed': t.error }]">
-        <section v-if="t.tools?.length" class="mi-chat-tools" aria-label="Mind API queries">
+        <section v-if="t.tools?.length" class="mi-chat-tools" :aria-label="$t('chat.queries')">
           <ul>
             <li v-for="(u, k) in t.tools" :key="`tool-${k}`" :class="{ 'mi-chat-tool-failed': u.status === 'failed' }">
               <button type="button" class="mi-chat-tool-row" :aria-expanded="openTools.has(`${i}-${k}`)" @click="toggleTool(`${i}-${k}`)">
@@ -506,17 +505,17 @@ const needsSignIn = computed(() => (ai.chatgpt !== null || ai.chatgptError !== n
                   <AiSparkles v-if="u.status === 'running'" :size="12" class="mi-chat-load" />
                   <Icon v-else-if="u.status === 'failed'" name="close" :size="12" />
                 </span>
-                <span class="mi-chat-tool-text"><code>{{ u.name }}</code> {{ toolSubject(u.name, u.arguments) }}<em v-if="u.status === 'failed'"> · failed</em></span>
+                <span class="mi-chat-tool-text"><code>{{ u.name }}</code> {{ toolSubject(u.name, u.arguments) }}<em v-if="u.status === 'failed'"> · {{ $t('chat.failed') }}</em></span>
                 <Icon name="chevron-down" :size="12" class="mi-chat-tool-chev" :class="{ 'mi-chat-tool-open': openTools.has(`${i}-${k}`) }" />
               </button>
               <div v-if="openTools.has(`${i}-${k}`)" class="mi-chat-tool-detail">
-                <p>Parameters</p>
+                <p>{{ $t('chat.parameters') }}</p>
                 <JsonCode :text="prettyJson(u.arguments)" />
-                <p>Result</p>
-                <pre v-if="u.status === 'running'">Running…</pre>
+                <p>{{ $t('chat.result') }}</p>
+                <pre v-if="u.status === 'running'">{{ $t('chat.running') }}</pre>
                 <div v-else-if="u.output && !isJson(u.output)" class="mi-chat-tool-md mi-md" v-html="renderMarkdown(u.output, agentNames)" />
                 <JsonCode v-else-if="u.output" :text="prettyJson(u.output)" />
-                <pre v-else>{{ u.error ?? 'No result.' }}</pre>
+                <pre v-else>{{ u.error ?? $t('chat.noResult') }}</pre>
               </div>
             </li>
           </ul>
@@ -524,50 +523,50 @@ const needsSignIn = computed(() => (ai.chatgpt !== null || ai.chatgptError !== n
         <div v-if="t.role === 'assistant' && !t.error && t.content" class="mi-chat-text mi-md" @click="onAnswerClick" @keydown="onAnswerClick" v-html="renderMarkdown(t.content, agentNames, sourcesOf(t))" :data-agents="(t.agents?.length ? t.agents : targets).join(',')" />
         <div v-else-if="!(t.role === 'assistant' && chat.busy && isLast(i) && t.phase !== 'writing')" class="mi-chat-text">{{ t.content }}</div>
         <ThinkingIndicator v-if="t.role === 'assistant' && chat.busy && isLast(i) && t.phase && t.phase !== 'writing'" :phase="t.phase" :subject="runningSubject(t)" />
-        <a v-if="t.limit" class="mi-btn mi-chat-manage" :href="CHATGPT_USAGE_URL" target="_blank" rel="noopener noreferrer">Manage usage</a>
-        <div v-if="t.stats" class="mi-chat-meta">{{ t.agents?.join(', ') }} · {{ (t.stats.totalMs / 1000).toFixed(1) }} s · {{ t.stats.promptEvalCount }} + {{ t.stats.evalCount }} tokens</div>
+        <a v-if="t.limit" class="mi-btn mi-chat-manage" :href="CHATGPT_USAGE_URL" target="_blank" rel="noopener noreferrer">{{ $t('chat.manageUsage') }}</a>
+        <div v-if="t.stats" class="mi-chat-meta">{{ t.agents?.join(', ') }} · {{ $t('chat.seconds', { value: formatNumber(t.stats.totalMs / 1000, { maximumFractionDigits: 1, minimumFractionDigits: 1 }) }) }} · {{ formatNumber(t.stats.promptEvalCount) }} + {{ formatNumber(t.stats.evalCount) }} tokens</div>
       </div>
     </div>
 
     <div v-if="ai.chatgpt?.connected" class="mi-chat-composer-wrap">
-      <div v-if="chat.view === 'list' && !chat.busy" class="mi-chat-suggestions" aria-label="Suggested questions">
+      <div v-if="chat.view === 'list' && !chat.busy" class="mi-chat-suggestions" :aria-label="$t('chat.suggested')">
         <div class="mi-chat-suggestions-head">
-          <span>Suggestions</span>
-          <IconButton icon="reload" label="Suggest other questions" muted :disabled="chat.suggestionsLoading" @click="chat.loadSuggestions(followed, true)" />
+          <span>{{ $t('chat.suggestions') }}</span>
+          <IconButton icon="reload" :label="$t('chat.suggestOther')" muted :disabled="chat.suggestionsLoading" @click="chat.loadSuggestions(followed, true)" />
         </div>
-        <p v-if="chat.suggestionsLoading" class="mi-chat-suggestions-wait"><AiSparkles :size="12" class="mi-chat-load" />Writing questions about this system…</p>
+        <p v-if="chat.suggestionsLoading" class="mi-chat-suggestions-wait"><AiSparkles :size="12" class="mi-chat-load" />{{ $t('chat.suggestionsWait') }}</p>
         <template v-else><Button v-for="s in shownSuggestions" :key="s" class="mi-chat-suggest" @click="submit(s)">{{ s }}</Button></template>
       </div>
       <p v-if="notice" class="mi-chat-error">{{ notice }}</p>
       <div class="mi-chat-composer">
-        <textarea ref="field" v-model="draft" rows="2" :placeholder="scoped ? `Ask about ${scoped.name}…` : 'Ask about the agents…'" @input="grow" @keydown="onKey" />
+        <textarea ref="field" v-model="draft" rows="2" :placeholder="scoped ? $t('chat.askAboutNamed', { name: scoped.name }) : $t('chat.askAboutAgents')" @input="grow" @keydown="onKey" />
         <div class="mi-chat-actions">
           <div class="mi-chat-left">
           <div v-if="scoped" class="mi-chat-chips">
-            <span class="mi-btn mi-chat-chip mi-chat-scope" :title="`The question goes with the state of ${scoped.name}, ${scopeLabel}`" style="cursor: default">
+            <span class="mi-btn mi-chat-chip mi-chat-scope" :title="$t('chat.scopeTitle', { name: scoped.name, scope: scopeLabel })" style="cursor: default">
               <StatusDot :color="agentDot(scoped)" />{{ scoped.name }} · {{ scopeLabel }}
             </span>
           </div>
           <div v-else style="position: relative">
-            <IconButton icon="plus-lg" label="Add agents" aria-haspopup="listbox" :aria-expanded="agentMenu" @click="agentMenu = !agentMenu; modelMenu = false" />
+            <IconButton icon="plus-lg" :label="$t('chat.addAgents')" aria-haspopup="listbox" :aria-expanded="agentMenu" @click="agentMenu = !agentMenu; modelMenu = false" />
             <template v-if="agentMenu">
               <div class="mi-scrim" @click="agentMenu = false" />
-              <div role="listbox" aria-multiselectable="true" aria-label="Agents" class="mi-pop mi-chat-pop" style="left: 0; bottom: 38px; min-width: 210px">
+              <div role="listbox" aria-multiselectable="true" :aria-label="$t('agents.title')" class="mi-pop mi-chat-pop" style="left: 0; bottom: 38px; min-width: 210px">
                 <MenuItem v-for="a in session.agents" :key="a.name" role="option" :selected="targets.includes(a.name)" @click="toggleAgent(a.name)">
                   <StatusDot :color="agentDot(a)" />
                   <strong style="font-weight: var(--fw-medium)">{{ a.name }}</strong>
-                  <span style="margin-left: auto; padding-left: var(--sp-16); color: var(--text-muted); font-size: var(--fs-small); font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: var(--sp-4)" title="cycles"><Icon name="cycle" :size="11" />{{ a.newestCycle ?? 0 }}</span>
+                  <span style="margin-left: auto; padding-left: var(--sp-16); color: var(--text-muted); font-size: var(--fs-small); font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: var(--sp-4)" :title="$t('agents.cycles')"><Icon name="cycle" :size="11" />{{ a.newestCycle ?? 0 }}</span>
                   <Icon v-if="targets.includes(a.name)" name="check" :size="12" />
                 </MenuItem>
-                <p v-if="!session.agents.length" class="mi-empty">No agents registered yet</p>
+                <p v-if="!session.agents.length" class="mi-empty">{{ $t('agents.none') }}</p>
               </div>
             </template>
           </div>
           <div v-if="!scoped && !chips.length" class="mi-chat-chips">
-            <span class="mi-btn mi-chat-chip mi-chat-scope" title="The question goes with a summary of every agent; the model queries the Mind API for the details" style="cursor: default">System summary · queries</span>
+            <span class="mi-btn mi-chat-chip mi-chat-scope" :title="$t('chat.summaryTitle')" style="cursor: default">{{ $t('chat.summaryChip') }}</span>
           </div>
           <div v-if="!scoped && chips.length" class="mi-chat-chips">
-            <Button v-for="a in chips" :key="a.name" class="mi-chat-chip" :title="`Remove ${a.name}`" :aria-label="`Remove ${a.name}`" @click="toggleAgent(a.name)">
+            <Button v-for="a in chips" :key="a.name" class="mi-chat-chip" :title="$t('chat.remove', { name: a.name })" :aria-label="$t('chat.remove', { name: a.name })" @click="toggleAgent(a.name)">
               <StatusDot :color="agentDot(a)" />{{ a.name }}
               <Icon name="close" :size="10" />
             </Button>
@@ -575,48 +574,48 @@ const needsSignIn = computed(() => (ai.chatgpt !== null || ai.chatgptError !== n
           </div>
           <div class="mi-chat-right">
             <div style="position: relative">
-              <RingButton :percent="usedPct" :title="`Context window: ${usedPct}% of the context window`" label="Context window" :expanded="meterOpen" @click="openAbove($event); meterOpen = !meterOpen; modelMenu = false; agentMenu = false" />
+              <RingButton :percent="usedPct" :title="$t('chat.contextPercent', { percent: usedPct })" :label="$t('chat.context')" :expanded="meterOpen" @click="openAbove($event); meterOpen = !meterOpen; modelMenu = false; agentMenu = false" />
               <Teleport to=".mi-root"><template v-if="meterOpen">
                 <div class="mi-scrim" @click="meterOpen = false" />
-                <div role="dialog" aria-label="Context window" class="mi-pop mi-chat-ctx" :style="popStyle">
-                  <div class="mi-chat-ctx-head"><strong>Context window</strong><span>{{ ai.model }} · {{ ai.contextWindow.toLocaleString() }} tokens{{ ai.contextWindowEstimated ? ' (estimated)' : '' }}</span></div>
-                  <p v-if="!lastStats" class="mi-empty">Send a question to measure the context.</p>
+                <div role="dialog" :aria-label="$t('chat.context')" class="mi-pop mi-chat-ctx" :style="popStyle">
+                  <div class="mi-chat-ctx-head"><strong>{{ $t('chat.context') }}</strong><span>{{ $t('chat.contextHead', { model: ai.model, tokens: formatNumber(ai.contextWindow), estimated: ai.contextWindowEstimated ? $t('chat.estimated') : '' }) }}</span></div>
+                  <p v-if="!lastStats" class="mi-empty">{{ $t('chat.contextEmpty') }}</p>
                   <template v-else>
-                    <p class="mi-chat-ctx-total">{{ usedTokens.toLocaleString() }} / {{ ai.contextWindow.toLocaleString() }} tokens ({{ usedPct }}%) <em v-if="ai.contextWindowEstimated">estimated</em></p>
-                    <div class="mi-chat-ctx-bar" role="img" :aria-label="`${usedPct}% of the context used`">
-                      <span v-for="p in partTokens" :key="p.label" :style="{ width: `${(p.tokens / ai.contextWindow) * 100}%`, background: p.color }" :title="p.label" />
-                      <span v-if="answerTokens" :style="{ width: `${(answerTokens / ai.contextWindow) * 100}%`, background: 'var(--text-subtle)' }" title="Current answer" />
+                    <p class="mi-chat-ctx-total">{{ $t('chat.contextTotal', { used: formatNumber(usedTokens), window: formatNumber(ai.contextWindow), percent: usedPct }) }} <em v-if="ai.contextWindowEstimated">{{ $t('chat.estimatedShort') }}</em></p>
+                    <div class="mi-chat-ctx-bar" role="img" :aria-label="$t('chat.contextUsed', { percent: usedPct })">
+                      <span v-for="p in partTokens" :key="p.label" :style="{ width: `${(p.tokens / ai.contextWindow) * 100}%`, background: p.color }" :title="partLabel(p)" />
+                      <span v-if="answerTokens" :style="{ width: `${(answerTokens / ai.contextWindow) * 100}%`, background: 'var(--text-subtle)' }" :title="$t('chat.currentAnswer')" />
                     </div>
                     <ul class="mi-chat-ctx-list">
-                      <li v-for="p in partTokens" :key="p.label"><i :style="{ background: p.color }" /><span class="mi-chat-ctx-name">{{ p.label }}</span><span>{{ p.tokens.toLocaleString() }}</span></li>
-                      <li v-if="answerTokens"><i style="background: var(--text-subtle)" /><span class="mi-chat-ctx-name">Current answer</span><span>{{ answerTokens.toLocaleString() }}</span></li>
-                      <li><i class="mi-chat-ctx-free" /><span class="mi-chat-ctx-name">Free</span><span>{{ freeTokens.toLocaleString() }}</span></li>
+                      <li v-for="p in partTokens" :key="p.label"><i :style="{ background: p.color }" /><span class="mi-chat-ctx-name">{{ partLabel(p) }}</span><span>{{ formatNumber(p.tokens) }}</span></li>
+                      <li v-if="answerTokens"><i style="background: var(--text-subtle)" /><span class="mi-chat-ctx-name">{{ $t('chat.currentAnswer') }}</span><span>{{ formatNumber(answerTokens) }}</span></li>
+                      <li><i class="mi-chat-ctx-free" /><span class="mi-chat-ctx-name">{{ $t('chat.free') }}</span><span>{{ formatNumber(freeTokens) }}</span></li>
                     </ul>
-                    <p class="mi-chat-ctx-note">{{ `Last round: prompt ${lastStats!.lastPromptCount.toLocaleString()} + answer ${lastStats!.lastEvalCount.toLocaleString()} tokens reported by ChatGPT; the split by part is estimated from its characters.` }}</p>
-                    <p v-if="lastStats!.promptEvalCount + lastStats!.evalCount !== usedTokens" class="mi-chat-ctx-note">All rounds with tool calls: {{ (lastStats!.promptEvalCount + lastStats!.evalCount).toLocaleString() }} tokens ({{ lastStats!.promptEvalCount.toLocaleString() }} in + {{ lastStats!.evalCount.toLocaleString() }} out)</p>
-                    <p v-if="nearLimit" class="mi-chat-error">Over 80% of the context window: the conversation is close to the model's limit. Clear it or ask about fewer agents.</p>
+                    <p class="mi-chat-ctx-note">{{ $t('chat.lastRound', { prompt: formatNumber(lastStats!.lastPromptCount), answer: formatNumber(lastStats!.lastEvalCount) }) }}</p>
+                    <p v-if="lastStats!.promptEvalCount + lastStats!.evalCount !== usedTokens" class="mi-chat-ctx-note">{{ $t('chat.allRounds', { total: formatNumber(lastStats!.promptEvalCount + lastStats!.evalCount), prompt: formatNumber(lastStats!.promptEvalCount), answer: formatNumber(lastStats!.evalCount) }) }}</p>
+                    <p v-if="nearLimit" class="mi-chat-error">{{ $t('chat.nearLimit') }}</p>
                   </template>
                 </div>
               </template></Teleport>
             </div>
             <div style="position: relative">
-              <Button variant="ghost" class="mi-chat-model" title="Model" aria-label="Model" aria-haspopup="listbox" :aria-expanded="modelMenu" @click="openAbove($event); modelMenu = !modelMenu; agentMenu = false; meterOpen = false">{{ ai.model }}<Icon name="chevron-down" :size="10" /></Button>
+              <Button variant="ghost" class="mi-chat-model" :title="$t('chat.model')" :aria-label="$t('chat.model')" aria-haspopup="listbox" :aria-expanded="modelMenu" @click="openAbove($event); modelMenu = !modelMenu; agentMenu = false; meterOpen = false">{{ ai.model }}<Icon name="chevron-down" :size="10" /></Button>
               <Teleport to=".mi-root"><template v-if="modelMenu">
                 <div class="mi-scrim" @click="modelMenu = false" />
-                <div role="listbox" aria-label="Models" class="mi-pop mi-chat-pop" :style="{ ...popStyle, width: 'max-content', minWidth: '220px', maxWidth: 'calc(100vw - 24px)' }">
+                <div role="listbox" :aria-label="$t('chat.models')" class="mi-pop mi-chat-pop" :style="{ ...popStyle, width: 'max-content', minWidth: '220px', maxWidth: 'calc(100vw - 24px)' }">
                   <MenuItem v-for="m in ai.models" :key="m.name" role="option" :selected="m.name === ai.model" @click="ai.model = m.name; modelMenu = false">
                     <strong style="font-weight: var(--fw-medium); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ m.label ?? m.name }}</strong>
                   </MenuItem>
-                  <p v-if="!ai.models.length" class="mi-empty">{{ ai.modelsError ?? 'No models listed' }}</p>
+                  <p v-if="!ai.models.length" class="mi-empty">{{ ai.modelsError ?? $t('chat.noModels') }}</p>
                 </div>
               </template></Teleport>
             </div>
-          <IconButton v-if="!chat.busy" icon="arrow-up" label="Send" :primary="canSend" :disabled="!canSend" @click="submit()" />
-          <IconButton v-else icon="stop-square" label="Stop" strong @click="chat.stop()" />
+          <IconButton v-if="!chat.busy" icon="arrow-up" :label="$t('chat.send')" :primary="canSend" :disabled="!canSend" @click="submit()" />
+          <IconButton v-else icon="stop-square" :label="$t('chat.stop')" strong @click="chat.stop()" />
           </div>
         </div>
       </div>
-      <p v-if="ai.chatgpt.planUsage" class="mi-chat-plan">Using ChatGPT plan · <a :href="CHATGPT_USAGE_URL" target="_blank" rel="noopener noreferrer">Manage usage</a></p>
+      <p v-if="ai.chatgpt.planUsage" class="mi-chat-plan">{{ $t('chat.usingPlan') }} · <a :href="CHATGPT_USAGE_URL" target="_blank" rel="noopener noreferrer">{{ $t('chat.manageUsage') }}</a></p>
     </div>
   </div>
 </template>

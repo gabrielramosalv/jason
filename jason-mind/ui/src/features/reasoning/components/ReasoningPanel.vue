@@ -96,7 +96,7 @@ function onGraphLifecycleAt(target: LifecycleTarget) {
 <template>
   <div class="mi-tracer-wrap" style="position: relative; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column" @pointerdown.capture="rememberClick">
     <Notice v-if="error">{{ error }}</Notice>
-    <div v-if="showLoading" class="mi-loading-overlay"><LoadingState label="Loading reasoning…" /></div>
+    <div v-if="showLoading" class="mi-loading-overlay"><LoadingState :label="$t('reasoning.loading')" /></div>
     <ReasoningGraph :steps="steps" :plans="plansById" :focus-entity="focus?.entityId ?? null" @lifecycle="onGraphLifecycle" @lifecycle-at="onGraphLifecycleAt" @pick="onGraphPick" />
     <ExplainDialog v-if="explained" :chip="explained.chip" :step="explained.step" :plans="plansById" :anchor="anchor" @close="explained = null" />
   </div>

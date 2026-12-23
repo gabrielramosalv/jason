@@ -2,6 +2,8 @@ import { highlightCode } from './code-highlight'
 import { SOURCE_FILE, formatRange, sourceLabel } from './source-ref'
 import type { SourceHint, SourceLookup } from './source-ref'
 import { parseMindLink } from './mind-link'
+import { locale, t } from '@/shared/i18n'
+import type { MessageKey } from '@/shared/i18n'
 import { ICONS } from '@/shared/ui/icons'
 import { VIEW_BY_ID } from './view-catalog'
 
@@ -35,7 +37,7 @@ function viewCard(href: string, view: string): string {
   const entry = VIEW_BY_ID.get(view)!
   const icon = ICONS[entry.icon]
   const svg = `<svg width="${icon.width}" height="${icon.width}" viewBox="${icon.viewBox}" fill="none" aria-hidden="true">${icon.body}</svg>`
-  return `<a class="mi-view-card" role="link" tabindex="0" data-mind="${href}" title="Open ${entry.name}">${svg}<span class="mi-view-text"><span class="mi-view-name">${entry.name}</span><span class="mi-view-line">${entry.line}</span></span></a>`
+  return `<a class="mi-view-card" role="link" tabindex="0" data-mind="${href}" title="${t('chat.open', { name: t(`view.${entry.id}` as MessageKey) })}">${svg}<span class="mi-view-text"><span class="mi-view-name">${t(`view.${entry.id}` as MessageKey)}</span><span class="mi-view-line">${t(`view.${entry.id}.line` as MessageKey)}</span></span></a>`
 }
 
 /** Os agentes que existem no sistema: só um nome desses vira chip de agente na resposta. */
@@ -59,9 +61,9 @@ const BARE_LINES = /(?<![\w.])\b(?:lines?|ll?\.)[ \t]+(\d{1,6})(?:[ \t]*[-–—
 
 /** O chip único das citações do código-fonte: neutro, com o arquivo e as linhas, e o agente quando a resposta o disse. */
 function sourceChip(label: string, file: string | null, from: number | null, to: number | null, agent: string | null): string {
-  const where = file ? (from == null ? file : `${file}:${formatRange(from, to ?? from)}`) : from == null ? '' : `line ${formatRange(from, to ?? from)}`
+  const where = file ? (from == null ? file : `${file}:${formatRange(from, to ?? from)}`) : from == null ? '' : t('chat.line', { range: formatRange(from, to ?? from) })
   const attrs = `${file ? ` data-source-file="${file}"` : ''}${from == null ? '' : ` data-from="${from}" data-to="${to ?? from}"`}${agent ? ` data-agent="${agent}"` : ''}`
-  return `<span class="mi-src-slot" data-source="1"${attrs} data-title="Open ${where || 'the source code'} in the Source code">${label}</span>`
+  return `<span class="mi-src-slot" data-source="1"${attrs} data-title="${t('chat.openSource', { where: where || t('chat.theSourceCode') })}">${label}</span>`
 }
 
 /** O plano citado pelo rótulo interno (`p__1`): a interface o mostra pelo chip de plano do agente que o tem. */
@@ -201,7 +203,7 @@ export function renderMarkdown(text: string, agents: string[] = [], sources: Sou
   agentPattern = names.length ? new RegExp(`(?<![\\w.-])(?:${[...names].sort((a, b) => b.length - a.length).map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![\\w-])`, 'g') : null
   sourceLookup = sources?.lookup ?? null
   planOwner = sources?.plan ?? null
-  const scope = `${names.join(',')}\u0002${sources?.key ?? ''}\u0002`
+  const scope = `${locale.value}\u0002${names.join(',')}\u0002${sources?.key ?? ''}\u0002`
   return chunks(text).map((chunk) => {
     const key = scope + chunk
     const hit = rendered.get(key)
@@ -317,18 +319,18 @@ function renderUncached(text: string): string {
   return out.join('')
 }
 
-const CALLOUTS: Record<string, string> = { NOTE: 'Note', TIP: 'Tip', IMPORTANT: 'Important', WARNING: 'Warning', CAUTION: 'Caution' }
+const CALLOUTS: Record<string, MessageKey> = { NOTE: 'callout.note', TIP: 'callout.tip', IMPORTANT: 'callout.important', WARNING: 'callout.warning', CAUTION: 'callout.caution' }
 
 /** Citação; quando a primeira linha é `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` ou `[!CAUTION]`, vira um aviso com título. */
 function quote(lines: string[]): string {
   const marker = /^\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*$/i.exec(lines[0] ?? '')
   if (!marker) return `<blockquote>${renderUncached(lines.join('\n'))}</blockquote>`
   const kind = marker[1]!.toUpperCase()
-  return `<div class="mi-callout mi-callout-${kind.toLowerCase()}"><div class="mi-callout-title">${CALLOUTS[kind]}</div>${renderUncached(lines.slice(1).join('\n'))}</div>`
+  return `<div class="mi-callout mi-callout-${kind.toLowerCase()}"><div class="mi-callout-title">${t(CALLOUTS[kind]!)}</div>${renderUncached(lines.slice(1).join('\n'))}</div>`
 }
 
 /** Bloco de código com o nome da linguagem e o botão de copiar; o texto a copiar é o do próprio `<pre>`. */
 function codeBlock(language: string, lines: string[]): string {
   const label = language ? escapeHtml(language) : 'text'
-  return `<div class="mi-code-block"><div class="mi-code-head"><span>${label}</span><button type="button" class="mi-code-copy" data-copy>Copy</button></div><pre><code>${highlightCode(language, lines)}</code></pre></div>`
+  return `<div class="mi-code-block"><div class="mi-code-head"><span>${label}</span><button type="button" class="mi-code-copy" data-copy>${t('chat.copy')}</button></div><pre><code>${highlightCode(language, lines)}</code></pre></div>`
 }

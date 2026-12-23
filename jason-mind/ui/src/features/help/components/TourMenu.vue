@@ -3,7 +3,7 @@ import DialogHeader from '@/shared/components/DialogHeader.vue'
 import { onBeforeUnmount, onMounted } from 'vue'
 import { Icon } from '@/shared/ui'
 import { useUiStore } from '@/stores/ui.store'
-import { ESSENTIAL_KEY, ESSENTIAL_STEPS, TOUR_CHAPTERS } from '../domain/tour-steps'
+import { ESSENTIAL_KEY, TOUR_CHAPTERS, essentialSteps } from '../domain/tour-steps'
 
 /** Menu inicial do tutorial: o tour curto e, abaixo, os capítulos opcionais. */
 const ui = useUiStore()
@@ -19,18 +19,18 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
 
 <template>
   <div class="mi-legscrim" @click="ui.tourMenu = false">
-    <div role="dialog" aria-label="Tutorial" class="mi-legend mi-tourmenu" @click.stop>
-      <DialogHeader title="Tutorial" @close="ui.tourMenu = false" />
+    <div role="dialog" :aria-label="$t('header.tutorial')" class="mi-legend mi-tourmenu" @click.stop>
+      <DialogHeader :title="$t('header.tutorial')" @close="ui.tourMenu = false" />
       <div class="mi-tourmenu-body">
         <button type="button" class="mi-tourmenu-item mi-tourmenu-main" @click="ui.startTour(ESSENTIAL_KEY)">
-          <strong>Essential tour</strong>
-          <span>{{ ESSENTIAL_STEPS.length }} steps: the parts you use most. Start here.</span>
+          <strong>{{ $t('tour.essential') }}</strong>
+          <span>{{ $t('tour.essentialLine', { count: essentialSteps().length }) }}</span>
         </button>
-        <strong class="mi-tourmenu-label">Chapters</strong>
+        <strong class="mi-tourmenu-label">{{ $t('tourUi.chapters') }}</strong>
         <button v-for="c in TOUR_CHAPTERS" :key="c.key" type="button" class="mi-tourmenu-item" @click="ui.startTour(c.key)">
           <strong>{{ c.title }}</strong>
           <span>{{ c.blurb }}</span>
-          <em>{{ c.steps.length }} steps</em>
+          <em>{{ $t('tour.stepsCount', { count: c.steps.length }) }}</em>
         </button>
       </div>
     </div>

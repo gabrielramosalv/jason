@@ -1,23 +1,25 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted } from 'vue'
+import LanguageSelect from '@/shared/components/LanguageSelect.vue'
 import { Button, Icon } from '@/shared/ui'
 import type { IconName } from '@/shared/ui'
+import type { MessageKey } from '@/shared/i18n'
 import { useUiStore } from '@/stores/ui.store'
 
 /** Tela de boas-vindas: aparece uma vez por navegador e reabre pelo item Welcome do menu Help. */
 const ui = useUiStore()
 
-const PARTS: { icon: IconName; title: string; text: string }[] = [
-  { icon: 'agents', title: 'Agents view', text: 'All agents on one map, live or replayed step by step. Filter what it shows and follow each agent in focus.' },
-  { icon: 'cycle', title: 'Agent view', text: 'Go cycle by cycle, or only through the relevant ones. The source code and the console, in panels you can drag or float.' },
-  { icon: 'belief', title: 'Agent state', text: 'Beliefs, intentions and events of any cycle, as the agent had them at that moment.' },
-  { icon: 'reasoning', title: 'Reasoning', text: 'The phases of a cycle, a Step by Step replay, and why each plan was accepted or rejected.' },
-  { icon: 'info', title: 'Life cycle', text: 'Click any entity to see why it exists: who created it, what it caused and when it ended.' },
-  { icon: 'search-cycles', title: 'Search and watch points', text: 'Search the cycles, or from a line of code. Watch a line and get a notice when an agent reaches it.' },
-  { icon: 'message', title: 'Messages', text: 'Each agent\'s conversations, or the System chat of all of them. Jump to the cycle of the sender or the receiver.' },
-  { icon: 'timeline-on', title: 'Timeline view', text: 'Many cycles side by side, to find the moment something changed.' },
-  { icon: 'sparkle', title: 'Chat', text: 'Ask about an agent or the system, with suggested questions. Answers link to the cycles they cite.' },
-]
+const PARTS: { icon: IconName; key: string }[] = [
+  { icon: 'agents', key: 'agents' },
+  { icon: 'cycle', key: 'agent' },
+  { icon: 'belief', key: 'state' },
+  { icon: 'reasoning', key: 'reasoning' },
+  { icon: 'info', key: 'lifecycle' },
+  { icon: 'search-cycles', key: 'search' },
+  { icon: 'message', key: 'messages' },
+  { icon: 'timeline-on', key: 'timeline' },
+  { icon: 'sparkle', key: 'chat' },
+] as const
 
 function onKey(e: KeyboardEvent) {
   if (e.key !== 'Escape') return
@@ -30,30 +32,32 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
 
 <template>
   <div class="mi-welcome mi-mapbg" role="dialog" aria-modal="true" aria-labelledby="mi-welcome-title">
+    <div class="mi-welcome-lang"><LanguageSelect /></div>
     <div class="mi-welcome-body">
-      <p class="mi-in mi-welcome-hello" style="--i: 0"><span class="mi-welcome-wave" aria-hidden="true">👋</span>Welcome</p>
-      <h1 id="mi-welcome-title" class="mi-in" style="--i: 1">This is the new Mind Inspector</h1>
-      <p class="mi-in mi-welcome-lead" style="--i: 2">See the reasoning of each agent of your Jason system, cycle by cycle: what it perceived, which plan it chose, what it intended and what it did.</p>
+      <p class="mi-in mi-welcome-hello" style="--i: 0"><span class="mi-welcome-wave" aria-hidden="true">👋</span>{{ $t('welcome.hello') }}</p>
+      <h1 id="mi-welcome-title" class="mi-in" style="--i: 1">{{ $t('welcome.title') }}</h1>
+      <p class="mi-in mi-welcome-lead" style="--i: 2">{{ $t('welcome.lead') }}</p>
       <div class="mi-welcome-grid">
-        <div v-for="(p, n) in PARTS" :key="p.title" class="mi-in mi-welcome-part" :style="{ '--i': 3 + n }">
+        <div v-for="(p, n) in PARTS" :key="p.key" class="mi-in mi-welcome-part" :style="{ '--i': 3 + n }">
           <span class="mi-welcome-icon"><Icon :name="p.icon" /></span>
           <div>
-            <strong>{{ p.title }}</strong>
-            <p>{{ p.text }}</p>
+            <strong>{{ $t(`welcome.part.${p.key}.title` as MessageKey) }}</strong>
+            <p>{{ $t(`welcome.part.${p.key}.text` as MessageKey) }}</p>
           </div>
         </div>
       </div>
       <div class="mi-in mi-welcome-actions" style="--i: 12">
-        <Button variant="primary" @click="ui.closeWelcome()">Get started</Button>
-        <Button variant="ghost" @click="ui.closeWelcome(); ui.startTour()">Take the tour</Button>
+        <Button variant="primary" @click="ui.closeWelcome()">{{ $t('welcome.start') }}</Button>
+        <Button variant="ghost" @click="ui.closeWelcome(); ui.startTour()">{{ $t('welcome.tour') }}</Button>
       </div>
-      <p class="mi-in mi-credit mi-welcome-credit" style="--i: 13">Developed by <a href="https://github.com/gabrielramosalv" target="_blank" rel="noopener noreferrer">Gabriel Lima</a> · Built on <a href="https://jason-lang.github.io/" target="_blank" rel="noopener noreferrer">Jason</a>, by Jomi F. Hübner and Rafael H. Bordini</p>
+      <p class="mi-in mi-credit mi-welcome-credit" style="--i: 13">{{ $t('settings.credit') }} <a href="https://github.com/gabrielramosalv" target="_blank" rel="noopener noreferrer">Gabriel Lima</a> · {{ $t('settings.creditBuilt') }} <a href="https://jason-lang.github.io/" target="_blank" rel="noopener noreferrer">Jason</a>, {{ $t('settings.creditBy') }}</p>
     </div>
   </div>
 </template>
 
 <style scoped>
 .mi-welcome { position: fixed; inset: 0; z-index: calc(var(--z-tour) + 3); display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; overflow: auto; padding: var(--sp-24); background: var(--bg-main); color: var(--text); }
+.mi-welcome-lang { position: absolute; top: var(--sp-16); right: var(--sp-16); z-index: var(--z-raised); }
 .mi-welcome-body { position: relative; z-index: var(--z-raised); width: 960px; max-width: 100%; display: flex; flex-direction: column; gap: var(--sp-12); }
 .mi-welcome-hello { margin: 0; display: flex; align-items: center; gap: var(--sp-8); font-size: var(--fs-display); font-weight: var(--fw-strong); letter-spacing: -0.01em; color: var(--text); }
 .mi-welcome-wave { display: inline-block; font-size: var(--fs-display); line-height: var(--lh-none); transform-origin: 70% 75%; animation: mi-welcome-wave 900ms ease-in-out 500ms 1 both; }

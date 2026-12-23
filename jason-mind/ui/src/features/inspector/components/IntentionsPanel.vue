@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '@/shared/i18n'
 import LoadingState from '@/shared/components/LoadingState.vue'
 import EmptyState from '@/shared/components/EmptyState.vue'
 import { computed, ref } from 'vue'
@@ -19,11 +20,11 @@ import type { Intention } from '../types/state.types'
 const inspector = useInspectorStore()
 
 const SECTIONS: { key: IntentionCategory; label: string; icon: IconName }[] = [
-  { key: 'executing', label: 'Executing', icon: 'int-executing' },
-  { key: 'environment', label: 'Waiting (action)', icon: 'int-environment' },
-  { key: 'waiting', label: 'Waiting', icon: 'int-waiting' },
-  { key: 'queue', label: 'Queue', icon: 'int-queue' },
-  { key: 'suspended', label: 'Suspended', icon: 'int-suspended' },
+  { key: 'executing', get label() { return t('inspector.int.executing') }, icon: 'int-executing' },
+  { key: 'environment', get label() { return t('inspector.int.environment') }, icon: 'int-environment' },
+  { key: 'waiting', get label() { return t('inspector.int.waiting') }, icon: 'int-waiting' },
+  { key: 'queue', get label() { return t('inspector.int.queue') }, icon: 'int-queue' },
+  { key: 'suspended', get label() { return t('inspector.int.suspended') }, icon: 'int-suspended' },
 ]
 
 const intentions = computed(() => inspector.state?.intentions ?? [])
@@ -58,8 +59,8 @@ function openMore(it: Intention, ev: MouseEvent) {
 
 <template>
   <div class="mi-body-scroll">
-    <LoadingState v-if="!inspector.state" skeleton label="Loading the cycle…" />
-    <EmptyState v-if="inspector.state && !intentions.length" icon="panel-intentions" text="No intentions in this cycle" relevant />
+    <LoadingState v-if="!inspector.state" skeleton :label="$t('inspector.loadingCycle')" />
+    <EmptyState v-if="inspector.state && !intentions.length" icon="panel-intentions" :text="$t('inspector.noIntentions')" relevant />
     <template v-for="(g, n) in groups" :key="g.key">
       <PanelSection :label="g.label" :icon="g.icon" :count="g.items.length" :open="inspector.isOpen(`int-${g.key}`)" :divider="n > 0" @toggle="inspector.toggleSection(`int-${g.key}`)">
         <div class="mi-chips">
@@ -71,7 +72,7 @@ function openMore(it: Intention, ev: MouseEvent) {
               <template v-for="(gl, n) in shownGoals(it)" :key="gl.level.intendedMeansId">
                 <div v-if="hiddenGoals(it).length && n === shownGoals(it).length - 1" class="mi-goalrow">
                   <span class="mi-golink" aria-hidden="true"><Icon name="goal-link" /></span>
-                  <button type="button" class="mi-bchip" :title="`Show ${hiddenGoals(it).length} more intended means`" style="background: transparent; color: var(--text-muted); cursor: pointer" @click="openMore(it, $event)">Show more (+{{ hiddenGoals(it).length }})</button>
+                  <button type="button" class="mi-bchip" :title="$t('inspector.showMoreMeans', { count: hiddenGoals(it).length })" style="background: transparent; color: var(--text-muted); cursor: pointer" @click="openMore(it, $event)">{{ $t('inspector.showMore', { count: hiddenGoals(it).length }) }}</button>
                 </div>
                 <div class="mi-goalrow">
                   <span class="mi-golink" aria-hidden="true"><Icon name="goal-link" /></span>
@@ -83,6 +84,6 @@ function openMore(it: Intention, ev: MouseEvent) {
         </div>
       </PanelSection>
     </template>
-    <MoreDialog v-if="more" :title="`More intended means of Intention #${numericId(more.intention.id)}`" :items="moreItems" :anchor="more.anchor" @close="more = null" @pick="more = null" />
+    <MoreDialog v-if="more" :title="$t('inspector.moreMeans', { id: numericId(more.intention.id) })" :items="moreItems" :anchor="more.anchor" @close="more = null" @pick="more = null" />
   </div>
 </template>

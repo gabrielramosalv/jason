@@ -67,14 +67,14 @@ function resizeDock(e: PointerEvent) {
 </script>
 
 <template>
-  <aside v-if="!session.allAgents" class="mi-rail mi-rail-l" aria-label="Timeline tools" data-tour="tools">
-    <IconButton icon="search-cycles" strong label="Search cycles" :dot="novelty.isNew('search')" :pressed="ui.searchOpen" :selected="ui.searchOpen" @click="novelty.markSeen('search'); ui.searchOpen = !ui.searchOpen" />
-    <IconButton icon="relevant-cycles" strong :label="ui.relevantOnly ? 'Show all cycles' : 'Show only relevant cycles'" :dot="novelty.isNew('relevant')" :pressed="ui.relevantOnly" :selected="ui.relevantOnly" @click="novelty.markSeen('relevant'); ui.relevantOnly = !ui.relevantOnly" />
+  <aside v-if="!session.allAgents" class="mi-rail mi-rail-l" :aria-label="$t('nav.timelineTools')" data-tour="tools">
+    <IconButton icon="search-cycles" strong :label="$t('nav.searchCycles')" :dot="novelty.isNew('search')" :pressed="ui.searchOpen" :selected="ui.searchOpen" @click="novelty.markSeen('search'); ui.searchOpen = !ui.searchOpen" />
+    <IconButton icon="relevant-cycles" strong :label="ui.relevantOnly ? $t('nav.showAllCycles') : $t('nav.showRelevant')" :dot="novelty.isNew('relevant')" :pressed="ui.relevantOnly" :selected="ui.relevantOnly" @click="novelty.markSeen('relevant'); ui.relevantOnly = !ui.relevantOnly" />
   </aside>
   <div class="mi-stage" style="position: relative; flex: 1 1 0; min-height: 0; min-width: 0; display: flex; flex-direction: column">
     <SearchBox v-if="ui.searchOpen && !session.allAgents" @close="ui.searchOpen = false" />
-    <p v-if="!session.selectedAgent && session.masError && !session.mas" class="mi-emptybig" style="margin: auto" role="status">No connection to the Mind API. Check that the MAS is running; this page keeps trying.</p>
-    <p v-else-if="!session.selectedAgent" class="mi-emptybig" style="margin: auto">Waiting for the first agent of the MAS…</p>
+    <p v-if="!session.selectedAgent && session.masError && !session.mas" class="mi-emptybig" style="margin: auto" role="status">{{ $t('nav.noConnection') }}</p>
+    <p v-else-if="!session.selectedAgent" class="mi-emptybig" style="margin: auto">{{ $t('nav.waitingAgent') }}</p>
     <AllAgentsView v-else-if="session.allAgents" />
     <template v-else>
       <template v-if="timeline">
@@ -99,7 +99,7 @@ function resizeDock(e: PointerEvent) {
           </FloatingHost>
         </div>
         <template v-if="layout.timelineTree">
-          <div class="mi-tldockgrip" role="separator" aria-orientation="horizontal" aria-label="Resize height" @pointerdown.prevent="resizeDock" />
+          <div class="mi-tldockgrip" role="separator" aria-orientation="horizontal" :aria-label="$t('nav.resizeHeight')" @pointerdown.prevent="resizeDock" />
           <div class="mi-tldockbox" :style="{ height: `${layout.timelineHeight}px` }">
             <DockHost :model="timelineDock">
               <template #count-int><Count>{{ intCount }}</Count></template>

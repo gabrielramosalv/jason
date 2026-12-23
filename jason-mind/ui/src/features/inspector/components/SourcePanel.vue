@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { enumLabel } from '@/shared/i18n'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import EntityChip from '@/shared/components/EntityChip.vue'
 import { numericId } from '@/shared/domain/ids'
@@ -190,8 +191,8 @@ function startVarsResize(e: PointerEvent) {
       </button>
     </div>
     <div v-else class="mi-runbar-in">
-      <button v-for="i in intentions" :key="i.id" type="button" class="mi-bchip" :title="`${i.state.toLowerCase().replace(/_/g, ' ')}`" :aria-pressed="i.id === inspector.selectedIntentionId" :style="{ flexShrink: 0, cursor: 'pointer', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 'var(--sp-4)', color: 'var(--violet)', background: 'var(--violet-tint)' }" @click="inspector.selectIntention(i.id)">
-        <Icon name="chip-intention" /><span>Intention</span>
+      <button v-for="i in intentions" :key="i.id" type="button" class="mi-bchip" :title="enumLabel(i.state)" :aria-pressed="i.id === inspector.selectedIntentionId" :style="{ flexShrink: 0, cursor: 'pointer', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 'var(--sp-4)', color: 'var(--violet)', background: 'var(--violet-tint)' }" @click="inspector.selectIntention(i.id)">
+        <Icon name="chip-intention" /><span>{{ $t('inspector.intention') }}</span>
         <span class="mi-pill" style="background: var(--ov-08); color: var(--violet)">#{{ numericId(i.id) }}</span>
         <span style="display: inline-flex" :title="intentionCategory(i)"><Icon :name="categoryIcon[intentionCategory(i)]!" /></span>
       </button>
@@ -199,16 +200,16 @@ function startVarsResize(e: PointerEvent) {
   </div>
   <div style="flex: 1 1 auto; min-height: 0; display: flex; gap: 0; padding: 0 var(--sp-4) var(--sp-4); position: relative">
     <div ref="editor" class="mi-editor">
-      <p v-if="!current" class="mi-empty">No source code loaded</p>
+      <p v-if="!current" class="mi-empty">{{ $t('inspector.noSource') }}</p>
       <div v-for="(text, i) in lines" :key="i" class="mi-eline" :data-ln="i + 1" :data-cur="isCurrent(i + 1)" :data-focus="inFocus(i + 1)" :style="isCurrent(i + 1) ? { background: 'var(--violet-tint)', boxShadow: 'inset 3px 0 0 var(--violet)' } : inFocus(i + 1) ? { background: 'var(--blue-tint-faint)', boxShadow: 'inset 3px 0 0 var(--blue)' } : undefined">
-        <button v-if="deedsByLine.has(i + 1)" type="button" class="mi-egut mi-linebtn" :class="{ 'mi-watching': watched(i + 1), 'mi-linebtn-open': menu?.line === i + 1 }" :title="watched(i + 1) ? 'Watching this line: more options' : 'Options for this line'" aria-label="Options for this line" aria-haspopup="menu" :aria-expanded="menu?.line === i + 1" @click="openMenu(i + 1)"><Icon :name="watched(i + 1) ? 'eye' : 'more'" :size="11" /></button>
+        <button v-if="deedsByLine.has(i + 1)" type="button" class="mi-egut mi-linebtn" :class="{ 'mi-watching': watched(i + 1), 'mi-linebtn-open': menu?.line === i + 1 }" :title="watched(i + 1) ? $t('inspector.watching') : $t('inspector.lineOptions')" :aria-label="$t('inspector.lineOptions')" aria-haspopup="menu" :aria-expanded="menu?.line === i + 1" @click="openMenu(i + 1)"><Icon :name="watched(i + 1) ? 'eye' : 'more'" :size="11" /></button>
         <span v-else class="mi-egut" />
         <span class="mi-enum" :style="{ color: isCurrent(i + 1) ? 'var(--violet)' : 'var(--text-muted)' }">{{ i + 1 }}</span>
         <span class="mi-ecode"><span v-for="(tk, k) in highlighted[i] ?? []" :key="k" :style="{ color: TOKEN_COLOR[tk.kind] }">{{ tk.text }}</span></span>
         <span v-if="isCurrent(i + 1) && ghost" class="mi-ghost">{{ ghost }}</span>
         <ul v-if="menu && menu.line === i + 1 && menu.step === 'actions'" class="mi-pop" role="menu" style="top: 22px; left: 30px; list-style: none; margin: 0">
-          <li><button type="button" class="mi-row mi-lineopt" role="menuitem" @click="searchLine(i + 1)"><Icon name="search-small" :size="12" />Search cycles for this line</button></li>
-          <li><button type="button" class="mi-row mi-lineopt" role="menuitem" @click="watchLine(i + 1)"><Icon :name="watched(i + 1) ? 'eye-off' : 'eye'" :size="12" />{{ watched(i + 1) ? 'Stop watching this line' : 'Watch this line' }}</button></li>
+          <li><button type="button" class="mi-row mi-lineopt" role="menuitem" @click="searchLine(i + 1)"><Icon name="search-small" :size="12" />{{ $t('inspector.searchLine') }}</button></li>
+          <li><button type="button" class="mi-row mi-lineopt" role="menuitem" @click="watchLine(i + 1)"><Icon :name="watched(i + 1) ? 'eye-off' : 'eye'" :size="12" />{{ watched(i + 1) ? $t('inspector.stopWatching') : $t('inspector.watchLine') }}</button></li>
         </ul>
         <ul v-else-if="menu && menu.line === i + 1 && menu.step === 'deeds'" class="mi-pop" role="menu" style="top: 22px; left: 30px; list-style: none; margin: 0">
           <li v-for="item in deedsByLine.get(i + 1) ?? []" :key="`${item.plan}-${item.index}`"><button type="button" class="mi-row mi-lineopt" role="menuitem" style="font-family: 'JetBrains Mono', monospace; font-size: var(--fs-small)" @click="pick(item)">{{ item.content }}</button></li>
@@ -216,21 +217,21 @@ function startVarsResize(e: PointerEvent) {
       </div>
     </div>
     <template v-if="varsOpen">
-      <div class="mi-resizer mi-vres" role="separator" aria-orientation="vertical" aria-label="Resize variables" @pointerdown.prevent="startVarsResize" />
+      <div class="mi-resizer mi-vres" role="separator" aria-orientation="vertical" :aria-label="$t('inspector.resizeVars')" @pointerdown.prevent="startVarsResize" />
       <div class="mi-vars" :style="{ flex: `0 0 ${layout.varsWidth}px` }">
         <div class="mi-vhead" style="display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); padding: 0 var(--sp-4) 0 var(--sp-12); margin-bottom: var(--sp-8)">
-          <span style="display: inline-flex; align-items: center; gap: var(--sp-4)"><Icon name="variables" />Variables</span>
-          <IconButton icon="hide" label="Minimize variables" muted @click="layout.varsChoice = false" />
+          <span style="display: inline-flex; align-items: center; gap: var(--sp-4)"><Icon name="variables" />{{ $t('inspector.variables') }}</span>
+          <IconButton icon="hide" :label="$t('inspector.minimizeVars')" muted @click="layout.varsChoice = false" />
         </div>
         <template v-for="(lv, n) in levels" :key="lv.level.intendedMeansId">
           <div v-if="lv.im?.bindings.length" class="mi-vgroup"><EntityChip type="plan" :id="lv.plan?.id ?? lv.level.intendedMeansId" :label="lv.plan ? planText(lv.plan) : lv.level.trigger" icon /></div>
           <div v-for="b in lv.im?.bindings ?? []" :key="`${n}-${b.name}`" class="mi-vrow"><span class="mi-vk">{{ b.name }}</span><span class="mi-vv">{{ b.value }}</span></div>
         </template>
-        <p v-if="!levels.some((l) => l.im?.bindings.length)" class="mi-empty">No variables bound</p>
+        <p v-if="!levels.some((l) => l.im?.bindings.length)" class="mi-empty">{{ $t('inspector.noVars') }}</p>
       </div>
     </template>
     <div v-else style="position: absolute; z-index: var(--z-raised); top: 6px; right: 10px; display: inline-flex; padding: var(--sp-2); background: var(--bg-card); border: 1px solid var(--bd); border-radius: var(--r-lg)">
-      <IconButton icon="variables-show" label="Show variables" muted @click="layout.varsChoice = true" />
+      <IconButton icon="variables-show" :label="$t('inspector.showVars')" muted @click="layout.varsChoice = true" />
     </div>
   </div>
 </template>

@@ -1,4 +1,5 @@
 import { computed, shallowRef, watch } from 'vue'
+import { t } from '@/shared/i18n'
 import type { Ref } from 'vue'
 import { usePolling } from '@/shared/composables/usePolling'
 import { messagesService } from '../services/messages.service'
@@ -122,7 +123,7 @@ export function useMessages(options: Options) {
       if (full) await jumpToEnd(mine)
       error.value = null
     } catch (cause) {
-      error.value = cause instanceof Error ? cause.message : 'Falha ao ler as mensagens.'
+      error.value = cause instanceof Error ? cause.message : t('messages.readError')
       throw cause
     } finally {
       loading.value = false

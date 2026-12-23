@@ -15,6 +15,6 @@ const emit = defineEmits<{ close: [] }>()
       <Icon v-if="icon" :name="icon" />{{ title }}
     </h2>
     <Count v-if="count != null">{{ count }}</Count>
-    <IconButton icon="close" :label="closeLabel ?? 'Close'" muted style="margin-left: auto" @click="emit('close')" />
+    <IconButton icon="close" :label="closeLabel ?? $t('common.close')" muted style="margin-left: auto" @click="emit('close')" />
   </div>
 </template>

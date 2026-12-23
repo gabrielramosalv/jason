@@ -407,7 +407,7 @@ select.mi-grid [data-k]{animation:mi-panel-in var(--dur) var(--ease)}@keyframes 
 .mi-root .mi-select{justify-content:space-between;gap:var(--sp-8);padding-right:var(--sp-8)}
 .mi-root .mi-select-value{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mi-root .mi-select[aria-expanded="true"]{background:linear-gradient(var(--fill-on),var(--fill-on)) var(--fill-base,transparent)}
-.mi-root .mi-select-list{outline:none;z-index:var(--z-popover)}
+.mi-root .mi-select-list{outline:none;z-index:calc(var(--z-tour) + 4)}
 .mi-root .mi-select-check{display:inline-grid;place-items:center;width:12px;flex:none}
 .mi-root .mi-select-list .mi-row[data-active="true"]{background:var(--st-hover)}
 .mi-root .mi-select-list .mi-row[aria-selected="true"]{background:var(--st-sel)}

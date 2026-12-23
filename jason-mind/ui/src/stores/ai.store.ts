@@ -1,5 +1,6 @@
 import { computed, onScopeDispose, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
+import { t } from '@/shared/i18n'
 import type { ChatModel } from '@/features/chat/domain/chat-types'
 import { chatGptService } from '@/features/chat/services/chatgpt.service'
 import type { ChatGptStatus } from '@/features/chat/services/chatgpt.service'
@@ -46,7 +47,7 @@ export const useAiStore = defineStore('ai', () => {
       if (models.value.length && !models.value.some((m) => m.name === model.value)) model.value = models.value[0]!.name
     } catch (cause) {
       models.value = []
-      modelsError.value = cause instanceof Error ? cause.message : 'Falha ao listar os modelos.'
+      modelsError.value = cause instanceof Error ? cause.message : t('chatError.models')
     }
   }
 
@@ -56,7 +57,7 @@ export const useAiStore = defineStore('ai', () => {
       chatgptError.value = null
     } catch (cause) {
       chatgpt.value = null
-      chatgptError.value = cause instanceof Error ? cause.message : 'O Mind API não respondeu.'
+      chatgptError.value = cause instanceof Error ? cause.message : t('chatError.noAnswer')
     }
   }
 
@@ -69,7 +70,7 @@ export const useAiStore = defineStore('ai', () => {
       chatgptError.value = null
       return out && !out.opened ? out.authorizationUrl : null
     } catch (cause) {
-      chatgptError.value = cause instanceof Error ? cause.message : 'Falha ao iniciar o login.'
+      chatgptError.value = cause instanceof Error ? cause.message : t('chatError.signIn')
       return null
     }
   }
@@ -90,7 +91,7 @@ export const useAiStore = defineStore('ai', () => {
       chatgpt.value = await chatGptService.disconnect()
       models.value = []
     } catch (cause) {
-      chatgptError.value = cause instanceof Error ? cause.message : 'Falha ao desconectar.'
+      chatgptError.value = cause instanceof Error ? cause.message : t('chatError.disconnect')
     }
   }
 
@@ -102,7 +103,7 @@ export const useAiStore = defineStore('ai', () => {
     if (!result) return null
     const origin: SignInOrigin = localStorage.getItem(ORIGIN_KEY) === 'settings' ? 'settings' : 'chat'
     localStorage.removeItem(ORIGIN_KEY)
-    if (result !== 'connected') chatgptError.value = `O login no ChatGPT não terminou (${url.searchParams.get('reason') ?? 'motivo desconhecido'}).`
+    if (result !== 'connected') chatgptError.value = t('chatError.siwc', { reason: url.searchParams.get('reason') ?? t('chatError.unknownReason') })
     url.searchParams.delete('chatgpt')
     url.searchParams.delete('reason')
     window.history.replaceState(window.history.state, '', url.toString())

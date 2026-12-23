@@ -14,7 +14,7 @@ const LINES = [
 </script>
 
 <template>
-  <PreviewPanel :tabs="[{ icon: 'console', label: 'Console' }, { icon: 'reasoning', label: 'Reasoning' }, { icon: 'message', label: 'Messages' }]">
+  <PreviewPanel :tabs="[{ icon: 'console', label: $t('panel.console') }, { icon: 'reasoning', label: $t('panel.reason') }, { icon: 'message', label: $t('panel.msgs') }]">
     <div style="font-size: var(--fs-body); padding: var(--sp-4)">
       <div v-for="l in LINES" :key="l[1]" class="mi-logrow">
         <span class="mi-logtime">{{ l[0] }}</span>

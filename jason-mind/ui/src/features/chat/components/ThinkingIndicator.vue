@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { t } from '@/shared/i18n'
 import { useLayoutStore } from '@/stores/layout.store'
 
 /**
@@ -11,7 +12,7 @@ const layout = useLayoutStore()
 const still = computed(() => layout.reduceMotion)
 /** Cada estado real da resposta tem o seu ícone animado: o livro (contexto), as faíscas (modelo), o grafo (consulta). */
 const icon = computed(() => (props.phase === 'context' ? 1 : props.phase === 'tool' ? 2 : 0))
-const text = computed(() => (props.phase === 'context' ? 'Preparing the context…' : props.phase === 'tool' ? `Querying ${props.subject ?? 'the Mind API'}…` : 'Thinking…'))
+const text = computed(() => (props.phase === 'context' ? t('chat.thinking.context') : props.phase === 'tool' ? t('chat.thinking.tool', { subject: props.subject ?? t('chat.thinking.mindApi') }) : t('chat.thinking.default')))
 </script>
 
 <template>

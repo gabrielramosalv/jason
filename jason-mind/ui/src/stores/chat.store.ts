@@ -1,5 +1,6 @@
 import { reactive, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
+import { locale, t } from '@/shared/i18n'
 import type { ChatStats } from '@/features/chat/domain/chat-types'
 import type { ChatConversationOut, ChatConversationSummary } from '@/features/chat/services/chatgpt.service'
 import { useAiStore } from '@/stores/ai.store'
@@ -152,7 +153,7 @@ export const useChatStore = defineStore('chat', () => {
 
   /** Pede ao modelo as perguntas do escopo; a falha não é mostrada: a tela cai nas perguntas fixas. */
   async function loadSuggestions(agent: string | null, refresh = false) {
-    const key = `${ai.model}|${agent ?? '*'}`
+    const key = `${ai.model}|${agent ?? '*'}|${locale.value}`
     const cached = suggestionCache.get(key)
     if (!refresh && cached) {
       suggestions.value = cached
@@ -161,7 +162,7 @@ export const useChatStore = defineStore('chat', () => {
     const mine = ++suggestionRun
     suggestionsLoading.value = true
     try {
-      const questions = await chatGptService.suggestions(ai.model, agent, refresh)
+      const questions = await chatGptService.suggestions(ai.model, agent, locale.value, refresh)
       if (mine !== suggestionRun) return
       if (questions.length) suggestionCache.set(key, questions)
       suggestions.value = questions
@@ -193,7 +194,7 @@ export const useChatStore = defineStore('chat', () => {
     try {
       answer.agents = targets.map((t) => t.agent)
       answer.stats = await chatGptService.respond(
-        { model: ai.model, question: text, conversationId: conversationId.value, targets },
+        { model: ai.model, question: text, conversationId: conversationId.value, targets, language: locale.value },
         (t) => {
           answer.phase = 'writing'
           answer.content += t
@@ -225,11 +226,11 @@ export const useChatStore = defineStore('chat', () => {
       if (context.value) context.value.stats = answer.stats
     } catch (cause) {
       if (cause instanceof DOMException && cause.name === 'AbortError') {
-        if (!answer.content) answer.content = '(interrompido)'
+        if (!answer.content) answer.content = t('chat.interrupted')
       } else {
         answer.error = true
         answer.limit = cause instanceof ChatGptError && cause.code === USAGE_LIMIT_CODE
-        answer.content = `${answer.content}${answer.content ? '\n\n' : ''}Falha: ${cause instanceof Error ? cause.message : 'erro desconhecido'}`
+        answer.content = `${answer.content}${answer.content ? '\n\n' : ''}${t('chat.failure', { message: cause instanceof Error ? cause.message : t('chat.unknownError') })}`
       }
     } finally {
       answer.phase = undefined

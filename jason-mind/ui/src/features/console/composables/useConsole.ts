@@ -1,4 +1,5 @@
 import { shallowRef, watch } from 'vue'
+import { t } from '@/shared/i18n'
 import type { Ref } from 'vue'
 import { usePolling } from '@/shared/composables/usePolling'
 import { consoleService } from '../services/console.service'
@@ -95,7 +96,7 @@ export function useConsole(options: Options) {
       if (behind.value) await jumpToEnd(mine)
       error.value = null
     } catch (cause) {
-      error.value = cause instanceof Error ? cause.message : 'Falha ao ler o console.'
+      error.value = cause instanceof Error ? cause.message : t('console.readError')
       throw cause
     } finally {
       loading.value = false

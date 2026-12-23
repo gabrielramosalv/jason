@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '@/shared/i18n'
 import LoadingState from '@/shared/components/LoadingState.vue'
 import EmptyState from '@/shared/components/EmptyState.vue'
 import { computed } from 'vue'
@@ -33,9 +34,9 @@ const bySender = computed(() => {
 const msgCount = computed(() => bySender.value.reduce((n, [, l]) => n + l.length, 0))
 
 const sections = computed(() => [
-  { key: 'bel-self', group: 'self' as const, label: 'Mental notes', icon: 'group-notes' as const, count: self.value.length },
-  { key: 'bel-msg', group: 'msg' as const, label: 'Messages', icon: 'group-messages' as const, count: msgCount.value },
-  { key: 'bel-env', group: 'env' as const, label: 'Environment', icon: 'group-environment' as const, count: env.value.length },
+  { key: 'bel-self', group: 'self' as const, get label() { return t('inspector.notes') }, icon: 'group-notes' as const, count: self.value.length },
+  { key: 'bel-msg', group: 'msg' as const, get label() { return t('inspector.messages') }, icon: 'group-messages' as const, count: msgCount.value },
+  { key: 'bel-env', group: 'env' as const, get label() { return t('inspector.environment') }, icon: 'group-environment' as const, count: env.value.length },
 ].filter((s) => inspector.beliefShown(s.group) && s.count > 0))
 
 const empty = computed(() => !!inspector.state && !sections.value.length)
@@ -43,8 +44,8 @@ const empty = computed(() => !!inspector.state && !sections.value.length)
 
 <template>
   <div class="mi-body-scroll">
-    <LoadingState v-if="!inspector.state" skeleton label="Loading the cycle…" />
-    <EmptyState v-if="empty" icon="chip-belief" text="No beliefs in this cycle" relevant />
+    <LoadingState v-if="!inspector.state" skeleton :label="$t('inspector.loadingCycle')" />
+    <EmptyState v-if="empty" icon="chip-belief" :text="$t('inspector.noBeliefs')" relevant />
     <template v-for="(s, i) in sections" :key="s.key">
       <PanelSection :label="s.label" :icon="s.icon" :count="s.count" :open="inspector.isOpen(s.key)" :divider="i > 0" @toggle="inspector.toggleSection(s.key)">
         <div v-if="s.group === 'msg'">

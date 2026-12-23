@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '@/shared/i18n'
 import ChatFloatingWindow from '@/features/chat/components/ChatFloatingWindow.vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
@@ -45,10 +46,10 @@ useWatchpointsStore()
 const { isLive } = storeToRefs(session)
 
 type View = 'agents' | 'cycle' | 'timeline'
-const VIEWS: { key: View; icon: IconName; label: string }[] = [
-  { key: 'agents', icon: 'all-agents', label: 'Agents view' },
-  { key: 'cycle', icon: 'agents', label: 'Agent view' },
-  { key: 'timeline', icon: 'timeline-off', label: 'Timeline view' },
+const VIEWS: { key: View; icon: IconName; readonly label: string }[] = [
+  { key: 'agents', icon: 'all-agents', get label() { return t('nav.agentsView') } },
+  { key: 'cycle', icon: 'agents', get label() { return t('nav.agentView') } },
+  { key: 'timeline', icon: 'timeline-off', get label() { return t('nav.timelineView') } },
 ]
 const view = computed<View | null>(() => (session.allAgents ? 'agents' : layout.view))
 /** Sob o ponteiro, o botão da visão aberta mostra o ícone da barra, que o clique esconde ou mostra. */
@@ -77,12 +78,12 @@ usePolling(() => session.refreshMas(), 1000)
     <AppHeader />
     <ConnectionBanner />
     <div class="mi-body" style="flex: 1; min-height: 0; display: flex; gap: 0; position: relative">
-      <aside class="mi-rail mi-rail-l" aria-label="Navigation">
+      <aside class="mi-rail mi-rail-l" :aria-label="$t('nav.navigation')">
         <IconButton
           v-for="v in VIEWS"
           :key="v.key"
           :icon="view === v.key && hovered === v.key ? 'sidebar' : v.icon"
-          :label="view !== v.key ? v.label : `${layout.agentsOpen ? 'Hide' : 'Show'} the agents bar`"
+          :label="view !== v.key ? v.label : layout.agentsOpen ? $t('nav.hideAgentsBar') : $t('nav.showAgentsBar')"
           :dot="v.key === 'timeline' && novelty.isNew('timeline')"
           :selected="view === v.key"
           :pressed="view === v.key"
@@ -91,7 +92,7 @@ usePolling(() => session.refreshMas(), 1000)
           @pointerleave="hovered = null"
           @click="openView(v.key)"
         />
-        <IconButton icon="feedback" label="Feedback" :pressed="ui.popover === 'feedback'" style="margin-top: auto" @click="ui.popover = ui.popover === 'feedback' ? null : 'feedback'" />
+        <IconButton icon="feedback" :label="$t('nav.feedback')" :pressed="ui.popover === 'feedback'" style="margin-top: auto" @click="ui.popover = ui.popover === 'feedback' ? null : 'feedback'" />
       </aside>
       <AgentSidebar v-if="layout.agentsOpen" />
       <main class="mi-agent" style="flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; overflow: hidden; background: var(--bg-main)">

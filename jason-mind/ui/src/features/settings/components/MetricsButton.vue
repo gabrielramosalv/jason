@@ -19,7 +19,7 @@ usePolling(async () => {
 </script>
 
 <template>
-  <RingButton :percent="store.heapPercent" :title="store.metrics ? `Usage: ${store.heapPercent}% of memory` : 'Usage'" label="Usage" data-tour="usage" @click="novelty.markSeen('usage'); ui.toggle('metrics')">
-    <span v-if="novelty.isNew('usage')" class="mi-newdot" aria-hidden="true" title="New" />
+  <RingButton :percent="store.heapPercent" :title="store.metrics ? $t('header.usagePercent', { percent: store.heapPercent }) : $t('header.usage')" :label="$t('header.usage')" data-tour="usage" @click="novelty.markSeen('usage'); ui.toggle('metrics')">
+    <span v-if="novelty.isNew('usage')" class="mi-newdot" aria-hidden="true" :title="$t('common.new')" />
   </RingButton>
 </template>

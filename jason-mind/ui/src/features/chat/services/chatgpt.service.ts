@@ -1,5 +1,7 @@
 import { API_CONTEXT } from '@/config/api-context'
 import { httpClient } from '@/shared/api'
+import { t } from '@/shared/i18n'
+import type { MessageKey } from '@/shared/i18n'
 import type { ChatStats } from '../domain/chat-types'
 
 /** Estado da conta ChatGPT desta máquina, como o Mind API informa (sem nenhum token). */
@@ -25,6 +27,8 @@ export interface ChatGptQuestion {
   /** Conversa que a pergunta continua; nulo começa uma nova. */
   conversationId: string | null
   targets: { agent: string; cycle: number | null }[]
+  /** Idioma da interface (`pt` ou `en`): o Mind API o usa nas respostas. */
+  language: string
 }
 
 /** Consulta ao Mind API que o modelo pediu, no evento `mind.tool`. */
@@ -85,12 +89,12 @@ export interface ChatGptSentContext {
 }
 
 /** Erros da OpenAI que pedem uma explicação ao usuário, não uma nova tentativa. */
-const KNOWN_ERRORS: Record<string, string> = {
-  not_connected: 'A conta ChatGPT não está conectada.',
-  subscription_sharing_user_not_eligible: 'O plano desta conta ChatGPT não pode ser usado por apps externos.',
-  subscription_sharing_usage_limit_exceeded: 'A usage limit of your ChatGPT plan was reached.',
-  subscription_sharing_usage_unavailable: 'A OpenAI não conseguiu conferir o uso do plano agora. Tente de novo em instantes.',
-  subscription_sharing_unsupported_capability: 'O modelo ou um recurso pedido não é aceito com o plano ChatGPT.',
+const KNOWN_ERRORS: Record<string, MessageKey> = {
+  not_connected: 'errors.notConnected',
+  subscription_sharing_user_not_eligible: 'errors.notEligible',
+  subscription_sharing_usage_limit_exceeded: 'errors.limit',
+  subscription_sharing_usage_unavailable: 'errors.usageUnavailable',
+  subscription_sharing_unsupported_capability: 'errors.unsupported',
 }
 
 /** Página de uso do ChatGPT, onde o usuário vê e ajusta os limites (guia de UI do Sign in with ChatGPT: developers.openai.com/siwc/ui-ux-guidelines). */
@@ -117,7 +121,8 @@ export interface ChatGptUsage {
 }
 
 function explain(code: string | undefined, message: string | undefined, status: number): string {
-  return (code && KNOWN_ERRORS[code]) ?? message ?? `O Mind API respondeu ${status}`
+  const known = code ? KNOWN_ERRORS[code] : undefined
+  return known ? t(known) : (message ?? t('errors.http', { status }))
 }
 
 const base = API_CONTEXT.replace(/\/$/, '')
@@ -158,9 +163,9 @@ export const chatGptService = {
   },
 
   /** Perguntas sugeridas pelo modelo sobre o sistema (sem `agent`) ou sobre um agente; `refresh` pede novas. */
-  async suggestions(model: string, agent: string | null, refresh = false): Promise<string[]> {
+  async suggestions(model: string, agent: string | null, language: string, refresh = false): Promise<string[]> {
     const res = await httpClient.get<{ questions: string[] }>('ai/chatgpt/suggestions', {
-      query: { model, agent: agent ?? undefined, refresh: refresh ? 'true' : undefined },
+      query: { model, agent: agent ?? undefined, language, refresh: refresh ? 'true' : undefined },
     })
     return (res.data?.questions ?? []).map((question) => question.replace(/`/g, ''))
   },
@@ -232,7 +237,7 @@ export const chatGptService = {
         const e = json.response?.error
         throw new ChatGptError(explain(e?.code, e?.message, 200), e?.code)
       } else if (event === 'response.incomplete') {
-        throw new Error(`Resposta incompleta: ${json.response?.incomplete_details?.reason ?? 'motivo não informado'}`)
+        throw new Error(t('errors.incomplete', { reason: json.response?.incomplete_details?.reason ?? t('errors.noReason') }))
       } else if (event === 'error') {
         throw new ChatGptError(explain(json.error?.code ?? json.code, json.error?.message ?? json.message, 200), json.error?.code ?? json.code)
       }

@@ -114,9 +114,8 @@ onBeforeUnmount(() => {
     <span class="mi-select-value">{{ current?.label ?? '' }}</span>
     <Icon name="chevron-down" :size="12" />
   </button>
-  <Teleport to=".mi-root">
+  <Teleport v-if="open" to=".mi-root">
     <ul
-      v-if="open"
       :id="`${uid}-list`"
       ref="list"
       class="mi-pop mi-select-list"
