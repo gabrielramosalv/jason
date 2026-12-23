@@ -352,7 +352,7 @@ select.mi-grid [data-k]{animation:mi-panel-in var(--dur) var(--ease)}@keyframes 
 .mi-root.mi-reduce *,.mi-root.mi-reduce *::before,.mi-root.mi-reduce *::after{animation:none !important;transition:none !important}
 .mi-setframe{display:flex;flex:1 1 auto;min-height:0}
 .mi-setnav{flex:0 0 176px;box-sizing:border-box;display:flex;flex-direction:column;gap:var(--sp-4);margin:0 0 var(--sp-4) var(--sp-4);padding:var(--sp-4);background:var(--bg-main);border-radius:var(--r-lg);overflow-y:auto}
-.mi-setnav button{display:flex;align-items:center;gap:var(--ctl-gap);height:var(--ctl-h);padding:0 var(--ctl-pad-x);border:none;border-radius:var(--r-md);background:transparent;color:var(--text-muted);font:inherit;font-size: var(--fs-body);text-align:left;cursor:pointer}
+.mi-setnav button{display:flex;align-items:center;gap:var(--sp-12);height:var(--ctl-h);padding:0 var(--sp-8);border:none;border-radius:var(--r-md);background:transparent;color:var(--text-muted);font:inherit;font-size: var(--fs-body);text-align:left;cursor:pointer}
 .mi-setnav button:hover{background:var(--ov-05);color:var(--text)}
 .mi-setnav button[aria-current="page"]{background:var(--sel-bg);color:var(--text);font-weight:var(--fw-medium)}
 .mi-settings-lg.mi-settings-nav{width:860px;height:600px}

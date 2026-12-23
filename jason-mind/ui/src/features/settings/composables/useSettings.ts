@@ -127,7 +127,7 @@ export function useSettings() {
         return { agent: a.name, from: a.oldestCycle!, until, count: Math.max(0, until - a.oldestCycle!) }
       })
   })
-  const pruneInvalid = computed(() => !Number.isInteger(untilNumber.value) || untilNumber.value < 0)
+  const pruneInvalid = computed(() => pruneUntil.value === '' || !Number.isInteger(untilNumber.value) || untilNumber.value < 0)
   const pruneNoop = computed(() => !pruneInvalid.value && pruneRanges.value.every((r) => r.count === 0))
 
   async function pruneNow() {

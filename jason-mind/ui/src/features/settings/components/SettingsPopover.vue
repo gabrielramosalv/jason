@@ -153,8 +153,8 @@ const liveOld = computed(() => (s.settings.value?.liveBeyondHorizon ?? []).filte
         <div class="mi-muted" style="line-height: var(--lh-snug)">{{ $t('settings.manualPrune.hint') }}</div>
         <div v-if="s.pruneNoop.value" class="mi-muted">{{ $t('settings.pruneNoop') }}</div>
         <div style="display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-4)">
-          <Select v-model="s.pruneTarget.value" :options="targets" width="120px" :label="$t('settings.pruneTarget')" />
-          <TextField v-model="s.pruneUntil.value" type="number" min="0" :placeholder="$t('settings.fromCycle')" style="width: 96px" :aria-label="$t('settings.keepFromCycle')" />
+          <Select v-model="s.pruneTarget.value" :options="targets" width="calc(168px * var(--font-scale, 1))" :label="$t('settings.pruneTarget')" />
+          <TextField v-model="s.pruneUntil.value" type="number" min="0" :placeholder="$t('settings.fromCycle')" style="width: calc(144px * var(--font-scale, 1))" :aria-label="$t('settings.keepFromCycle')" />
           <Button variant="danger" :disabled="s.pruneInvalid.value || s.pruneNoop.value" @click="s.confirmPrune.value = true">{{ $t('settings.prune') }}</Button>
         </div>
         <div v-if="s.confirmPrune.value" class="mi-dangerbox">
