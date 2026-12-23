@@ -9,9 +9,11 @@ import java.util.List;
  * @param question question being asked
  * @param conversationId id of the conversation the question continues, or null to start one
  * @param targets  agents whose state goes with the question
+ * @param language code of the language of the interface ({@code pt} or {@code en}), or null for the language of the question
  * @author Gabriel Lima
  */
-public record StreamChatGptResponseIn(String model, String question, String conversationId, List<TargetIn> targets) {
+public record StreamChatGptResponseIn(String model, String question, String conversationId, List<TargetIn> targets,
+                                      String language) {
 
     /**
      * One agent of the question.

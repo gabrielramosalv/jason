@@ -49,7 +49,7 @@ final class StreamChatGptRequestMapper {
             }
         }
         return new StreamChatGptResponseIn(string(json.get("model")), string(json.get("question")),
-                string(json.get("conversationId")), targets(json.get("targets")));
+                string(json.get("conversationId")), targets(json.get("targets")), string(json.get("language")));
     }
 
     private static List<StreamChatGptResponseIn.TargetIn> targets(JsonValue value) {

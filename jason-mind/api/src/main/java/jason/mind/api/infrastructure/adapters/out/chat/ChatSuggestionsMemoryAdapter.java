@@ -27,13 +27,13 @@ public class ChatSuggestionsMemoryAdapter implements ChatSuggestionsPort {
     };
 
     @Override
-    public synchronized Optional<List<String>> find(String model, String agent) {
-        return Optional.ofNullable(this.kept.get(key(model, agent)));
+    public synchronized Optional<List<String>> find(String model, String agent, String language) {
+        return Optional.ofNullable(this.kept.get(key(model, agent, language)));
     }
 
     @Override
-    public synchronized void save(String model, String agent, List<String> questions) {
-        this.kept.put(key(model, agent), List.copyOf(questions));
+    public synchronized void save(String model, String agent, String language, List<String> questions) {
+        this.kept.put(key(model, agent, language), List.copyOf(questions));
     }
 
     @Override
@@ -41,7 +41,7 @@ public class ChatSuggestionsMemoryAdapter implements ChatSuggestionsPort {
         this.kept.clear();
     }
 
-    private static String key(String model, String agent) {
-        return model + "|" + (agent == null ? "*" : agent);
+    private static String key(String model, String agent, String language) {
+        return model + "|" + (agent == null ? "*" : agent) + "|" + language;
     }
 }

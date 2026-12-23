@@ -3,8 +3,10 @@ package jason.mind.api.core.application.chatgpt;
 import jason.mind.api.core.application.chat.FindChatContextUseCase;
 import jason.mind.api.core.application.history.InvalidQueryException;
 import jason.mind.api.core.domain.model.chat.AgentDocument;
+import jason.mind.api.core.domain.model.chat.ChatLanguage;
 import jason.mind.api.core.domain.model.chat.ChatMessage;
 import jason.mind.api.core.domain.model.chat.ChatPrompt;
+import jason.mind.api.core.domain.model.chat.HarnessPart;
 import jason.mind.api.core.domain.model.chat.ChatRole;
 import jason.mind.api.core.domain.model.chat.ChatToolRun;
 import jason.mind.api.core.domain.model.chat.ChatTurn;
@@ -139,8 +141,8 @@ public class StreamChatGptResponseUseCase implements StreamChatGptResponsePort {
         boolean fresh = !this.conversations.exists(in.conversationId());
         String conversation = fresh ? this.conversations.create() : in.conversationId();
         ChatPrompt prompt = in.targets() == null || in.targets().isEmpty()
-                ? this.summaryPrompt(this.history(conversation), in.question().strip())
-                : this.prompts.build(this.harness.parts(), this.documents(in.targets(), null), this.history(conversation),
+                ? this.summaryPrompt(this.harnessParts(in), this.history(conversation), in.question().strip())
+                : this.prompts.build(this.harnessParts(in), this.documents(in.targets(), null), this.history(conversation),
                 in.question().strip());
         ToolCatalog catalog = this.harness.tools();
         JsonArray tools = this.tools(catalog);
@@ -468,20 +470,37 @@ public class StreamChatGptResponseUseCase implements StreamChatGptResponsePort {
     }
 
     /**
+     * Files of the harness, followed by the instruction that fixes the language of the answer when the interface sent one.
+     *
+     * @param in the question
+     * @return the files, in the order they enter the prompt
+     */
+    private List<HarnessPart> harnessParts(StreamChatGptResponseIn in) {
+        ChatLanguage language = ChatLanguage.of(in.language());
+        if (language == null) {
+            return this.harness.parts();
+        }
+        List<HarnessPart> parts = new ArrayList<>(this.harness.parts());
+        parts.add(new HarnessPart("Language", language.answerInstruction()));
+        return parts;
+    }
+
+    /**
      * Writes the prompt of a question with no agent: the summary of the newest state of every agent of the system.
      *
+     * @param harnessParts files of the harness, with the language instruction
      * @param history  previous messages
      * @param question question being asked
      * @return the prompt
      */
-    private ChatPrompt summaryPrompt(List<ChatMessage> history, String question) {
+    private ChatPrompt summaryPrompt(List<HarnessPart> harnessParts, List<ChatMessage> history, String question) {
         MasOut system = this.findMas.execute();
         List<StreamChatGptResponseIn.TargetIn> targets = system.agents().stream()
                 .filter(agent -> agent.newestCycle() != null)
                 .limit(MAX_TARGETS)
                 .map(agent -> new StreamChatGptResponseIn.TargetIn(agent.name(), null))
                 .toList();
-        return this.prompts.buildSummary(this.harness.parts(), system.mas(), this.documents(targets, SUMMARY_LAYERS), history,
+        return this.prompts.buildSummary(harnessParts, system.mas(), this.documents(targets, SUMMARY_LAYERS), history,
                 question);
     }
 

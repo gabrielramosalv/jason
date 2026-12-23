@@ -16,18 +16,20 @@ public interface ChatSuggestionsPort {
      *
      * @param model slug of the model
      * @param agent agent of the scope, or {@code null} for the whole system
+     * @param language code of the language of the questions
      * @return the questions, or empty when none are kept
      */
-    Optional<List<String>> find(String model, String agent);
+    Optional<List<String>> find(String model, String agent, String language);
 
     /**
      * Keeps the questions of a model and scope.
      *
      * @param model     slug of the model
      * @param agent     agent of the scope, or {@code null} for the whole system
+     * @param language  code of the language of the questions
      * @param questions questions to keep
      */
-    void save(String model, String agent, List<String> questions);
+    void save(String model, String agent, String language, List<String> questions);
 
     /**
      * Drops every kept question.

@@ -1,6 +1,7 @@
 package jason.mind.api.core.application.chatgpt;
 
 import jason.mind.api.core.application.history.InvalidQueryException;
+import jason.mind.api.core.domain.model.chat.ChatLanguage;
 import jason.mind.api.core.ports.in.chatgpt.ChatSuggestionsOut;
 import jason.mind.api.core.ports.in.chatgpt.GenerateChatSuggestionsIn;
 import jason.mind.api.core.ports.in.chatgpt.GenerateChatSuggestionsPort;
@@ -83,9 +84,10 @@ public class GenerateChatSuggestionsUseCase implements GenerateChatSuggestionsPo
         if (in.model() == null || in.model().isBlank()) {
             throw new InvalidQueryException("model is required");
         }
+        ChatLanguage language = ChatLanguage.of(in.language()) == null ? ChatLanguage.EN : ChatLanguage.of(in.language());
         String agent = in.agent() == null || in.agent().isBlank() ? null : in.agent().strip();
         if (!in.refresh()) {
-            Optional<List<String>> found = this.kept.find(in.model(), agent);
+            Optional<List<String>> found = this.kept.find(in.model(), agent, language.code());
             if (found.isPresent()) {
                 return new ChatSuggestionsOut(found.get(), true);
             }
@@ -94,9 +96,10 @@ public class GenerateChatSuggestionsUseCase implements GenerateChatSuggestionsPo
         if (context.isBlank()) {
             return new ChatSuggestionsOut(List.of(), false);
         }
-        List<String> questions = this.parse(this.oneShot.complete(in.model(), this.harness.suggestionInstructions(), context));
+        List<String> questions = this.parse(this.oneShot.complete(in.model(),
+                this.harness.suggestionInstructions() + "\n\nWrite the questions in " + language.englishName() + ".", context));
         if (!questions.isEmpty()) {
-            this.kept.save(in.model(), agent, questions);
+            this.kept.save(in.model(), agent, language.code(), questions);
         }
         return new ChatSuggestionsOut(questions, false);
     }

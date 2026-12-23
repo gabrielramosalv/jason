@@ -103,7 +103,7 @@ public class ChatGptController {
     public Response suggestions(Request request) {
         return WebExchange.handle("chatgptSuggestions", () -> guarded(() -> Responses.ok(this.suggestions.execute(
                 new GenerateChatSuggestionsIn(request.getParameter("model"), request.getParameter("agent"),
-                        "true".equals(request.getParameter("refresh")))))));
+                        "true".equals(request.getParameter("refresh")), request.getParameter("language"))))));
     }
 
     @Mapping(value = "/responses", method = HttpMethod.POST)
