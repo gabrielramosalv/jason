@@ -1,6 +1,6 @@
 import { computed, reactive, ref } from 'vue'
 
-export const DEFAULT_ANCHOR = { x: 0.65, y: 0.5 }
+export const DEFAULT_ANCHOR = { x: 0.25, y: 0.5 }
 export const MIN_ZOOM = 0.5
 export const MAX_ZOOM = 2
 
